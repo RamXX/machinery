@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/RamXX/machinery/v2/internal/checkrecord"
 	"github.com/RamXX/machinery/v2/internal/design"
 	"github.com/RamXX/machinery/v2/internal/evidence"
 	"github.com/RamXX/machinery/v2/internal/gitx"
@@ -138,6 +139,21 @@ func runStatus(e *Env, args []string) int {
 		for _, r := range ev.Runs { // section 10.1: a run of an earlier commit
 			if r.Through > 0 {
 				fmt.Fprintln(w, r.ValidLine())
+			}
+		}
+	}
+	if design.Adopted(d.Owed) { // section 14: a check of the tool judged HEAD, or nothing says so
+		head, err := gitx.HeadIfAny(p.Root)
+		if err != nil {
+			return e.Fail(err)
+		}
+		if head != "" {
+			ok, err := checkrecord.Reaches(p, head)
+			if err != nil {
+				return e.Fail(err)
+			}
+			if !ok {
+				fmt.Fprintf(w, "check: none recorded at %s or at an earlier commit valid at HEAD through exempt commits; the project's own gate must run machinery check\n", gitx.Short(head))
 			}
 		}
 	}

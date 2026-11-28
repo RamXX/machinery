@@ -342,6 +342,10 @@ func StatusCounts(root string) (changed, untracked int, err error) {
 	return changed, untracked, nil
 }
 
+// Prefix returns the path of root below the top of its work tree, with a
+// trailing slash, or "" at the top.
+func Prefix(root string) (string, error) { return showPrefix(root) }
+
 func showPrefix(root string) (string, error) {
 	out, err := run(root, "rev-parse", "--show-prefix")
 	return strings.TrimSpace(out), err
@@ -627,6 +631,18 @@ func Newest(root string, shas []string) (string, error) {
 		return ls[0], nil
 	}
 	return "", nil
+}
+
+// Parents lists the parents of a commit, none for a root commit.
+func Parents(root, sha string) ([]string, error) {
+	if err := revs(sha); err != nil {
+		return nil, err
+	}
+	out, err := run(root, "rev-parse", sha+"^@")
+	if err != nil {
+		return nil, err
+	}
+	return lines(out), nil
 }
 
 // CommitsTouching lists commits in (from, HEAD] that touch any of the

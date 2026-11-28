@@ -1,0 +1,176 @@
+# machinery check records the commit it ran at, shared by every worktree, and status says when
+# an adopted project has no check recorded at HEAD or at an earlier commit valid at HEAD through
+# exempt commits (section 14)
+fixture brownfield
+fixture brownfield-design
+cp .home/team.yaml machinery.yaml
+gitinit
+exec machinery adopt --paths 'internal/shipping/**' --write
+grep 'unproven at adoption' design/owed.yaml
+gitcommit adopted
+
+# adopted, and nothing has checked HEAD: the line follows the evidence line and names HEAD
+exec machinery status --no-backlog
+stdout '^evidence: none at [0-9a-f]{7}\ncheck: none recorded at [0-9a-f]{7} or at an earlier commit valid at HEAD through exempt commits; the project.s own gate must run machinery check\n$'
+cp stdout .home/status.txt
+exec git rev-parse HEAD
+cp stdout .home/head.txt
+exec cut -c1-7 .home/head.txt
+cp stdout .home/short.txt
+exec grep -F -f .home/short.txt .home/status.txt
+stdout '^check: none recorded at '
+! exists .git/machinery/checks
+
+# a check of every stage records HEAD, for the project at the top of the work tree
+exec mrun 0 check --no-backlog
+exec ls .git/machinery/checks
+stdout -count=1 '^[0-9a-f]{40}\.json$'
+exec find .git/machinery/checks -name '*.json' -exec cat '{}' ';'
+stdout '^\{"version": 1, "commit": "[0-9a-f]{40}", "projects": \["\."\]\}$'
+cp stdout .home/record.txt
+exec grep -c -F -f .home/head.txt .home/record.txt
+stdout '^1$'
+exec machinery status --no-backlog
+! stdout '^check:'
+
+# commits that change only exempt paths keep the check: a glob of evidence.exempt, the owed file
+mkdir docs
+cp .home/notes.md docs/notes.md
+gitcommit 'notes'
+exec cat .home/owed-comment.yaml design/owed.yaml
+cp stdout design/owed.yaml
+gitcommit 'comment the owed list'
+exec machinery status --no-backlog
+! stdout '^check:'
+exec ls .git/machinery/checks
+stdout -count=1 '\.json$'
+
+# a commit that can change a verdict needs a check of its own
+cp .home/later_test.go internal/shipping/later_test.go
+gitcommit 'a unit test'
+exec machinery status --no-backlog
+stdout '^check: none recorded at '
+
+# a check of some stages, a usage error and the hooks record nothing
+exec mrun 1 check --stage tests
+exec mrun 2 check --stage nosuch
+stdin .home/pre-tool.json
+exec machinery hook pre-tool
+stdout 'git commit refused'
+exec machinery status --no-backlog
+stdout '^check: none recorded at '
+exec ls .git/machinery/checks
+stdout -count=1 '\.json$'
+
+# a check is recorded whatever its outcome
+exec mrun 1 check --no-backlog
+stdout 'ERROR  unit-test: internal/shipping/later_test.go'
+exec machinery status --no-backlog
+! stdout '^check:'
+exec ls .git/machinery/checks
+stdout -count=2 '\.json$'
+
+# a record that does not parse counts as none, and the next check at its commit writes it anew
+exec find .git/machinery/checks -name '*.json' -exec cp .home/garbage.json '{}' ';'
+exec machinery status --no-backlog
+stdout '^check: none recorded at '
+exec mrun 1 check --no-backlog
+exec machinery status --no-backlog
+! stdout '^check:'
+rm internal/shipping/later_test.go
+gitcommit 'no unit test'
+
+# the projects of one repository keep their checks apart
+mkdir sub
+cp .home/sub.yaml sub/machinery.yaml
+gitcommit 'a second project'
+exec mrun 0 -C sub check
+exec machinery status --no-backlog
+stdout '^check: none recorded at '
+exec mrun 0 check --no-backlog
+exec find .git/machinery/checks -name '*.json' -exec cat '{}' ';'
+stdout '^\{"version": 1, "commit": "[0-9a-f]{40}", "projects": \["\.", "sub"\]\}$'
+exec machinery status --no-backlog
+! stdout '^check:'
+
+# a project that is not adopted never prints the line, checked or not
+cp .home/notes.md docs/more.md
+cp .home/story.go internal/shipping/story.go
+gitcommit 'more'
+exec machinery -C sub status --no-backlog
+! stdout '^check:'
+exec machinery status --no-backlog
+stdout '^check: none recorded at '
+
+# a record that cannot be written stops the check, after its stage blocks
+mkdir .home/moved
+mv .git/machinery/checks .home/moved/checks
+cp .home/notes.md .git/machinery/checks
+exec mrun 1 check --no-backlog
+stdout '^machinery check: [0-9]+ passed, 0 failed, 0 not demonstrated, [0-9]+ not applicable$'
+stderr '^machinery: the check is not recorded: \.git/machinery/checks: not a directory$'
+rm .git/machinery/checks
+mv .home/moved/checks .git/machinery/checks
+
+# a check in another worktree counts for the commit it ran at: main is fast-forwarded to a story
+# that was checked in its own worktree
+exec git worktree add -q -b story $WORK/../record-story
+cp .home/story2.go $WORK/../record-story/internal/shipping/story2.go
+exec git -C $WORK/../record-story add -A
+exec git -C $WORK/../record-story commit -q -m story
+exec git merge -q --ff-only story
+exec machinery status --no-backlog
+stdout '^check: none recorded at '
+exec mrun 0 -C $WORK/../record-story check --no-backlog
+exec machinery status --no-backlog
+! stdout '^check:'
+
+# a record of a commit that is not an ancestor of HEAD never counts, even with the same tree
+exec git worktree add -q -b side $WORK/../record-side
+cp .home/story3.go $WORK/../record-side/internal/shipping/story3.go
+exec git -C $WORK/../record-side add -A
+exec git -C $WORK/../record-side commit -q -m side
+exec mrun 0 -C $WORK/../record-side check --no-backlog
+cp .home/story3.go internal/shipping/story3.go
+gitcommit 'the same change on main'
+exec git diff --quiet side HEAD
+exec machinery status --no-backlog
+stdout '^check: none recorded at '
+
+# before the first commit nothing is recorded
+mkdir $WORK/../record-fresh
+cp .home/sub.yaml $WORK/../record-fresh/machinery.yaml
+exec git -C $WORK/../record-fresh init -q -b main
+exec mrun 0 -C $WORK/../record-fresh check
+! exists $WORK/../record-fresh/.git/machinery/checks
+
+-- .home/team.yaml --
+version: 2
+scope:
+  - "internal/shipping/**"
+tests:
+  e2e:
+    - "e2e/**"
+evidence:
+  exempt:
+    - "docs/**"
+waivers:
+  - {rule: action-event, id: "act:Shipment.create", reason: "creation enters the initial state Created"}
+-- .home/notes.md --
+Notes that no test reads.
+-- .home/owed-comment.yaml --
+# the ids the project still owes
+-- .home/later_test.go --
+package shipping
+-- .home/story.go --
+package shipping
+-- .home/story2.go --
+package shipping
+-- .home/story3.go --
+package shipping
+-- .home/garbage.json --
+not json
+-- .home/sub.yaml --
+version: 2
+-- .home/pre-tool.json --
+{"tool_name":"Bash","tool_input":{"command":"git commit -m x"}}

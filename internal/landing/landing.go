@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/RamXX/machinery/v2/internal/checkrecord"
 	"github.com/RamXX/machinery/v2/internal/design"
 	"github.com/RamXX/machinery/v2/internal/evidence"
 	"github.com/RamXX/machinery/v2/internal/formal"
@@ -164,7 +165,10 @@ func Run(p *project.Project, o Options) (exit int, err error) {
 	if err != nil {
 		return 1, err
 	}
-	failed := gate(p, o, argv)
+	failed, err := gate(p, o, argv)
+	if err != nil {
+		return 1, err
+	}
 	passed := len(failed) == 0
 	if err := Finish(p, att, head, passed); err != nil {
 		return 1, err
@@ -192,12 +196,23 @@ func Run(p *project.Project, o Options) (exit int, err error) {
 
 // gate runs the steps in order, stops at the first that does not pass and
 // returns the stages that failed or were not demonstrated; none when the
-// landing passed. The end-to-end suite is the stage "run".
-func gate(p *project.Project, o Options, argv []string) []string {
+// landing passed. The end-to-end suite is the stage "run". err is a check
+// that could not be recorded (section 14).
+func gate(p *project.Project, o Options, argv []string) ([]string, error) {
 	names := append(append([]string{}, stages.CheckStages...), "ratchet")
-	if failed := printStep(o, "check", stages.Run(&stages.Context{P: p, Base: o.Base}, names)); len(failed) > 0 {
-		return failed
+	failed := printStep(o, "check", stages.Run(&stages.Context{P: p, Base: o.Base}, names))
+	if err := checkrecord.Record(p); err != nil {
+		return nil, err
 	}
+	if len(failed) > 0 {
+		return failed, nil
+	}
+	return steps(p, o, argv), nil
+}
+
+// steps runs what follows the check: the formal re-run, the suite, verify
+// and the probe.
+func steps(p *project.Project, o Options, argv []string) []string {
 	// committed formal results are only data until the tools reproduce them
 	if specs, err := formal.Load(p); err == nil && len(specs) > 0 {
 		workers := o.Workers

@@ -41,6 +41,12 @@ stdout '^ERROR  the integration branch is red since [0-9a-f]{7} \(run\): repair 
 grep '"attempts": 2' .git/machinery/landing.json
 exec sh -c 'machinery landing --base base -- true | grep -c "red since $(cat .git/red.txt) "'
 stdout '^1$'
+# a refused landing ran no check and records none (section 14)
+exec git rev-parse HEAD
+cp stdout .machinery/head.txt
+exec find .git/machinery/checks -name '*.json'
+cp stdout .machinery/checks.txt
+! exec grep -F -f .machinery/head.txt .machinery/checks.txt
 
 # accept --close refuses too, and records nothing; accept without --close does not refuse
 exec machinery run -- sh e2e/orders.sh
@@ -68,10 +74,18 @@ stdout '^landing: passed at [0-9a-f]{7} \(attempt 3, fix-forward 1 of 2\)$'
 exec machinery status
 ! stdout '^red:'
 
-# a failure in check names its stages, in the order they ran
+# a failure in check names its stages, in the order they ran, and the check is recorded all the
+# same (section 14)
+exec git -c user.name=t -c user.email=t@t commit -q --allow-empty -m 'another story'
 exec sh -c 'printf "  - id: inv:terminal-is-final\n    reason: \"dropped\"\n" >> design/owed.yaml'
 exec mrun 1 landing --base base -- sh e2e/orders.sh
 grep '"stages": \[\n    "ratchet"\n  \]' .git/machinery/red.json
+exec git rev-parse HEAD
+cp stdout .machinery/head.txt
+exec find .git/machinery/checks -name '*.json'
+cp stdout .machinery/checks.txt
+exec grep -c -F -f .machinery/head.txt .machinery/checks.txt
+stdout '^1$'
 exec sh -c 'machinery status | head -n 1'
 stdout '^red: since [0-9a-f]{7} \(ratchet\): repair or revert first$'
 

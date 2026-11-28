@@ -2,6 +2,7 @@ package cli
 
 import (
 	"github.com/RamXX/machinery/v2/internal/backlog"
+	"github.com/RamXX/machinery/v2/internal/checkrecord"
 	"github.com/RamXX/machinery/v2/internal/stages"
 )
 
@@ -69,7 +70,14 @@ func runStageCommand(e *Env, name string, args []string, all []string, withBase 
 	if skip {
 		ctx.NoBacklog = notRead
 	}
-	return e.RunStages(name, ctx, sel)
+	code := e.RunStages(name, ctx, sel)
+	// a check of every stage records the commit it ran at (section 14)
+	if name == "check" && len(want) == 0 {
+		if err := checkrecord.Record(p); err != nil {
+			return e.Fail(err)
+		}
+	}
+	return code
 }
 
 func wants(want []string, stage string) bool {

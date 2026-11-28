@@ -23,6 +23,15 @@ grep '"stack":"shell fixture"' .machinery/seen.txt
 
 # a passed landing leaves nothing counted for the branch
 grep '"branches": {}' .git/machinery/landing.json
+
+# its check step records the commit it ran at, as machinery check does (section 14)
+exec git rev-parse HEAD
+cp stdout .machinery/head.txt
+exec find .git/machinery/checks -name '*.json' -exec cat '{}' ';'
+stdout -count=1 '^\{"version": 1, "commit": "[0-9a-f]{40}", "projects": \["\."\]\}$'
+cp stdout .machinery/record.txt
+exec grep -c -F -f .machinery/head.txt .machinery/record.txt
+stdout '^1$'
 exec mrun 0 landing --base base -- sh e2e/orders.sh
 stdout '^landing: passed at [0-9a-f]{7} \(attempt 1, fix-forward 0 of 2\)$'
 
