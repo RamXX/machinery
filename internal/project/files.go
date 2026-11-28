@@ -110,7 +110,11 @@ func WriteFileAtomic(abs string, data []byte) error {
 		os.Remove(name)
 		return err
 	}
-	return os.Rename(name, abs)
+	if err := os.Rename(name, abs); err != nil {
+		os.Remove(name)
+		return err
+	}
+	return nil
 }
 
 // GlobPrefix returns the fixed directory prefix of a glob (before any wildcard).

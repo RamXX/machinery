@@ -168,15 +168,33 @@ exec mrun 0 check --no-backlog
 exec machinery status --no-backlog
 stdout '^check: passed at [0-9a-f]{7}$'
 
-# a record that cannot be written leaves the exit code to the stages: one warning line on stderr
+# a record that cannot be written leaves the exit code to the stages: one warning line on stderr,
+# naming the record's own path from the project root and the system's reason
 mkdir .home/moved
 mv .git/machinery/checks .home/moved/checks
 cp .home/notes.md .git/machinery/checks
 exec mrun 0 check --no-backlog
 stdout '^machinery check: [0-9]+ passed, 0 failed, 0 not demonstrated, [0-9]+ not applicable$'
-stderr '^machinery check: warning: not recorded: \.git/machinery/checks: not a directory\n$'
+stderr '^machinery check: warning: not recorded: \.git/machinery/checks/cdb4ee2aea69cc6a/[0-9a-f]{40}\.json: not a directory\n$'
 rm .git/machinery/checks
 mv .home/moved/checks .git/machinery/checks
+# a directory that cannot be written: the temporary file the write goes through is never named
+cp .home/notes.md docs/unwritable.md
+gitcommit 'a commit to record'
+chmod 555 .git/machinery/checks/cdb4ee2aea69cc6a
+exec mrun 0 check --no-backlog
+stderr '^machinery check: warning: not recorded: \.git/machinery/checks/cdb4ee2aea69cc6a/[0-9a-f]{40}\.json: permission denied\n$'
+! stderr '\.tmp'
+chmod 755 .git/machinery/checks/cdb4ee2aea69cc6a
+cp stderr .home/warning.txt
+exec git rev-parse HEAD
+cp stdout .home/head.txt
+exec grep -c -F -f .home/head.txt .home/warning.txt
+stdout '^1$'
+exec mrun 0 check --no-backlog
+! stderr .
+exec machinery status --no-backlog
+stdout '^check: passed at [0-9a-f]{7}$'
 
 # a check in another worktree counts for the commit it ran at: main is fast-forwarded to a story
 # that was checked in its own worktree

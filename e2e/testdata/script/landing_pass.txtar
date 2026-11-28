@@ -46,7 +46,7 @@ mkdir .machinery/moved
 mv .git/machinery/checks .machinery/moved/checks
 cp orders_test.go.in .git/machinery/checks
 exec mrun 0 landing --base base
-stderr '^machinery check: warning: not recorded: \.git/machinery/checks: not a directory$'
+stderr '^machinery check: warning: not recorded: \.git/machinery/checks/cdb4ee2aea69cc6a/[0-9a-f]{40}\.json: not a directory$'
 stdout '^landing: passed at [0-9a-f]{7} \(attempt 1, fix-forward 0 of 2\)$'
 
 -- orders_test.go.in --

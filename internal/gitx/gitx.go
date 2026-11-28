@@ -84,6 +84,15 @@ func (e *Error) command() string {
 	return strings.Join(words, " ")
 }
 
+// Brief names the command and how it ended, without the directory or what
+// git said, either of which may hold an absolute path.
+func (e *Error) Brief() string {
+	if e.Code == -1 {
+		return e.command() + " could not start"
+	}
+	return fmt.Sprintf("%s exited %d", e.command(), e.Code)
+}
+
 func (e *Error) dir() string {
 	if e.Dir == "" {
 		return "."
@@ -115,18 +124,38 @@ type options struct {
 	stdout io.Writer
 }
 
+// command is one git command in dir with the neutral settings and git's
+// messages in the C locale; env nil keeps machinery's environment.
+func command(dir string, env []string, args []string) *exec.Cmd {
+	cmd := exec.Command("git", append(append([]string{}, neutral...), args...)...)
+	cmd.Dir = dir
+	if env == nil {
+		env = os.Environ()
+	}
+	cmd.Env = append(append([]string{}, env...), "LC_ALL=C")
+	return cmd
+}
+
+// failure is the *Error of a git command that ran and failed, or could not
+// start.
+func failure(dir string, args []string, err error, stderr string) *Error {
+	e := &Error{Args: args, Dir: dir, Code: -1, Msg: strings.TrimSpace(stderr)}
+	var exit *exec.ExitError
+	if errors.As(err, &exit) {
+		e.Code = exit.ExitCode()
+	}
+	if e.Msg == "" {
+		e.Msg = err.Error()
+	}
+	return e
+}
+
 // git runs one git command in dir with the neutral settings and git's
 // messages in the C locale, and returns its output. A command that fails
 // returns an *Error with what git said. Every git command machinery runs goes
 // through it.
 func git(dir string, o options, args ...string) ([]byte, error) {
-	cmd := exec.Command("git", append(append([]string{}, neutral...), args...)...)
-	cmd.Dir = dir
-	env := o.env
-	if env == nil {
-		env = os.Environ()
-	}
-	cmd.Env = append(append([]string{}, env...), "LC_ALL=C")
+	cmd := command(dir, o.env, args)
 	cmd.Stdin = o.stdin
 	var out, errb bytes.Buffer
 	cmd.Stdout = &out
@@ -135,15 +164,7 @@ func git(dir string, o options, args ...string) ([]byte, error) {
 	}
 	cmd.Stderr = &errb
 	if err := cmd.Run(); err != nil {
-		e := &Error{Args: args, Dir: dir, Code: -1, Msg: strings.TrimSpace(errb.String())}
-		var exit *exec.ExitError
-		if errors.As(err, &exit) {
-			e.Code = exit.ExitCode()
-		}
-		if e.Msg == "" {
-			e.Msg = err.Error()
-		}
-		return out.Bytes(), e
+		return out.Bytes(), failure(dir, args, err, errb.String())
 	}
 	return out.Bytes(), nil
 }
@@ -369,8 +390,13 @@ func diffRaw(root, command string, args ...string) ([]Change, error) {
 	if err != nil {
 		return nil, err
 	}
+	return parseRaw(command, fields(out))
+}
+
+// parseRaw reads the raw entries of a comparison, each its metadata and its
+// path or paths, into the paths it names.
+func parseRaw(command string, entries []string) ([]Change, error) {
 	var res []Change
-	entries := fields(out)
 	for i := 0; i < len(entries); i++ {
 		meta := entries[i]
 		// :<src mode> <dst mode> <src sha> <dst sha> <status>
@@ -391,6 +417,127 @@ func diffRaw(root, command string, args ...string) ([]Change, error) {
 		}
 	}
 	return res, nil
+}
+
+// Entry is one commit of a walk: its parents and, for a commit with at most
+// one parent, the project-relative paths it changed against that parent (or
+// against the empty tree for a root). Merged is true for a commit with
+// several parents, whose comparisons the walk does not make: DiffChanges
+// makes each.
+type Entry struct {
+	Commit  string
+	Parents []string
+	Changes []Change
+	Merged  bool
+}
+
+// Walk streams the commits head reaches, in the order of rev-list, each with
+// its parents and, unless it is a merge, what it changed below root: one
+// rev-list piped into one diff-tree --stdin, with the flags of every
+// comparison. visit returns true to stop; the walk then ends without error
+// and both commands are stopped. A command that fails before visit stops is
+// an error, also after entries were visited.
+func Walk(root, head string, visit func(Entry) (bool, error)) error {
+	if err := revs(head); err != nil {
+		return err
+	}
+	listArgs := []string{"rev-list", head}
+	diffArgs := append(append([]string{"diff-tree", "--stdin", "--root", "--always", "--format=%x01%H%x02%P"}, diffFlags...), "--", ".")
+	list, diff := command(root, nil, listArgs), command(root, nil, diffArgs)
+	var listErr, diffErr bytes.Buffer
+	list.Stderr, diff.Stderr = &listErr, &diffErr
+	pipe, err := list.StdoutPipe()
+	if err != nil {
+		return err
+	}
+	diff.Stdin = pipe
+	out, err := diff.StdoutPipe()
+	if err != nil {
+		return err
+	}
+	if err := list.Start(); err != nil {
+		return failure(root, listArgs, err, "")
+	}
+	if err := diff.Start(); err != nil {
+		list.Process.Kill()
+		list.Wait()
+		return failure(root, diffArgs, err, "")
+	}
+	stop := func() {
+		diff.Process.Kill()
+		list.Process.Kill()
+		diff.Wait()
+		list.Wait()
+	}
+	r := bufio.NewReader(out)
+	var cur *Entry
+	var raw []string
+	first := false // the first entry after a header starts with a newline
+	finish := func() (bool, error) {
+		if cur == nil {
+			return false, nil
+		}
+		e := *cur
+		if !e.Merged {
+			changes, err := parseRaw("diff-tree", raw)
+			if err != nil {
+				return true, err
+			}
+			e.Changes = changes
+		}
+		cur, raw = nil, nil
+		return visit(e)
+	}
+	for {
+		tok, rerr := r.ReadString(0)
+		if rerr != nil && rerr != io.EOF {
+			stop()
+			return rerr
+		}
+		if rerr == io.EOF {
+			if tok != "" {
+				stop()
+				return fmt.Errorf("git diff-tree: output machinery cannot read: %q", tok)
+			}
+			break
+		}
+		tok = strings.TrimSuffix(tok, "\x00")
+		if first {
+			tok, first = strings.TrimPrefix(tok, "\n"), false
+		}
+		if strings.HasPrefix(tok, "\x01") {
+			done, err := finish()
+			if err != nil || done {
+				stop()
+				return err
+			}
+			h, p, ok := strings.Cut(strings.TrimPrefix(tok, "\x01"), "\x02")
+			if !ok {
+				stop()
+				return fmt.Errorf("git diff-tree: a header machinery cannot read: %q", tok)
+			}
+			parents := strings.Fields(p)
+			cur = &Entry{Commit: h, Parents: parents, Merged: len(parents) > 1}
+			first = true
+			continue
+		}
+		if cur == nil {
+			stop()
+			return fmt.Errorf("git diff-tree: an entry before any commit: %q", tok)
+		}
+		raw = append(raw, tok)
+	}
+	// the whole stream was read: a command that failed is an error before
+	// the last entry counts
+	if err := diff.Wait(); err != nil {
+		list.Wait()
+		return failure(root, diffArgs, err, diffErr.String())
+	}
+	if err := list.Wait(); err != nil {
+		return failure(root, listArgs, err, listErr.String())
+	}
+	_, err = finish()
+	return err
 }
 
 // DiffChanges lists the project-relative paths that differ between two

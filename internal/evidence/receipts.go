@@ -357,9 +357,6 @@ type validity struct {
 	exempted map[string]map[string]int
 	// why: a commit that is not valid -> why not (section 15.6)
 	why map[string]string
-	// check: the rule for a check record (section 14), under which the owed
-	// list, the adoption file and the excused file void it
-	check bool
 	// err: the first git failure; a commit it left undecided is not valid,
 	// and the caller stops on it (section 10.1)
 	err error
@@ -426,19 +423,16 @@ func judged(p *project.Project, rel string) string {
 	return ""
 }
 
-// CheckReachOf says how a check record of commit reaches head (section 14):
-// by the rule of section 10.1, under which the owed list, the adoption file
-// and the excused file void it.
-func CheckReachOf(p *project.Project, head, commit string) (Reach, error) {
-	v := newValidity(p, head)
-	v.check = true
-	r := Reach{Valid: v.valid(commit)}
-	if r.Valid {
-		r.Through = v.through(commit)
-	} else {
-		r.Why = v.why[commit]
+// CheckVoids says why a check record does not reach a commit across the
+// given changes (section 14), "" when it does: the rule of section 10.1, under
+// which the owed list, the adoption file and the excused file void it too.
+func CheckVoids(p *project.Project, changes []gitx.Change) string {
+	for _, c := range changes {
+		if why := voids(p, c, true); why != "" {
+			return why
+		}
 	}
-	return r, v.err
+	return ""
 }
 
 // CheckDirtyPaths lists, sorted, the uncommitted paths that keep a check from
@@ -538,7 +532,7 @@ func (v *validity) across(commit string) (string, error) {
 	}
 	seen, counts := map[string]bool{}, map[string]int{}
 	for _, c := range changes {
-		if why := voids(v.p, c, v.check); why != "" {
+		if why := voids(v.p, c, false); why != "" {
 			return why, nil
 		}
 		if seen[c.Path] || v.p.Cfg.ToolOwned(c.Path) {

@@ -1,0 +1,27 @@
+# a git command that fails while a check is recorded is one warning line that names the command
+# and its exit code, never the directory or what git said, either of which may hold an absolute
+# path; the exit code stays that of the stages (section 14). Here the index is damaged after
+# adoption, which git status reads and the stages of this project do not
+fixture brownfield
+fixture brownfield-design
+cp .home/team.yaml machinery.yaml
+gitinit
+exec machinery adopt --paths 'internal/shipping/**' --write
+gitcommit adopted
+cp .home/garbage .git/index
+exec mrun 0 check --no-backlog
+stdout '^machinery check: [0-9]+ passed, 0 failed, 0 not demonstrated, [0-9]+ not applicable$'
+stderr '^machinery check: warning: not recorded: git status --porcelain=v2 -z --untracked-files=all --ignored=no --ignore-submodules=none --no-renames -- \. exited 128\n$'
+! exists .git/machinery/checks
+
+-- .home/team.yaml --
+version: 2
+scope:
+  - "internal/shipping/**"
+tests:
+  e2e:
+    - "e2e/**"
+waivers:
+  - {rule: action-event, id: "act:Shipment.create", reason: "creation enters the initial state Created"}
+-- .home/garbage --
+not an index
