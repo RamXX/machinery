@@ -3537,6 +3537,7 @@ that was established at the base may quietly stop being established:
 | `exempt-widened` | A glob of `evidence.exempt` (section 10.1) that the base did not list, compared as written: `ratchet: evidence exempt widened: "<base glob>" -> "<glob>": a run stays valid across a change to the files it matches` when it takes the place of a glob the base listed and that is gone now, whose fixed prefix (the part before its first wildcard, up to the last `/` there) begins with the fixed prefix of the new one, and `ratchet: evidence exempt added: "<glob>": a run stays valid across a change to the files it matches` otherwise, one finding per glob in the order written. Each is a warn, and an ERROR followed by `; the risk file has a critical or vital area (<areas>)` while the risk file has one, `<areas>` in the order of the file. Removing or narrowing a glob raises nothing. |
 | `platform-removed` | A platform that `evidence.platforms` listed at the base and does not list now, the key removed included (section 10.4): `ratchet: evidence platform removed: <platform>: an id is now proven without being proven on it`, one finding per platform. Each is a warn, and an ERROR followed by `; the risk file has a critical or vital area (<areas>)` while the risk file has one, `<areas>` in the order of the file. Adding a platform raises nothing here: the ids it leaves without a pass are owed (`proven-to-owed`, above). |
 | `vital-weakened` | A vital area of the base (section 23.1) states less now: `ERROR  ratchet: vital weakened: <area>: <what>; record it under lowered: in the risk file with a reason`, unless the risk file records that area and that `<what>` under `lowered:` (section 23), which prints as `warn   ratchet: vital weakened: <area>: <what> (<reason>)`. Adding or strengthening raises nothing. |
+| `tiers-weakened` | The base declared its tiers (section 23): its risk file listed an area, or stated that no area is tiered. Now `design.risk` is gone, or its file does neither: `ERROR  ratchet: tiers weakened: <n> area(s) declared at <ref> and no tier declaration now; declare the areas again, or state in the risk file that no area is tiered (none: "<why>")`, and for a base that stated it, `ERROR  ratchet: tiers weakened: the statement at <ref> that no area is tiered is gone and nothing replaces it; restore it, or declare the areas`. Where the base listed areas and the risk file states now that no area is tiered: `warn   ratchet: tiers weakened: <n> area(s) declared at <ref>, and <risk file> states now that no area is tiered (<reason>)`; the statement is the record, and every id that loses its tier is a `tier-lowered` finding all the same. |
 
 The `<what>` of `vital-weakened`, one finding per change, in the order the base's area lists its
 parts (properties, then assumptions, then `core.paths`, then `core.entry`):
@@ -4660,7 +4661,7 @@ intake <id>: 6 of 7 steps done; next: planned
 | `design sound` | Every lint stage (section 3.1) passes or is not applicable (`every lint stage passes or is not applicable`). | `machinery lint: <stage>: <outcome line>; ...`, one part per stage that failed or was not demonstrated |
 | `generated` | Stage `gen-drift` passes or is not applicable and no file of the gen directory has uncommitted changes (`machinery gen --check: no drift`). | `machinery gen --check: <outcome line>; run machinery gen and commit`; `uncommitted generated file: <path>, ...; commit it` |
 | `new ids` | The base commit exists (`<n> new id(s) since <short sha>`, or `none since <short sha>: only the capstone is planned`). | `base commit <short sha> is not in this repository` |
-| `tiers` | Stage `risk` passes or is not applicable (`stage risk passed`, or `no design.risk configured: every new id is routine`). | `stage risk: <outcome line>; run machinery lint --stage risk` |
+| `tiers` | Stage `risk` passes or is not applicable (`stage risk passed`, `no design.risk configured: every new id is routine`, or `<risk file> states that no area is tiered: every new id is routine`). | `stage risk: <outcome line>; run machinery lint --stage risk` |
 | `formal` | Every critical or vital area that holds a new id has its `fv` obligation proven, or for each of its questions a spec of the matching tool that lists the area (section 16.1) (`no critical area holds a new id`, or `modeled: <area>, ...`). | `fv:<area>: no <tool> spec answers <question>; ...; scaffold it with machinery formal new` |
 | `planned` | Every new id is in the `machinery:ids` of a story of the intake, the intake has its capstone and, when its contract hash is not the base hash, its design story (`every new id has a story; capstone <id>`, then `; design story <id>` when there is one). | `<n> new id(s) without a story; run machinery intake plan <id> --apply`, `no capstone; run machinery intake plan <id> --apply`, or `no design story; run machinery intake plan <id> --apply` |
 
@@ -5585,7 +5586,10 @@ and deletes them when it exits; with a shared one, a run can delete or truncate 
 another run is reading.
 
 Stage `formal` applies when the formal directory holds a manifest or the risk file has a critical
-or vital area. With no manifest at all and every such area owed it is
+or vital area, and in a project without `design.risk` when the design has a tier candidate
+(section 23.5). Otherwise it is `not applicable: no formal model and no critical area`, or, when the
+risk file states that no area is tiered (section 23),
+`not applicable: <risk file> states that no area is tiered: <reason>`. With no manifest at all and every such area owed it is
 `not applicable: no formal model yet: <n> critical area(s) owed` (vital areas counted among them). It reads the manifests, the results, the baseline, the risk file and git history, and runs
 no tool:
 
@@ -5609,6 +5613,24 @@ print as `warn   owed: <message>`, and such a spec's missing result or incomplet
 the stage not demonstrated: a model under construction does not block unrelated work.
 
 `checked:` counts specs, runs, reach predicates, mutations and assumptions.
+
+**No tier declared.** A project without `design.risk` has not said that no area needs a formal
+model; it has said nothing. With no manifest and at least one tier candidate (section 23.5), the
+stage is not demonstrated, with one finding that names the count, the first three candidates in
+the order in which section 23.5 lists them, each with its evidence (` and <k> more` when there are
+more), and the two remedies:
+
+```
+== formal ==
+checked: 4 tier candidates
+  warn   no tier declared: 4 tier candidate(s): fm:risk-1 (failure mode of kind abuse), tc:LOAN-0a1b2c (transition requires Librarian), tc:LOAN-3d4e5f (transition requires Librarian) and 1 more; declare their areas in a risk file named by design.risk, or state in it that no area is tiered (none: "<why>")
+not demonstrated: no tier declared and the design has 4 tier candidate(s); machinery assess lists them
+```
+
+Not demonstrated blocks (section 3.3): `machinery check` exits 1 and `machinery landing` stops at
+it, until the project declares its areas or states that none is tiered. Without a candidate the
+stage stays `not applicable: no formal model and no critical area`. A project with a risk file, or
+with a manifest, is judged by the rules above whatever its candidates.
 
 ### 16.10 Counterexamples and replay
 
@@ -5834,15 +5856,28 @@ gate: from now on the project's own check runs this line; machinery status says 
 Adoption puts the configuration, the owed list and the baselines in the project, and none of
 them judges anything until `machinery check` runs. adopt never reads or edits the project's
 Makefile or CI files, so it says the line, and `machinery status` says when no check is recorded
-at HEAD (section 14). The two lines print after everything else, on every `--write` that is not
+at HEAD (section 14). The two lines print on every `--write` that is not
 blocked, one that writes nothing included; the dry run and a rehearsal do not print them.
 
+adopt writes nothing about tiers: which areas need more formality is the team's decision, not
+the tool's. In a project without `design.risk` it ends, after the gate, with one line that says how
+many tier candidates (section 23.5) the design has and where tiers are declared, `0` included:
+
+```
+tiers: no tier declared and machinery assess finds <n> tier candidate(s); declare the areas in a risk file named by design.risk, or state in it that no area is tiered (none: "<why>")
+```
+
+It prints whenever the gate does, and never with `design.risk` set.
+
 After `adopt --write`, `machinery check` passes: what exists is baselined, owed or waived, and
-anything new in scope is held to the rules. There are two exceptions. In a design in which no
+anything new in scope is held to the rules. There are three exceptions. In a design in which no
 machine is the lifecycle machine of a model entity nothing about the machines has been compared
 with the model yet, so `xref-model-machine` is not demonstrated until the first one is bound.
 And a rendering adopt left stale or missing (above) is a DRIFT of stage `model` until the
-project regenerates it; a rehearsal reports it as a note, not as a block (section 17.3). From there:
+project regenerates it; a rehearsal reports it as a note, not as a block (section 17.3). And a
+design with a tier candidate and no `design.risk` leaves stage `formal` not demonstrated (section
+16.9) until the project declares its areas or states that none is tiered; the last line of adopt
+says so. From there:
 
 - the area's design is written or extended a piece at a time (the riskiest stateful resource
   first), and each `machinery gen` plus `machinery adopt --write` owes the new obligations;
@@ -6027,6 +6062,7 @@ each section is saved under `<out>/stages/`.
 |---|---|---|
 | `inventory` | The facts of the adopt report (section 17.2) for the snapshot: scope, languages, code files, test files (under e2e roots, elsewhere, with test doubles), design sources. `checked:` counts the files. | `inventory.txt` |
 | `design` | The stages of `machinery lint` (section 3.1), and one ERROR of the section's own per problem of the owed file (section 11.1). When at least one machine was read, `checked:` adds the machines bound to the model and those unbound (section 6.4): `checked: 8 stages, 1 bound machines, 1 unbound machines`. The line `ids: <n> proposed, <n> owed, <n> proven, <n> retired` counts the ids by status (section 14). When the risk file has a vital area, `proofs awaiting: <n>` follows, then `vital: <id> proven (by test and model; proof awaited)` for every id a property is over that is not owed, and `assumed, unproven: <area> <name>: <statement>` for every assumption whose evidence is owed (section 23.2). Then the candidates of section 23.3, always: `vital candidates: <n>, dismissed: <n>`, and one line `  <id>  <reason>` per candidate. | `<stage>.txt` each |
+| `tiers` | The tier declaration and the candidates of section 23.5. Lines: `tiers: <n> area(s) in <risk file>`, `tiers: <risk file> states that no area is tiered: <reason>` or `tiers: none declared`; then `tier candidates: <n>` and one line `  <id>  <evidence>` per candidate. `checked:` counts the candidates and the areas. With `design.risk` set the section passes (an ERROR of the risk file is stage `risk`'s, in the section `design`). Without it, the section is not demonstrated when there is a candidate, with the warn line and the reason of stage `formal` (section 16.9), and `not applicable: no tier declared and no tier candidate` when there is none. | `tiers.txt` |
 | `generation` | `machinery gen` (section 7). When gen refuses, not demonstrated: `gen refused: <stages> have errors`. | `generation.txt` |
 | `trace` | The stage of that name. With a `trace` block, the `owed,` lines of `machinery status` (section 14) follow, counting the owed ids of the snapshot the same way, whether or not the project is adopted: `owed, claimed by a test, no receipt yet: <n> (<kind> <n>, ...)`, `owed, no test names it: <n> (...)` and the others when they count something. | `trace.txt` |
 | `tests`, `arch` | The stage of that name. | `<stage>.txt` |
@@ -6169,7 +6205,7 @@ the numbers of the lines as facts. Neither has a timestamp or an absolute path.
      "reason": "", "result": "passed", "stages": [],
      "rules": [{"count": 2, "rule": "machines: dead-end non-final leaf state *", "severity": "error"}]}
   ],
-  "summary": {"failed": 0, "not_applicable": 0, "not_demonstrated": 0, "passed": 10, "sections": 10},
+  "summary": {"failed": 0, "not_applicable": 0, "not_demonstrated": 0, "passed": 11, "sections": 11},
   "version": 1
 }
 ```
@@ -6195,6 +6231,7 @@ A stage entry has `checked`, `findings`, `name`, `output`, `reason` and `result`
 |---|---|
 | `inventory` | `code_files`, `contracts`, `double_test_files`, `e2e_test_files`, `languages`, `machines`, `models`, `scope`, `unit_test_files` |
 | `design` | `statuses`: `{owed, proposed, proven, retired}`; `bound_machines`, `unbound_machines` (when at least one machine was read); `proofs_awaiting`; `vital_candidates`: `{id, reason}`; `vital_dismissed` |
+| `tiers` | `areas` (the number of areas), `candidates`: `{id, reason}`, `none` (the reason of the statement, else empty), `risk` (the risk file, else empty) |
 | `generation` | `files` (generated files), `written` |
 | `trace` | `claimed`, `unnamed`, `planned`, `proven`: each `{by_kind, total}`; `actions`: `{served, unserved}` (with a `trace` block) |
 | `formal` | `machines`: `{deadlock, distinct, machine, reason, result, states, unreachable}`; `models`: `{model, reason, result}`; `result` is `passed`, `failed` or `incomplete` (`instance found`, `no instance` or `incomplete` for a model), and `reason` says why a run did not complete, else is empty |
@@ -6738,6 +6775,7 @@ Stage `risk`:
 | `vital-shape` | A vital area has `property`, `core` and `assumes`, each well formed; another area has none of them (section 23.1). |
 | `vital-refs` | Every id a property is over, and every evidence id of an assumption, is an id of the design of the right kind (section 23.1). |
 | `not-vital` | Every dismissed candidate names ids of the design that are in no vital area, with a reason (section 23.3). |
+| `none` | A file that states that no area is tiered gives the reason, on one line, and lists no area (below). |
 | `status-file` | The status file (section 4.1) is well formed and every entry names ids of the design. |
 
 Stage `risk` holds both files the planner writes about ids: tiers and statuses. `checked:` counts
@@ -6746,7 +6784,28 @@ vital ids, properties and assumptions; then the dismissals when `not_vital` has 
 entry; then, when the status file exists, the proposed ids and the retired ids it gives. Not
 applicable when `design.risk` is absent and there is no status file
 (`not applicable: no design.risk configured`). Not demonstrated when it has no area and no status
-entry.
+entry; with the statement `none` (below), no ERROR and no status entry it is
+`not applicable: <risk file> states that no area is tiered: <reason>`.
+
+**No tiered area.** A project in which no area is consequential, critical or vital says so in the
+risk file, with the reason, so that the choice is recorded and reviewed like a tier:
+
+```yaml
+version: 1
+none: "a read-only report generator: it grants no access, moves no money and keeps no audit trail"
+```
+
+`none` is one line of text that says why no area of the design is tiered. A file that states it
+lists no area; `lowered` and `not_vital` may stand beside it. Every id is then routine, and stage
+`formal` without a manifest is `not applicable: <risk file> states that no area is tiered: <reason>`
+(section 16.9). Each problem is an ERROR of stage `risk`:
+`<risk file>: none: the reason no area is tiered is required, as one line of text` (for a value
+that is empty, not a string, or more than one line) and
+`<risk file>: none: the file also lists areas; remove none, or the areas`. A project with no risk
+file has declared nothing: with a tier candidate (section 23.5) its stage `formal` is not
+demonstrated until it declares its areas or states that none is tiered, and the ratchet reports a
+declaration that is removed, or areas replaced by the statement (section 11.3, rule
+`tiers-weakened`).
 
 Evidence follows the tier too: a pass written by a run adapter proves an id of a routine or
 consequential area and, unless `evidence.adapter.tiers` says otherwise, never one of a critical
@@ -6943,3 +7002,51 @@ or config error). The design section of `machinery assess` prints the same list 
   and 10.1), so committing them does not invalidate the run that justified the change.
 - A file under `<gen>/vital/` whose area is not vital is
   `ERROR  <path>: unexpected file in gen directory`, as in section 7.
+
+### 23.5 Tier candidates
+
+A project with no risk file has not said that no area needs more than routine formality; it has
+said nothing. So that this does not read as a decision, machinery lists the design ids that look
+as if they belong in a tiered area, from fixed rules over the structured design alone. It reads no
+code and no prose: no statement, definition, description, failure text or reason is searched,
+only names and declared keys. Only ids that yield an obligation (section 4.1) are candidates, and
+an id that the `ids` of an area match is not one. The rules, in this order:
+
+| Rule | Candidate | Evidence |
+|---|---|---|
+| abuse | An `fm` id of kind `abuse` (section 5.4). | `failure mode of kind abuse` |
+| entity | The `act` ids of the actions and the `inv` ids of the invariants of an entity whose name, or its `subtypeOf`, matches a word of the vocabulary. | `entity <Entity> matches "<word>"` |
+| action | An `act` id whose action name matches a word of the vocabulary. | `action <action> matches "<word>"` |
+| invariant | An `inv` id whose name, the id after `inv:`, matches a word of the vocabulary. | `invariant <name> matches "<word>"` |
+| refusal | The `tc` id of a transition of kind `on`, or of an ignore case, whose event the machine declares in `_refusal_events` (section 5.2). | `refusal event <event> refuses <action>` |
+| caller | The `tc` id of a transition whose `_requires` names a caller that is not `system/<name>`: an actor or a role. | `transition requires <caller>` |
+
+The vocabulary is fixed, the same for every project, and kept in one place in the code:
+
+`access`, `audit`, `authentic`, `authoriz`, `balance`, `encrypt`, `erasure`, `key`, `ledger`,
+`payment`, `permission`, `retention`, `role`, `secret`, `signature`, `tenant`, `visib`.
+
+A name matches a word as in section 23.3: one of its words, lower-cased, starts with it. So
+`authoriz` matches `authorizeRefund` and `AuthorizationGrant`, and `role` matches `assignRole`
+and not `parole`. The evidence names the first word of the vocabulary, in the order above, that
+matches, and for `caller` the first caller, in sorted order, that is not `system/<name>`. Each
+candidate prints once, with the evidence of the first rule that matched it, sorted by id in byte
+order:
+
+```
+act:Account.assignRole  action assignRole matches "role"
+fm:forged-approval  failure mode of kind abuse
+inv:ledger-append-only  invariant ledger-append-only matches "ledger"
+tc:LOAN-3f2a91  transition requires Librarian
+```
+
+A candidate proposes an id for a reader to place in an area or to leave routine, and the line
+names the id and what matched so that either is quick. Candidates are not dismissed one by one:
+the project declares its areas, or states that no area is tiered (section 23), and both are
+recorded, and reviewed, in the risk file. The candidates show in three places:
+
+- stage `formal` of a project without `design.risk` and without a formal model (section 16.9),
+  which is not demonstrated while there is one;
+- the section `tiers` of `machinery assess` (section 18.3), whatever the project declares;
+- the last line of `machinery adopt --write` in a project without `design.risk` (section 17.2),
+  as a count.
