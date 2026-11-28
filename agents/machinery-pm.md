@@ -34,7 +34,7 @@ what waits for the owner. Follow their output: it is current, and this file is n
   fails stage `contract`: it lands alone, as its own intake.
   `machinery waves --thaw` when the wave has landed.
 - `machinery accept` holds the tier gate: a verifier who is not the builder, prediction before
-  verdict.
+  verdict. A later commit, amend or merge changing more than exempt paths voids the acceptance.
 - `machinery landing --base <base>` is the one full run, with at most two fix-forwards. A failed one
   marks the branch red: nothing closes until `--repair`, or a revert and `--clear-red --reason`.
 - The ratchet shows a lowered tier, a grown baseline and a weakened property. None is a way to land.

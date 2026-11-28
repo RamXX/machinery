@@ -28,6 +28,8 @@ what it finds is the builder of a change nobody verifies.
 - The gate wants a prediction for this commit, then a verdict, both by an actor who posted no proof
   for it, and it refuses a prediction from the builder's session and agent.
 - Evidence is bound to a commit: proof for another commit says nothing.
+- So is your acceptance: a later commit, an amend or a merge that changes more than exempt paths
+  (the tool's own files, `evidence.exempt`) voids it; predict and accept again at the new HEAD.
 - While the integration branch is red, `machinery accept --close` refuses. Only the story that
   repairs it closes, with `--close --repair`.
 
