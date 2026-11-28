@@ -516,7 +516,7 @@ excused:                        # the entries, exactly as in evidence.adapter.ex
 | `machinery arch` | Stage `arch` (section 9). `--write-baseline` rewrites the baseline file. |
 | `machinery tests` | Stage `tests` (section 9.4). `--write-baseline` rewrites the baseline file. |
 | `machinery trace` | Stage `trace` (section 8). `--non-action-serves` lists the ids that serves tags name and that are not actions, and runs no check. |
-| `machinery check` | Every stage of `lint`, then `gen-drift`, `formal`, `checkers`, `arch`, `tests`, `trace`, `contract`, `intake`. With `--base <git-ref>` also stage `ratchet` (section 11.3), and with `--story <id>` as well stage `scope` (section 15.11). `--no-backlog` (section 15.1). Records the commit it ran at (section 14). |
+| `machinery check` | Every stage of `lint`, then `gen-drift`, `formal`, `checkers`, `arch`, `tests`, `trace`, `contract`, `intake`. With `--base <git-ref>` also stage `ratchet` (section 11.3), and with `--story <id>` as well stage `scope` (section 15.11). `--no-backlog` (section 15.1). Records the commit it ran at and its verdict (section 14). |
 | `machinery checks` | Prints the declaration of applicable checks (section 3.4). A report, never a gate. |
 | `machinery run -- <command...>` | Runs a test command and records a receipts file (section 10). `--adapter go-test-json -- go test ...` also writes the receipts of an existing Go suite from its event stream, and with `--streams -- <command>` from the streams a wrapper leaves, with `--allow-no-streams` and `--keep-streams <dir>` (section 10.3). |
 | `machinery verify` | Stage `verify` (section 12). `--allow-dirty`, `--affected --base <ref>`, `--story <id>`, `--partly`. |
@@ -3768,7 +3768,7 @@ owed, actions: <n> served by code, <n> not served
 refused: <receipts file>: <why: the text of section 10.2 before the semicolon, or incomplete run>
 evidence: <short sha> <clean|dirty>, <n> run(s), <n> receipt(s)
 run: <receipts file>: made at <short sha>, valid at HEAD through <n> exempt commit(s)
-check: none recorded at <short sha> or at an earlier commit valid at HEAD through exempt commits; the project's own gate must run machinery check
+check: passed at <short sha>, valid at HEAD through <n> exempt commit(s)
 ```
 
 The `red` line prints only while the integration branch is red (section 12.2). The first count
@@ -3816,8 +3816,8 @@ One `refused` line prints per receipts file that section 10.2 refuses and per in
 (section 12), after the `owed,` lines. When there is no evidence the line is
 `evidence: none at <short sha>`. After the `evidence` line, one `run` line per run used that was
 made at an earlier commit says through how many commits it is valid at HEAD (section 10.1), in
-the order of the receipts files. In an adopted project the `check` line follows when no check is
-recorded for HEAD (below). When
+the order of the receipts files. In an adopted project one `check` line follows, which says what the last
+check recorded found (below). When
 `backlog.tool` is set and the backlog can be read, one line follows per open intake item, sorted by
 id: the summary line of `machinery intake status` (section 15.7),
 `intake <id>: <n> of 7 steps done; next: <step>`; then the latest review of each kind (section 15.10):
@@ -3830,41 +3830,63 @@ not read and, when `backlog.tool` is set, the one line `backlog: not read` stand
 (section 15.1). Exit 0 unless the config is invalid (2) or the owed file does
 not parse (1, section 11.1).
 
-**Checks recorded.** A check of the tool leaves a record, so that a project whose own gate never
-runs one is seen to have none. `machinery check` with every stage it has (no `--stage`; `--base`,
-`--story` and `--no-backlog` keep every stage), and the check step of `machinery landing`
-(section 12.2), record the commit they ran at once their stages have run, whatever the outcome,
-in `<git common dir>/machinery/checks/<full sha>.json`, which every worktree of the repository
-shares:
+**Checks recorded.** A check of the tool leaves a record, so that `status` can say what the tool
+last found for the commit at hand. `machinery check` with every stage it has (no `--stage`;
+`--base`, `--story` and `--no-backlog` keep every stage), and the check step of
+`machinery landing` (section 12.2), record, once their stages have run, the commit they ran at and
+their verdict, `passed` when the stages exit 0 and `failed` otherwise, in
+`<git common dir>/machinery/checks/<key>/<full sha>.json`:
 
 ```json
-{"version": 1, "commit": "<full sha>", "projects": ["<project>"]}
+{"version": 1, "commit": "<full sha>", "project": "<project>", "verdict": "passed"}
 ```
 
-`<project>` is the project directory relative to the top of the work tree, `.` for the top; the
-list is sorted and names each project once, so the projects of one repository keep their checks
-apart. A check of a dirty tree is recorded at its commit, as a run is (section 10). The records
-stay; they are a few bytes each. A record that cannot be read or does not parse counts as none, and
-the next check at its commit writes it anew. Nothing is recorded outside a git repository, before the first
-commit or on a usage or config error (exit 2), and the hooks (section 21.1), `assess` and a
-rehearsal record nothing. A record that cannot be written stops the command with exit 1, after
-its stage blocks, with `machinery: the check is not recorded: <path>: <why>` on stderr, `<path>`
-from the project root.
+`<project>` is the project directory relative to the top of the work tree, `.` for the top, and
+`<key>` the first 16 hex digits of the SHA-256 of `<project>`: each project of a repository has a
+file of its own per commit, so projects that check one commit at the same time write different
+files and none is shared. A later check of the project at the same commit writes its file anew:
+the latest run at a commit is the one recorded. The records are in the git directory, which every
+worktree of the clone shares and which no push or fetch carries, so they are local to one clone: a
+gate that runs only in CI leaves none here. They stay; they are a few bytes each. A record that
+cannot be read, does not parse, or names another commit, another project or a verdict other than
+`passed` and `failed` counts as none.
 
-In an adopted project with a commit, the line
+A check of a tree that is dirty by the rule a run applies (section 10, step 1: `git status
+--porcelain=v2` not empty, the owed file, the receipts files and the property records aside)
+judged files HEAD does not hold, and writes no record. It says so on stderr, after its stage
+blocks, in one line:
+`machinery check: not recorded: uncommitted changes in <files>; commit them and run machinery check again`,
+`<files>` sorted, the first five and then `and <n> more`. Nothing is recorded outside a git
+repository, before the first commit or on a usage or config error (exit 2), and the hooks
+(section 21.1), `assess` and a rehearsal record nothing. The exit code of a check is that of its
+stages (section 3.3), whatever happens to the record: a record that cannot be written is one line on
+stderr, `machinery check: warning: not recorded: <path>: <why>`, `<path>` from the project root.
+
+In an adopted project with a commit, `status` prints exactly one `check` line, after the
+`evidence` and `run` lines, one of:
 
 ```
-check: none recorded at <short sha> or at an earlier commit valid at HEAD through exempt commits; the project's own gate must run machinery check
+check: passed at <short sha>
+check: passed at <short sha>, valid at HEAD through <n> exempt commit(s)
+check: failed at <short sha>: fix what machinery check finds before work lands
+check: failed at <short sha>, valid at HEAD through <n> exempt commit(s): fix what machinery check finds before work lands
+check: none recorded in this clone at <short sha>; run machinery check
 ```
 
-prints after the `evidence` and `run` lines when no record names the project at HEAD or at an
-ancestor HEAD reaches through commits that cannot change a verdict: from HEAD to its parents, and
-on to theirs, through commits from each of which every path changed to HEAD is exempt, the rule
-of section 10.1 for a run of an earlier commit. So an `owed sync` committed after a check keeps
-the check, and a commit that changes the code, the tests or a design source needs a check of its
-own; an ancestor reached only through such a commit is not looked at, even when a later commit
-changed it back. A record says that the tool judged a commit, not what it found.
-`machinery adopt --write` names the line the project's own gate runs (section 17.2).
+It reads the nearest record of the project: the one at HEAD, else the first found walking from
+HEAD to its parents, in their order, and on to theirs, through commits that cannot change a
+verdict, those from which every path changed to HEAD is exempt, the rule of section 10.1 for a run
+of an earlier commit. A `passed` or `failed` line names the commit of that record and, when it
+is not HEAD, through how many commits it reaches HEAD (`git rev-list --count <commit>..HEAD`), as a
+`run` line does. So the nearest verdict wins: a check that failed after one that passed is the one
+reported, and it stays reported across an `owed sync` committed after it, until a check at a later
+commit records another verdict. A commit that changes the code, the tests or a design source needs a
+check of its own; an ancestor reached only through such a commit is not looked at, even when a later
+commit changed it back. The line reports what a check found at that commit and runs none, and an
+exempt path such as the owed list or the adoption file can still change what a check would find
+now. With no such record the line is `none recorded in this clone`: the project may run its gate
+elsewhere, in CI say, and this clone holds no record of it. `machinery adopt --write` names the
+line the project's own gate runs (section 17.2).
 
 For this line a project is adopted when its configuration (`machinery.yaml` with
 `design/adoption.yaml`, section 2.1) sets `tests.baseline` (section 9.4), or when its owed list
