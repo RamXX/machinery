@@ -3861,7 +3861,11 @@ blocks, in one line:
 repository, before the first commit or on a usage or config error (exit 2), and the hooks
 (section 21.1), `assess` and a rehearsal record nothing. The exit code of a check is that of its
 stages (section 3.3), whatever happens to the record: a record that cannot be written is one line on
-stderr, `machinery check: warning: not recorded: <path>: <why>`, `<path>` from the project root.
+stderr, `machinery check: warning: not recorded: <path>: <why>`, `<path>` the record's own path
+from the project root (never a temporary file the write went through) and `<why>` the system's
+reason (`permission denied`, `not a directory`), and a git command that fails while the record
+is made is `machinery check: warning: not recorded: git <arguments> exited <n>`, without the
+directory or what git said, either of which may hold an absolute path.
 
 In an adopted project with a commit, `status` prints exactly one `check` line, after the
 `evidence` and `run` lines, one of:
@@ -3892,7 +3896,12 @@ the owed list, the adoption file or the excused file needs a check of its own; a
 only through such a commit is not looked at, even when a later commit changed it back. The line
 reports what a check found at that commit and runs none. With no such record the line is
 `none recorded in this clone`: the project may run its gate elsewhere, in CI say, and this clone
-holds no record of it. When the walk stopped at a parent that has a record of the project, the
+holds no record of it. The walk lists the records of the project first, reads the history once,
+one `rev-list` piped into one `diff-tree --stdin` that compares each commit with its parent, and
+stops at the first record it reaches or where no parent is left to follow; a merge is compared
+with each parent on its own. From a commit a record reaches HEAD across, a parent is reached
+exactly when the change between the two voids nothing, so this is the rule above, not a second
+one. A git command that fails before the walk ends stops `status`, as section 10.1 says. When the walk stopped at a parent that has a record of the project, the
 line names the first such, in the order of the walk, and why it is void, `<why>` as the story gate
 words it (section 15.6), with `the owed list`, `the adoption file` or `the excused file` as the
 kind of those paths: `design/owed.yaml (the owed list) changed since`. A record behind such a
