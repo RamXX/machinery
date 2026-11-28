@@ -84,7 +84,10 @@ Notable changes to machinery, newest first. v1, the 0.x releases, keeps its hist
   worktree shares. In an adopted project `machinery status` prints
   `check: none recorded at <short sha> or at an earlier commit valid at HEAD through exempt commits; the project's own gate must run machinery check`
   when no record names HEAD or an ancestor HEAD reaches through commits from which every path
-  changed to HEAD is exempt, the rule of a run of an earlier commit.
+  changed to HEAD is exempt, the rule of a run of an earlier commit. For this line a project is
+  adopted while its configuration sets `tests.baseline`, which adopt sets in every project it
+  adopts, so the line keeps printing for a project adopted before any design exists and once the
+  entries adopt owed are proven and pruned.
 
 ## [2.0.0] - 2026-11-27
 

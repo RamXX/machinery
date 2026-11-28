@@ -142,7 +142,10 @@ func runStatus(e *Env, args []string) int {
 			}
 		}
 	}
-	if design.Adopted(d.Owed) { // section 14: a check of the tool judged HEAD, or nothing says so
+	// section 14: a check of the tool judged HEAD, or nothing says so. Adopted
+	// here is the durable signal: adopt sets tests.baseline in every project it
+	// adopts, and it stays when the entries adopt owed are proven and pruned.
+	if design.Adopted(d.Owed) || (p.Cfg.Tests != nil && p.Cfg.Tests.Baseline != "") {
 		head, err := gitx.HeadIfAny(p.Root)
 		if err != nil {
 			return e.Fail(err)
