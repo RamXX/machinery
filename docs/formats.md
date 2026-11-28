@@ -3851,9 +3851,10 @@ gate that runs only in CI leaves none here. They stay; they are a few bytes each
 cannot be read, does not parse, or names another commit, another project or a verdict other than
 `passed` and `failed` counts as none.
 
-A check of a tree that is dirty by the rule a run applies (section 10, step 1: `git status
---porcelain=v2` not empty, the owed file, the receipts files and the property records aside)
-judged files HEAD does not hold, and writes no record. It says so on stderr, after its stage
+A check of a tree with an uncommitted change (`git status --porcelain=v2`, read as section 10.1
+says) in any path but a receipts file or a property record judged files HEAD does not hold, and
+writes no record; an uncommitted change of the owed list, `design/adoption.yaml` or
+`design/excused.yaml` blocks it too, although the dirty rule of a run leaves the owed file aside. It says so on stderr, after its stage
 blocks, in one line:
 `machinery check: not recorded: uncommitted changes in <files>; commit them and run machinery check again`,
 `<files>` sorted, the first five and then `and <n> more`. Nothing is recorded outside a git
@@ -3871,21 +3872,31 @@ check: passed at <short sha>, valid at HEAD through <n> exempt commit(s)
 check: failed at <short sha>: fix what machinery check finds before work lands
 check: failed at <short sha>, valid at HEAD through <n> exempt commit(s): fix what machinery check finds before work lands
 check: none recorded in this clone at <short sha>; run machinery check
+check: none recorded in this clone at <short sha>; the check at <short sha> is void: <why>; run machinery check
 ```
 
 It reads the nearest record of the project: the one at HEAD, else the first found walking from
-HEAD to its parents, in their order, and on to theirs, through commits that cannot change a
-verdict, those from which every path changed to HEAD is exempt, the rule of section 10.1 for a run
-of an earlier commit. A `passed` or `failed` line names the commit of that record and, when it
+HEAD to its parents, in their order, and on to theirs, through commits that cannot change what a
+check finds. Those are the ancestors from which every path changed to HEAD is exempt by the rule of
+section 10.1 for a run of an earlier commit, except the owed list, `design/adoption.yaml` and
+`design/excused.yaml`: a change of one of them voids a check record, and only receipts files,
+property records and paths a glob of `evidence.exempt` matches keep it. The rule is stricter than
+that of a run because a check judges those three files itself (the owed list in stages `trace` and
+`ratchet`, the adoption and excused files as its configuration), while what a run's tests do
+depends on none of them. A `passed` or `failed` line names the commit of that record and, when it
 is not HEAD, through how many commits it reaches HEAD (`git rev-list --count <commit>..HEAD`), as a
 `run` line does. So the nearest verdict wins: a check that failed after one that passed is the one
-reported, and it stays reported across an `owed sync` committed after it, until a check at a later
-commit records another verdict. A commit that changes the code, the tests or a design source needs a
-check of its own; an ancestor reached only through such a commit is not looked at, even when a later
-commit changed it back. The line reports what a check found at that commit and runs none, and an
-exempt path such as the owed list or the adoption file can still change what a check would find
-now. With no such record the line is `none recorded in this clone`: the project may run its gate
-elsewhere, in CI say, and this clone holds no record of it. `machinery adopt --write` names the
+reported, and it stays reported across commits that change only exempt paths, until a check at a
+later commit records another verdict. A commit that changes the code, the tests, a design source,
+the owed list, the adoption file or the excused file needs a check of its own; an ancestor reached
+only through such a commit is not looked at, even when a later commit changed it back. The line
+reports what a check found at that commit and runs none. With no such record the line is
+`none recorded in this clone`: the project may run its gate elsewhere, in CI say, and this clone
+holds no record of it. When the walk stopped at a parent that has a record of the project, the
+line names the first such, in the order of the walk, and why it is void, `<why>` as the story gate
+words it (section 15.6), with `the owed list`, `the adoption file` or `the excused file` as the
+kind of those paths: `design/owed.yaml (the owed list) changed since`. A record behind such a
+commit is not looked for. `machinery adopt --write` names the
 line the project's own gate runs (section 17.2).
 
 For this line a project is adopted when its configuration (`machinery.yaml` with
