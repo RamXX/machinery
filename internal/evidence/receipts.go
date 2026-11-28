@@ -346,6 +346,8 @@ type validity struct {
 	// exempted: a valid commit -> each glob of evidence.exempt -> the paths
 	// changed since that commit that it matches
 	exempted map[string]map[string]int
+	// why: a commit that is not valid -> why not (section 15.6)
+	why map[string]string
 	// err: the first git failure; a commit it left undecided is not valid,
 	// and the caller stops on it (section 10.1)
 	err error
@@ -374,18 +376,24 @@ func (v *validity) through(commit string) int {
 	return n
 }
 
-// exemptAcross reports whether a change leaves a run of an earlier commit
-// valid (section 10.1): a file of the tool, or a path a glob of
+// voids says why a change voids a run of an earlier commit (section 10.1),
+// or "" when it leaves the run valid: a file of the tool, or a path a glob of
 // evidence.exempt matches that can change no verdict. A submodule pointer is
 // never exempt.
-func exemptAcross(p *project.Project, c gitx.Change) bool {
+func voids(p *project.Project, c gitx.Change) string {
 	switch {
 	case c.Gitlink:
-		return false
+		return project.SubmoduleVoids(c.Path)
 	case p.Cfg.ToolOwned(c.Path):
-		return true
+		return ""
 	}
-	return project.Match(p.Cfg.EvidenceExempt(), c.Path) && p.Cfg.Protected(c.Path) == ""
+	if kind := p.Cfg.Protected(c.Path); kind != "" {
+		return c.Path + " (" + kind + ") changed since"
+	}
+	if !project.Match(p.Cfg.EvidenceExempt(), c.Path) {
+		return c.Path + " (matched by no glob of evidence.exempt) changed since"
+	}
+	return ""
 }
 
 // Exempted returns, for a valid commit, how many of the paths changed since
@@ -407,44 +415,69 @@ func ValidFor(p *project.Project, head, commit string) (bool, error) {
 	return ok, v.err
 }
 
+// Reach is how evidence of a commit reaches the current one (sections 10.1
+// and 15.6): valid, through the commits from it to the head, or not, and why.
+type Reach struct {
+	Valid   bool
+	Through int    // valid: the commits from it to the head, 0 for the head
+	Why     string // not valid: what section 10.1 found first
+}
+
+// ReachOf says how evidence of commit reaches head (sections 10.1 and 15.6).
+func ReachOf(p *project.Project, head, commit string) (Reach, error) {
+	v := newValidity(p, head)
+	r := Reach{Valid: v.valid(commit)}
+	if r.Valid {
+		r.Through = v.through(commit)
+	} else {
+		r.Why = v.why[commit]
+	}
+	return r, v.err
+}
+
 func newValidity(p *project.Project, head string) *validity {
-	return &validity{p: p, head: head, cache: map[string]bool{head: true}, count: map[string]int{}, exempted: map[string]map[string]int{}}
+	return &validity{p: p, head: head, cache: map[string]bool{head: true}, count: map[string]int{},
+		exempted: map[string]map[string]int{}, why: map[string]string{}}
 }
 
 func (v *validity) valid(commit string) bool {
 	if ok, seen := v.cache[commit]; seen {
 		return ok
 	}
-	ok, err := v.across(commit)
+	why, err := v.across(commit)
 	if err != nil {
 		v.fail(err)
 		return false // undecided: not cached, the caller stops on v.err
 	}
-	v.cache[commit] = ok
-	return ok
+	v.cache[commit] = why == ""
+	if why != "" {
+		v.why[commit] = why
+	}
+	return why == ""
 }
 
-// across decides a commit other than the head: a run of a commit that is not
-// an ancestor of the head is never valid, whatever its tree, and one that is
-// is valid when every path changed since is exempt (section 10.1).
-func (v *validity) across(commit string) (bool, error) {
+// across decides a commit other than the head and says why it is not valid,
+// "" when it is: a run of a commit that is not an ancestor of the head is
+// never valid, whatever its tree, and one that is is valid when every path
+// changed since is exempt (section 10.1).
+func (v *validity) across(commit string) (string, error) {
 	if commit == "" {
-		return false, nil
+		return "no commit is recorded", nil
 	}
 	if ok, err := gitx.Exists(v.p.Root, commit); !ok || err != nil {
-		return false, err
+		return gitx.Short(commit) + " is not in this repository", err
 	}
 	if ok, err := gitx.IsAncestor(v.p.Root, commit, v.head); !ok || err != nil {
-		return false, err
+		return gitx.Short(commit) + " is not an ancestor of HEAD", err
 	}
 	changes, err := gitx.DiffChanges(v.p.Root, commit, v.head)
 	if err != nil {
-		return false, err
+		return "", err
 	}
 	seen, counts := map[string]bool{}, map[string]int{}
 	for _, c := range changes {
-		if !exemptAcross(v.p, c) {
-			return false, nil
+		if why := voids(v.p, c); why != "" {
+			return why, nil
 		}
 		if seen[c.Path] || v.p.Cfg.ToolOwned(c.Path) {
 			continue
@@ -457,5 +490,5 @@ func (v *validity) across(commit string) (bool, error) {
 		}
 	}
 	v.exempted[commit] = counts
-	return true, nil
+	return "", nil
 }

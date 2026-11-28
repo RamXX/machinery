@@ -56,6 +56,14 @@ Notable changes to machinery, newest first. v1, the 0.x releases, keeps its hist
 - The advice of a partly run id, and of an id no claimant of which can run here, names where
   excused entries go: `design/excused.yaml` when the project has that file, the configuration
   key `evidence.adapter.excused` otherwise.
+- An acceptance is bound to its commit by the rule of evidence across commits, and the story gate
+  says so. When a story has an accept verdict and no verdict counts at HEAD, `machinery story`
+  prints `acceptance is for <sha>, HEAD is <sha>: <why>; ...` with what to do, `<why>` the first
+  path changed since that is not exempt and what it is (a file under `trace.code`, a file under
+  `trace.tests`, matched by no glob of `evidence.exempt`, ...), a commit that is no ancestor of
+  HEAD (an amend, a rebase) or a submodule pointer. A merge is compared with the accepted commit
+  path by path. An accept that counts across exempt commits prints
+  `acceptance: made at <sha> by <actor>, valid at HEAD through <n> exempt commit(s)`.
 
 ### Design
 

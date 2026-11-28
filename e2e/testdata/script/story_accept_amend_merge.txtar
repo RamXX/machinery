@@ -1,0 +1,129 @@
+# amending the accepted commit, or merging other changes in, cannot carry an acceptance over:
+# an amended commit is another commit whatever its tree, and a merge commit is compared with the
+# accepted commit path by path, so the changes it brings in void the acceptance (sections 10.1
+# and 15.6)
+fixture shop
+cp machinery-bd.yaml machinery.yaml
+cp risk.yaml design/risk.yaml
+exec machinery gen
+gitinit
+exec bd init --stealth --non-interactive -p shop
+exec bd create --id shop-c1 --title 'Only a clerk ships' --body-file c1.txt --silent
+
+# the story's change on its own branch, accepted at A
+exec git switch -q -c story
+exec sh append.sh internal/api/handlers.go '// only a clerk ships'
+gitcommit 'only a clerk ships'
+exec machinery run -- sh e2e/orders.sh
+exec machinery proof --story shop-c1 --post
+env BEADS_ACTOR=verifier
+exec machinery predict shop-c1 --observation 'a Customer asks to ship a paid order' --expect 'FORBIDDEN, still Paid'
+exec machinery accept shop-c1 --verdict accept --observed 'FORBIDDEN, the order stayed Paid'
+stdout '^passed$'
+! stdout 'acceptance'
+env BEADS_ACTOR=builder
+exec git rev-parse --short=7 HEAD
+cp stdout .home/A.sha
+
+# the accepted commit amended, here on a branch of its own: the fault goes into A itself, and no
+# later commit is made. A is no ancestor of HEAD
+exec git switch -q -c amended
+exec sh append.sh internal/api/handlers.go '// a fault'
+exec git add -A
+exec git commit -q --amend --no-edit
+exec git rev-parse --short=7 HEAD
+cp stdout .home/R.sha
+exec mrun 1 story shop-c1
+cp stdout .home/gate.txt
+exec sh has.sh .home/gate.txt '  ERROR  acceptance is for @A, HEAD is @R: @A is not an ancestor of HEAD; the builder runs the tests through machinery run and posts a proof at @R, then a fresh verifier runs machinery predict and machinery accept shop-c1'
+
+# amended with no change at all, only the message: another commit all the same
+exec git switch -q story
+exec git switch -q -c reworded
+exec git commit -q --amend -m 'only a clerk ships, reworded'
+exec git rev-parse --short=7 HEAD
+cp stdout .home/W.sha
+exec mrun 1 story shop-c1
+cp stdout .home/gate.txt
+exec sh has.sh .home/gate.txt '  ERROR  acceptance is for @A, HEAD is @W: @A is not an ancestor of HEAD; the builder runs the tests through machinery run and posts a proof at @W, then a fresh verifier runs machinery predict and machinery accept shop-c1'
+
+# back at A the acceptance holds
+exec git switch -q story
+exec machinery story shop-c1
+stdout '^passed$'
+
+# meanwhile main moved: another change of the code. Merging the accepted branch into it makes a
+# merge commit that descends from A, and the paths it changes since A void the acceptance
+exec git switch -q main
+exec sh append.sh internal/domain/order.go '// another change'
+gitcommit 'another change'
+exec git switch -q -c land
+exec git merge -q --no-edit story
+exec git rev-parse --short=7 HEAD
+cp stdout .home/M.sha
+exec mrun 1 story shop-c1
+cp stdout .home/gate.txt
+exec sh has.sh .home/gate.txt '  ERROR  acceptance is for @A, HEAD is @M: internal/domain/order.go (a file under trace.code) changed since; the builder runs the tests through machinery run and posts a proof at @M, then a fresh verifier runs machinery predict and machinery accept shop-c1'
+
+# and so does merging main into the accepted branch
+exec git switch -q story
+exec git merge -q --no-edit main
+exec git rev-parse --short=7 HEAD
+cp stdout .home/N.sha
+exec mrun 1 story shop-c1
+cp stdout .home/gate.txt
+exec sh has.sh .home/gate.txt '  ERROR  acceptance is for @A, HEAD is @N: internal/domain/order.go (a file under trace.code) changed since; the builder runs the tests through machinery run and posts a proof at @N, then a fresh verifier runs machinery predict and machinery accept shop-c1'
+
+-- machinery-bd.yaml --
+version: 2
+design:
+  models:
+    - design/model/shop.modelith.yaml
+  machines: design/machines
+  failure_modes: design/failure-modes.yaml
+  risk: design/risk.yaml
+contracts:
+  - kind: openapi
+    path: contracts/openapi.yaml
+trace:
+  code: ["internal/**/*.go"]
+  tests: ["e2e/**"]
+constraints:
+  layers:
+    - {name: domain, paths: ["internal/domain/**"]}
+    - {name: api, paths: ["internal/api/**"]}
+  size:
+    max_file_lines: 200
+    max_func_lines: 40
+waivers:
+  - {rule: action-event, id: "act:Order.place", reason: "creation enters the initial state Pending"}
+backlog:
+  tool: bd
+-- risk.yaml --
+version: 1
+areas:
+  - name: order-payment
+    tier: critical
+    why: "money moves; a double charge cannot be undone"
+    ids: ["tc:ORDE-2e883d"]
+    questions: [concurrency]
+  - name: shipping-permission
+    tier: consequential
+    why: "authorization: only a Clerk ships"
+    ids: ["act:Order.ship", "tc:ORDE-e6d28f"]
+-- c1.txt --
+machinery:ids tc:ORDE-e6d28f
+machinery:scope internal/api/**
+-- append.sh --
+# append.sh <file> <line>: appends the line to the file
+printf '%s\n' "$2" >> "$1"
+-- has.sh --
+# has.sh <file> <line>: the file holds the line exactly, each @<name> in it replaced by the
+# short sha recorded in .home/<name>.sha (git ignores .home)
+set -eu
+want=$2
+for f in .home/*.sha; do
+  [ -e "$f" ] || continue
+  want=$(printf '%s\n' "$want" | sed "s/@$(basename "$f" .sha)/$(cat "$f")/g")
+done
+grep -qxF -- "$want" "$1" || { printf 'no line: %s\nin:\n' "$want"; cat "$1"; exit 1; }

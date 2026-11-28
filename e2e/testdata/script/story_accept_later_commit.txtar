@@ -1,0 +1,129 @@
+# an acceptance is bound to the commit it was made at, by the rule of section 10.1 and no other:
+# a later commit that changes the code or a test voids it, and the story gate says for which
+# commit the acceptance is, which commit HEAD is, why, and what to do (sections 10.1 and 15.6)
+fixture shop
+cp machinery-bd.yaml machinery.yaml
+cp risk.yaml design/risk.yaml
+exec machinery gen
+gitinit
+exec bd init --stealth --non-interactive -p shop
+exec bd create --id shop-c1 --title 'Only a clerk ships' --body-file c1.txt --silent
+
+# accepted at A: the builder's proof, then the fresh verifier's prediction and accept
+exec machinery run -- sh e2e/orders.sh
+exec machinery proof --story shop-c1 --post
+env BEADS_ACTOR=verifier
+exec machinery predict shop-c1 --observation 'a Customer asks to ship a paid order' --expect 'FORBIDDEN, still Paid'
+exec machinery accept shop-c1 --verdict accept --observed 'FORBIDDEN, the order stayed Paid'
+stdout '^passed$'
+! stdout 'acceptance'
+env BEADS_ACTOR=builder
+exec git rev-parse --short=7 HEAD
+cp stdout .home/A.sha
+
+# B changes the code: the acceptance at A is void
+exec sh append.sh internal/api/handlers.go '// shipping'
+gitcommit 'tighten shipping'
+exec git rev-parse --short=7 HEAD
+cp stdout .home/B.sha
+exec mrun 1 story shop-c1
+stdout '^  ERROR  no prediction for [0-9a-f]{7}: a verifier runs machinery predict before reading the proof$'
+stdout '^  ERROR  unproven: tc:ORDE-e6d28f$'
+cp stdout .home/gate.txt
+exec sh has.sh .home/gate.txt '  ERROR  acceptance is for @A, HEAD is @B: internal/api/handlers.go (a file under trace.code) changed since; the builder runs the tests through machinery run and posts a proof at @B, then a fresh verifier runs machinery predict and machinery accept shop-c1'
+
+# new evidence and a new proof at B do not bring the acceptance back, and neither does an accept
+# at B without a prediction there
+exec machinery run -- sh e2e/orders.sh
+exec machinery proof --story shop-c1 --post
+exec mrun 1 story shop-c1
+! stdout 'unproven'
+cp stdout .home/gate.txt
+exec sh has.sh .home/gate.txt '  ERROR  acceptance is for @A, HEAD is @B: internal/api/handlers.go (a file under trace.code) changed since; the builder runs the tests through machinery run and posts a proof at @B, then a fresh verifier runs machinery predict and machinery accept shop-c1'
+env BEADS_ACTOR=verifier
+exec mrun 1 accept shop-c1 --verdict accept --observed 'still fine' --close
+! stdout 'closed:'
+cp stdout .home/gate.txt
+exec sh has.sh .home/gate.txt '  ERROR  acceptance is for @A, HEAD is @B: internal/api/handlers.go (a file under trace.code) changed since; the builder runs the tests through machinery run and posts a proof at @B, then a fresh verifier runs machinery predict and machinery accept shop-c1'
+
+# the verifier predicts and accepts again at B: the gate passes, and the story closes
+exec machinery predict shop-c1 --observation 'a Customer asks to ship a paid order' --expect 'FORBIDDEN, still Paid'
+exec machinery accept shop-c1 --verdict accept --observed 'FORBIDDEN, the order stayed Paid' --close
+stdout '^passed$'
+! stdout 'acceptance'
+stdout '^closed: shop-c1$'
+env BEADS_ACTOR=builder
+
+# C changes a test: the acceptance at B is void in turn
+exec sh append.sh e2e/orders.sh '# one more case'
+gitcommit 'extend the suite'
+exec git rev-parse --short=7 HEAD
+cp stdout .home/C.sha
+exec mrun 1 story shop-c1
+stdout '^failed: '
+cp stdout .home/gate.txt
+exec sh has.sh .home/gate.txt '  ERROR  acceptance is for @B, HEAD is @C: e2e/orders.sh (a file under trace.tests) changed since; the builder runs the tests through machinery run and posts a proof at @C, then a fresh verifier runs machinery predict and machinery accept shop-c1'
+
+# a verdict that counts at C replaces the finding: a reject is reported as itself
+exec machinery run -- sh e2e/orders.sh
+exec machinery proof --story shop-c1 --post
+env BEADS_ACTOR=verifier
+exec machinery predict shop-c1 --observation 'a Customer asks to ship a paid order' --expect 'FORBIDDEN, still Paid'
+exec machinery accept shop-c1 --verdict reject --observed 'a Customer shipped the order'
+exec mrun 1 story shop-c1
+stdout '^  ERROR  verdict reject by verifier at [0-9a-f]{7}: a Customer shipped the order$'
+! stdout 'acceptance is for'
+
+-- machinery-bd.yaml --
+version: 2
+design:
+  models:
+    - design/model/shop.modelith.yaml
+  machines: design/machines
+  failure_modes: design/failure-modes.yaml
+  risk: design/risk.yaml
+contracts:
+  - kind: openapi
+    path: contracts/openapi.yaml
+trace:
+  code: ["internal/**/*.go"]
+  tests: ["e2e/**"]
+constraints:
+  layers:
+    - {name: domain, paths: ["internal/domain/**"]}
+    - {name: api, paths: ["internal/api/**"]}
+  size:
+    max_file_lines: 200
+    max_func_lines: 40
+waivers:
+  - {rule: action-event, id: "act:Order.place", reason: "creation enters the initial state Pending"}
+backlog:
+  tool: bd
+-- risk.yaml --
+version: 1
+areas:
+  - name: order-payment
+    tier: critical
+    why: "money moves; a double charge cannot be undone"
+    ids: ["tc:ORDE-2e883d"]
+    questions: [concurrency]
+  - name: shipping-permission
+    tier: consequential
+    why: "authorization: only a Clerk ships"
+    ids: ["act:Order.ship", "tc:ORDE-e6d28f"]
+-- c1.txt --
+machinery:ids tc:ORDE-e6d28f
+machinery:scope internal/api/**
+-- append.sh --
+# append.sh <file> <line>: appends the line to the file
+printf '%s\n' "$2" >> "$1"
+-- has.sh --
+# has.sh <file> <line>: the file holds the line exactly, each @<name> in it replaced by the
+# short sha recorded in .home/<name>.sha (git ignores .home)
+set -eu
+want=$2
+for f in .home/*.sha; do
+  [ -e "$f" ] || continue
+  want=$(printf '%s\n' "$want" | sed "s/@$(basename "$f" .sha)/$(cat "$f")/g")
+done
+grep -qxF -- "$want" "$1" || { printf 'no line: %s\nin:\n' "$want"; cat "$1"; exit 1; }

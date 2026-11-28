@@ -1,0 +1,129 @@
+# a commit after the acceptance that changes only paths section 10.1 exempts (a file of the tool,
+# or a path a glob of evidence.exempt matches that can change no verdict) keeps the acceptance,
+# and the story gate says through how many such commits it reaches HEAD. The first path that is
+# not exempt voids it (sections 10.1 and 15.6)
+fixture shop
+cp machinery-bd.yaml machinery.yaml
+cp risk.yaml design/risk.yaml
+mkdir docs
+cp notes.md docs/notes.md
+exec machinery gen
+gitinit
+exec bd init --stealth --non-interactive -p shop
+exec bd create --id shop-c1 --title 'Only a clerk ships' --body-file c1.txt --silent
+
+# accepted at A
+exec machinery run -- sh e2e/orders.sh
+exec machinery proof --story shop-c1 --post
+env BEADS_ACTOR=verifier
+exec machinery predict shop-c1 --observation 'a Customer asks to ship a paid order' --expect 'FORBIDDEN, still Paid'
+exec machinery accept shop-c1 --verdict accept --observed 'FORBIDDEN, the order stayed Paid'
+stdout '^passed$'
+! stdout 'acceptance'
+env BEADS_ACTOR=builder
+exec git rev-parse --short=7 HEAD
+cp stdout .home/A.sha
+
+# a path a glob of evidence.exempt matches
+exec sh append.sh docs/notes.md 'More notes.'
+gitcommit 'more notes'
+exec machinery story shop-c1
+stdout '^passed$'
+cp stdout .home/gate.txt
+exec sh has.sh .home/gate.txt '  warn   acceptance: made at @A by verifier, valid at HEAD through 1 exempt commit(s)'
+
+# a file of the tool: the owed file
+cp owed-reworded.yaml design/owed.yaml
+gitcommit 'reword the owed list'
+exec machinery story shop-c1
+stdout '^passed$'
+cp stdout .home/gate.txt
+exec sh has.sh .home/gate.txt '  warn   acceptance: made at @A by verifier, valid at HEAD through 2 exempt commit(s)'
+
+# a merge of a branch that changes only exempt paths: the branch's commit and the merge commit
+exec git switch -q -c notes
+exec sh append.sh docs/notes.md 'Notes from a branch.'
+gitcommit 'notes from a branch'
+exec git switch -q main
+exec git merge -q --no-ff --no-edit notes
+exec machinery story shop-c1
+stdout '^passed$'
+cp stdout .home/gate.txt
+exec sh has.sh .home/gate.txt '  warn   acceptance: made at @A by verifier, valid at HEAD through 4 exempt commit(s)'
+
+# a path no glob matches is not exempt, whatever it holds
+cp notes.md README.md
+gitcommit 'a readme'
+exec git rev-parse --short=7 HEAD
+cp stdout .home/E.sha
+exec mrun 1 story shop-c1
+! stdout 'valid at HEAD through'
+cp stdout .home/gate.txt
+exec sh has.sh .home/gate.txt '  ERROR  acceptance is for @A, HEAD is @E: README.md (matched by no glob of evidence.exempt) changed since; the builder runs the tests through machinery run and posts a proof at @E, then a fresh verifier runs machinery predict and machinery accept shop-c1'
+
+-- notes.md --
+# Notes
+
+Nothing here changes what the tests check.
+-- owed-reworded.yaml --
+version: 1
+owed:
+  - id: fm:payment-provider-down
+    reason: "no test induces an outage yet"
+  - id: tc:ORDE-8bd6e7
+    reason: "recordCharge is still a noop"
+-- machinery-bd.yaml --
+version: 2
+design:
+  models:
+    - design/model/shop.modelith.yaml
+  machines: design/machines
+  failure_modes: design/failure-modes.yaml
+  risk: design/risk.yaml
+contracts:
+  - kind: openapi
+    path: contracts/openapi.yaml
+trace:
+  code: ["internal/**/*.go"]
+  tests: ["e2e/**"]
+evidence:
+  exempt: ["docs/**"]
+constraints:
+  layers:
+    - {name: domain, paths: ["internal/domain/**"]}
+    - {name: api, paths: ["internal/api/**"]}
+  size:
+    max_file_lines: 200
+    max_func_lines: 40
+waivers:
+  - {rule: action-event, id: "act:Order.place", reason: "creation enters the initial state Pending"}
+backlog:
+  tool: bd
+-- risk.yaml --
+version: 1
+areas:
+  - name: order-payment
+    tier: critical
+    why: "money moves; a double charge cannot be undone"
+    ids: ["tc:ORDE-2e883d"]
+    questions: [concurrency]
+  - name: shipping-permission
+    tier: consequential
+    why: "authorization: only a Clerk ships"
+    ids: ["act:Order.ship", "tc:ORDE-e6d28f"]
+-- c1.txt --
+machinery:ids tc:ORDE-e6d28f
+machinery:scope internal/api/**
+-- append.sh --
+# append.sh <file> <line>: appends the line to the file
+printf '%s\n' "$2" >> "$1"
+-- has.sh --
+# has.sh <file> <line>: the file holds the line exactly, each @<name> in it replaced by the
+# short sha recorded in .home/<name>.sha (git ignores .home)
+set -eu
+want=$2
+for f in .home/*.sha; do
+  [ -e "$f" ] || continue
+  want=$(printf '%s\n' "$want" | sed "s/@$(basename "$f" .sha)/$(cat "$f")/g")
+done
+grep -qxF -- "$want" "$1" || { printf 'no line: %s\nin:\n' "$want"; cat "$1"; exit 1; }

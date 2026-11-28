@@ -38,7 +38,7 @@ func StoryGate(d *design.Design, is *backlog.Issue, issues []backlog.Issue) (*re
 	s.Count(len(ids), "ids").Count(len(t.Proofs), "proofs").Count(len(t.Predictions), "predictions").Count(len(t.Verdicts), "verdicts")
 	// the evidence is valid for a commit of a proof, a prediction or a verdict
 	// when section 10.1 says so; a git failure stops the gate
-	validAt := map[string]bool{}
+	reach := map[string]evidence.Reach{}
 	commits := []string{}
 	for _, pr := range t.Proofs {
 		commits = append(commits, pr.Commit)
@@ -47,16 +47,16 @@ func StoryGate(d *design.Design, is *backlog.Issue, issues []backlog.Issue) (*re
 		commits = append(commits, st.Commit)
 	}
 	for _, c := range commits {
-		if _, seen := validAt[c]; seen || c == "" {
+		if _, seen := reach[c]; seen || c == "" {
 			continue
 		}
-		ok, err := evidence.ValidFor(p, ev.Head, c)
+		r, err := evidence.ReachOf(p, ev.Head, c)
 		if err != nil {
 			return nil, err
 		}
-		validAt[c] = ok
+		reach[c] = r
 	}
-	valid := func(commit string) bool { return validAt[commit] }
+	valid := func(commit string) bool { return reach[commit].Valid }
 	short := gitx.Short(ev.Head)
 	if ev.Dirty {
 		s.Errorf("working tree has uncommitted changes")
@@ -115,8 +115,8 @@ func StoryGate(d *design.Design, is *backlog.Issue, issues []backlog.Issue) (*re
 		s.Errorf("no prediction for %s: a verifier runs machinery predict before reading the proof", short)
 	}
 	judgeSessions(s, proofs, fresh)
-	if len(fresh) > 0 {
-		judgeVerdict(s, t, fresh, valid, short, is.ID)
+	if len(fresh) == 0 || !judgeVerdict(s, t, fresh, reach, short, is.ID) {
+		judgeVoided(s, t, reach, short, is.ID)
 	}
 	if !design.Modeled(tier) {
 		return s, nil
@@ -315,9 +315,29 @@ func judgeID(s *report.Stage, d *design.Design, ev *evidence.Evaluation, owed ma
 	}
 }
 
+// judgeVoided names the latest accept verdict when no verdict counts at the
+// current commit (section 15.6): the commit it is for, the commit HEAD is,
+// what voids it, and what to do.
+func judgeVoided(s *report.Stage, t backlog.Tags, reach map[string]evidence.Reach, short, story string) {
+	var last *backlog.Stamp
+	for i, v := range t.Verdicts {
+		if v.Verdict == "accept" && v.Commit != "" && !reach[v.Commit].Valid && (last == nil || v.Seq > last.Seq) {
+			last = &t.Verdicts[i]
+		}
+	}
+	if last == nil {
+		return
+	}
+	s.Errorf("acceptance is for %s, HEAD is %s: %s; the builder runs the tests through machinery run and posts a proof at %s, then a fresh verifier runs machinery predict and machinery accept %s",
+		gitx.Short(last.Commit), short, reach[last.Commit].Why, short, story)
+}
+
 // judgeVerdict requires an accept by a predicting actor, recorded after that
-// actor's prediction; the actor's last verdict counts.
-func judgeVerdict(s *report.Stage, t backlog.Tags, fresh []backlog.Stamp, valid func(string) bool, short, story string) {
+// actor's prediction; the actor's last verdict counts. It reports whether a
+// verdict counts, and says of an accept that counts and was made at an
+// earlier commit how it reaches the current one (section 15.6).
+func judgeVerdict(s *report.Stage, t backlog.Tags, fresh []backlog.Stamp, reach map[string]evidence.Reach, short, story string) bool {
+	valid := func(commit string) bool { return reach[commit].Valid }
 	firstPred := map[string]int{}
 	for _, pr := range fresh {
 		if seq, ok := firstPred[pr.Actor]; !ok || pr.Seq < seq {
@@ -339,22 +359,25 @@ func judgeVerdict(s *report.Stage, t backlog.Tags, fresh []backlog.Stamp, valid 
 			last[v.Actor] = v
 		}
 	}
-	for _, v := range last {
-		if v.Verdict == "accept" {
-			return
-		}
-	}
 	var actors []string
 	for a := range last {
 		actors = append(actors, a)
 	}
 	sort.Strings(actors)
 	for _, a := range actors {
+		if v := last[a]; v.Verdict == "accept" {
+			if n := reach[v.Commit].Through; n > 0 {
+				s.Warnf("acceptance: made at %s by %s, valid at HEAD through %d exempt commit(s)", gitx.Short(v.Commit), a, n)
+			}
+			return true
+		}
+	}
+	for _, a := range actors {
 		v := last[a]
 		s.Errorf("verdict %s by %s at %s: %s", v.Verdict, a, short, v.Fields["observed"])
 	}
 	if len(last) > 0 {
-		return
+		return true
 	}
 	var earlyActors []string
 	for a := range early {
@@ -367,6 +390,7 @@ func judgeVerdict(s *report.Stage, t backlog.Tags, fresh []backlog.Stamp, valid 
 	if len(early) == 0 {
 		s.Errorf("no verdict for %s: the verifier runs machinery accept %s", short, story)
 	}
+	return false
 }
 
 // StoryVerify renders stage verify for the ids of one story (section 12):
