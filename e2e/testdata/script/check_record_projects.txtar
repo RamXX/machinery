@@ -1,0 +1,67 @@
+# the projects of one repository keep their checks apart, one record file per project per commit,
+# so two projects that check one commit at the same time lose nothing (section 14)
+fixture brownfield
+fixture brownfield-design
+cp .home/team.yaml machinery.yaml
+mkdir sub
+cp .home/sub.yaml sub/machinery.yaml
+gitinit
+exec machinery adopt --paths 'internal/shipping/**' --write
+gitcommit adopted
+
+# the project in sub records under its own key, the first 16 hex digits of the SHA-256 of "sub",
+# and its record is none of the top project's
+exec mrun 0 -C sub check
+exec ls .git/machinery/checks
+stdout '^ddc6e2b224d0fd82\n$'
+exec find .git/machinery/checks -name '*.json' -exec cat '{}' ';'
+stdout '^\{"version": 1, "commit": "[0-9a-f]{40}", "project": "sub", "verdict": "passed"\}\n$'
+exec machinery status --no-backlog
+stdout '^check: none recorded in this clone at [0-9a-f]{7}; run machinery check$'
+# sub is not adopted: no check line
+exec machinery -C sub status --no-backlog
+! stdout '^check:'
+
+# both check the same commit at the same time, three times over, and each keeps its record
+rm .git/machinery/checks
+exec mrun 0 check --no-backlog &
+exec mrun 0 -C sub check &
+wait
+exec find .git/machinery/checks -name '*.json' -exec cat '{}' ';'
+stdout -count=1 '^\{"version": 1, "commit": "[0-9a-f]{40}", "project": "\.", "verdict": "passed"\}$'
+stdout -count=1 '^\{"version": 1, "commit": "[0-9a-f]{40}", "project": "sub", "verdict": "passed"\}$'
+rm .git/machinery/checks
+exec mrun 0 check --no-backlog &
+exec mrun 0 -C sub check &
+wait
+exec find .git/machinery/checks -name '*.json' -exec cat '{}' ';'
+stdout -count=1 '^\{"version": 1, "commit": "[0-9a-f]{40}", "project": "\.", "verdict": "passed"\}$'
+stdout -count=1 '^\{"version": 1, "commit": "[0-9a-f]{40}", "project": "sub", "verdict": "passed"\}$'
+rm .git/machinery/checks
+exec mrun 0 check --no-backlog &
+exec mrun 0 -C sub check &
+wait
+exec find .git/machinery/checks -name '*.json' -exec cat '{}' ';'
+stdout -count=1 '^\{"version": 1, "commit": "[0-9a-f]{40}", "project": "\.", "verdict": "passed"\}$'
+stdout -count=1 '^\{"version": 1, "commit": "[0-9a-f]{40}", "project": "sub", "verdict": "passed"\}$'
+exec ls .git/machinery/checks
+stdout '^cdb4ee2aea69cc6a\nddc6e2b224d0fd82\n$'
+exec machinery status --no-backlog
+stdout '^check: passed at [0-9a-f]{7}$'
+
+-- .home/team.yaml --
+version: 2
+scope:
+  - "internal/shipping/**"
+tests:
+  e2e:
+    - "e2e/**"
+evidence:
+  exempt:
+    - "docs/**"
+waivers:
+  - {rule: action-event, id: "act:Shipment.create", reason: "creation enters the initial state Created"}
+-- .home/notes.md --
+Notes that no test reads.
+-- .home/sub.yaml --
+version: 2

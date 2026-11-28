@@ -5,7 +5,7 @@ fixture brownfield
 gitinit
 
 # adopted before any design exists: adopt creates machinery.yaml, owes nothing and writes no
-# adoption file, and the line prints until the gate runs
+# adoption file, and the line prints, none recorded until the gate runs, then passed
 exec machinery adopt --paths 'internal/shipping/**' --write
 ! exists design/owed.yaml
 ! exists design/adoption.yaml
@@ -13,10 +13,10 @@ grep '^  baseline: design/tests-baseline.yaml$' machinery.yaml
 gitcommit adopted
 exec machinery status --no-backlog
 ! stdout '^owed, '
-stdout '^check: none recorded at [0-9a-f]{7} or at an earlier commit valid at HEAD through exempt commits; the project.s own gate must run machinery check$'
+stdout '^check: none recorded in this clone at [0-9a-f]{7}; run machinery check$'
 exec mrun 0 check --no-backlog
 exec machinery status --no-backlog
-! stdout '^check:'
+stdout '^check: passed at [0-9a-f]{7}$'
 
 # the design arrives and adopt owes its ids
 fixture brownfield-design
@@ -26,21 +26,21 @@ grep 'unproven at adoption' design/owed.yaml
 gitcommit 'model the shipment'
 exec machinery status --no-backlog
 stdout '^owed, no test names it: '
-stdout '^check: none recorded at '
+stdout '^check: none recorded in this clone at [0-9a-f]{7}; run machinery check$'
 
 # every entry adopt owed is proven and pruned, as owed sync --prune-only leaves the list then: the
-# owed, lines go, the project is still adopted, and the line still prints until the gate runs.
-# The list is written here as the prune leaves it; no receipt proves the ids in this script, so
-# stage trace fails, and the check is recorded all the same
+# owed, lines go, the project is still adopted, and the line still prints. The list is written
+# here as the prune leaves it; no receipt proves the ids in this script, so stage trace fails and
+# the line says the check failed
 cp .home/owed-pruned.yaml design/owed.yaml
 gitcommit 'prune the owed list'
 exec machinery status --no-backlog
 ! stdout '^owed, '
-stdout '^check: none recorded at '
+stdout '^check: none recorded in this clone at [0-9a-f]{7}; run machinery check$'
 exec mrun 1 check --no-backlog
 stdout 'ERROR  unverified: tc:SHIP-'
 exec machinery status --no-backlog
-! stdout '^check:'
+stdout '^check: failed at [0-9a-f]{7}: fix what machinery check finds before work lands$'
 
 # a project that sets no tests.baseline and owes nothing adopt wrote is not adopted: no line
 mkdir plain

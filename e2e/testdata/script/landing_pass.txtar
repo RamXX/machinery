@@ -24,11 +24,11 @@ grep '"stack":"shell fixture"' .machinery/seen.txt
 # a passed landing leaves nothing counted for the branch
 grep '"branches": {}' .git/machinery/landing.json
 
-# its check step records the commit it ran at, as machinery check does (section 14)
+# its check step records its verdict at the commit it ran at, as machinery check does (section 14)
 exec git rev-parse HEAD
 cp stdout .machinery/head.txt
 exec find .git/machinery/checks -name '*.json' -exec cat '{}' ';'
-stdout -count=1 '^\{"version": 1, "commit": "[0-9a-f]{40}", "projects": \["\."\]\}$'
+stdout -count=1 '^\{"version": 1, "commit": "[0-9a-f]{40}", "project": "\.", "verdict": "passed"\}$'
 cp stdout .machinery/record.txt
 exec grep -c -F -f .machinery/head.txt .machinery/record.txt
 stdout '^1$'
@@ -39,6 +39,14 @@ stdout '^landing: passed at [0-9a-f]{7} \(attempt 1, fix-forward 0 of 2\)$'
 cp machinery_cmd.yaml machinery.yaml
 gitcommit 'configure the suite'
 exec mrun 0 landing --base base
+stdout '^landing: passed at [0-9a-f]{7} \(attempt 1, fix-forward 0 of 2\)$'
+
+# a record that cannot be written leaves the landing to its steps: one warning line on stderr
+mkdir .machinery/moved
+mv .git/machinery/checks .machinery/moved/checks
+cp orders_test.go.in .git/machinery/checks
+exec mrun 0 landing --base base
+stderr '^machinery check: warning: not recorded: \.git/machinery/checks: not a directory$'
 stdout '^landing: passed at [0-9a-f]{7} \(attempt 1, fix-forward 0 of 2\)$'
 
 -- orders_test.go.in --

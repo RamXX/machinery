@@ -1,0 +1,89 @@
+# status reports the verdict of the nearest check of the project: the latest run at a commit is the
+# one recorded, the record nearest to HEAD wins, and a failed check stays reported across exempt
+# commits until a check records another verdict (section 14)
+fixture brownfield
+fixture brownfield-design
+cp .home/team.yaml machinery.yaml
+gitinit
+exec machinery adopt --paths 'internal/shipping/**' --write
+gitcommit adopted
+# a branch with a wider scope: a check whose ratchet compares with it fails
+exec git switch -q -c wide
+cp .home/wide.yaml machinery.yaml
+gitcommit 'wide scope'
+exec git switch -q main
+
+# the latest run at a commit is the one recorded, whichever its verdict
+exec mrun 0 check --no-backlog
+exec machinery status --no-backlog
+stdout '^check: passed at [0-9a-f]{7}$'
+exec mrun 1 check --no-backlog --base wide
+stdout '^  ERROR  ratchet: scope narrowed: internal/billing/\*\*$'
+exec machinery status --no-backlog
+stdout '^check: failed at [0-9a-f]{7}: fix what machinery check finds before work lands$'
+exec mrun 0 check --no-backlog
+exec machinery status --no-backlog
+stdout '^check: passed at [0-9a-f]{7}$'
+exec mrun 1 check --no-backlog --base wide
+exec machinery status --no-backlog
+stdout '^check: failed at [0-9a-f]{7}: fix what machinery check finds before work lands$'
+exec ls .git/machinery/checks/cdb4ee2aea69cc6a
+stdout -count=1 '\.json$'
+
+# a failed check stays reported across an exempt commit
+mkdir docs
+cp .home/notes.md docs/one.md
+gitcommit 'one'
+exec machinery status --no-backlog
+stdout '^check: failed at [0-9a-f]{7}, valid at HEAD through 1 exempt commit\(s\): fix what machinery check finds before work lands$'
+
+# the nearest record wins: a pass after the failure is the one reported
+exec mrun 0 check --no-backlog
+cp .home/notes.md docs/two.md
+gitcommit 'two'
+exec machinery status --no-backlog
+stdout '^check: passed at [0-9a-f]{7}, valid at HEAD through 1 exempt commit\(s\)$'
+
+# and so is a failure after the pass, named by the commit it ran at
+exec mrun 1 check --no-backlog --base wide
+cp .home/notes.md docs/three.md
+gitcommit 'three'
+cp .home/notes.md docs/four.md
+gitcommit 'four'
+exec machinery status --no-backlog
+stdout '^check: failed at [0-9a-f]{7}, valid at HEAD through 2 exempt commit\(s\): fix what machinery check finds before work lands$'
+cp stdout .home/status.txt
+exec git rev-parse HEAD~2
+cp stdout .home/two.txt
+exec cut -c1-7 .home/two.txt
+cp stdout .home/two-short.txt
+exec grep -F -f .home/two-short.txt .home/status.txt
+stdout '^check: failed at '
+
+-- .home/team.yaml --
+version: 2
+scope:
+  - "internal/shipping/**"
+tests:
+  e2e:
+    - "e2e/**"
+evidence:
+  exempt:
+    - "docs/**"
+waivers:
+  - {rule: action-event, id: "act:Shipment.create", reason: "creation enters the initial state Created"}
+-- .home/notes.md --
+Notes that no test reads.
+-- .home/wide.yaml --
+version: 2
+scope:
+  - "internal/shipping/**"
+  - "internal/billing/**"
+tests:
+  e2e:
+    - "e2e/**"
+evidence:
+  exempt:
+    - "docs/**"
+waivers:
+  - {rule: action-event, id: "act:Shipment.create", reason: "creation enters the initial state Created"}

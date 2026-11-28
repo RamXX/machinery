@@ -86,6 +86,10 @@ exec find .git/machinery/checks -name '*.json'
 cp stdout .machinery/checks.txt
 exec grep -c -F -f .machinery/head.txt .machinery/checks.txt
 stdout '^1$'
+exec find .git/machinery/checks -name '*.json' -exec cat '{}' ';'
+cp stdout .machinery/records.txt
+exec grep -F -f .machinery/head.txt .machinery/records.txt
+stdout '^\{"version": 1, "commit": "[0-9a-f]{40}", "project": "\.", "verdict": "failed"\}$'
 exec sh -c 'machinery status | head -n 1'
 stdout '^red: since [0-9a-f]{7} \(ratchet\): repair or revert first$'
 

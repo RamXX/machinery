@@ -1,16 +1,17 @@
 // Package checkrecord keeps the record of the checks of the tool
-// (docs/formats.md section 14): the commits machinery check ran at, per
-// project, in the git common directory every worktree shares.
+// (docs/formats.md section 14): per project and per commit, the verdict of
+// the latest check, in the git common directory every worktree shares.
 package checkrecord
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 
 	"github.com/RamXX/machinery/v2/internal/evidence"
@@ -18,24 +19,23 @@ import (
 	"github.com/RamXX/machinery/v2/internal/project"
 )
 
-// record is <git common dir>/machinery/checks/<full sha>.json.
+// The verdicts a record holds.
+const (
+	Passed = "passed"
+	Failed = "failed"
+)
+
+// record is <git common dir>/machinery/checks/<key>/<full sha>.json.
 type record struct {
-	Version  int      `json:"version"`
-	Commit   string   `json:"commit"`
-	Projects []string `json:"projects"`
+	Version int    `json:"version"`
+	Commit  string `json:"commit"`
+	Project string `json:"project"`
+	Verdict string `json:"verdict"`
 }
 
-func (r *record) has(proj string) bool {
-	for _, p := range r.Projects {
-		if p == proj {
-			return true
-		}
-	}
-	return false
-}
-
-// store is where the records are and the project they are about: its
-// directory relative to the top of the work tree, "." for the top.
+// store is where the records of one project are: the project directory
+// relative to the top of the work tree ("." for the top) and the directory
+// named by its key.
 type store struct{ root, dir, project string }
 
 func open(p *project.Project) (*store, error) {
@@ -51,90 +51,110 @@ func open(p *project.Project) (*store, error) {
 	if proj == "" {
 		proj = "."
 	}
-	return &store{root: p.Root, dir: filepath.Join(common, "machinery", "checks"), project: proj}, nil
+	sum := sha256.Sum256([]byte(proj))
+	key := hex.EncodeToString(sum[:])[:16]
+	return &store{root: p.Root, dir: filepath.Join(common, "machinery", "checks", key), project: proj}, nil
 }
 
 func (s *store) path(sha string) string { return filepath.Join(s.dir, sha+".json") }
 
 // read returns the record of a commit, nil for none: a record that cannot
-// be read, does not parse or names another commit counts as none.
+// be read, does not parse, or names another commit, another project or no
+// verdict counts as none.
 func (s *store) read(sha string) *record {
 	data, err := os.ReadFile(s.path(sha))
 	if err != nil {
 		return nil
 	}
 	var r record
-	if json.Unmarshal(data, &r) != nil || r.Commit != sha {
+	if json.Unmarshal(data, &r) != nil || r.Commit != sha || r.Project != s.project ||
+		(r.Verdict != Passed && r.Verdict != Failed) {
 		return nil
 	}
 	return &r
 }
 
-// notRecorded says which file could not be written and why, by its path
-// from the project root.
-func (s *store) notRecorded(err error) error {
-	var pe *fs.PathError
-	if errors.As(err, &pe) {
-		rel := pe.Path
-		if r, rerr := filepath.Rel(s.root, pe.Path); rerr == nil {
-			rel = filepath.ToSlash(r)
-		}
-		return fmt.Errorf("the check is not recorded: %s: %v", rel, pe.Err)
+// rel names a path from the project root.
+func (s *store) rel(path string) string {
+	if r, err := filepath.Rel(s.root, path); err == nil {
+		return filepath.ToSlash(r)
 	}
-	return fmt.Errorf("the check is not recorded: %v", err)
+	return path
 }
 
-// Record records that a check of the project ran at HEAD. Outside a git
-// repository and before the first commit it records nothing.
-func Record(p *project.Project) error {
+// Record records the verdict of a check of the project at HEAD and returns
+// the line to print on stderr, "" for none: a tree dirty by the rule of a
+// run gets no record, and a record that cannot be written is a warning.
+// Outside a git repository and before the first commit nothing is recorded.
+func Record(p *project.Project, passed bool) string {
+	warn := func(err error) string { return "machinery check: warning: not recorded: " + err.Error() }
 	head, err := gitx.HeadIfAny(p.Root)
-	if err != nil || head == "" {
-		return err
+	if err != nil {
+		return warn(err)
+	}
+	if head == "" {
+		return ""
+	}
+	dirty, err := evidence.DirtyPaths(p)
+	if err != nil {
+		return warn(err)
+	}
+	if len(dirty) > 0 {
+		return "machinery check: not recorded: uncommitted changes in " + evidence.NameList(dirty) +
+			"; commit them and run machinery check again"
 	}
 	s, err := open(p)
 	if err != nil {
-		return err
+		return warn(err)
 	}
-	r := s.read(head)
-	projects := []string{s.project}
-	if r != nil {
-		if r.has(s.project) {
-			return nil
-		}
-		projects = append(projects, r.Projects...)
-	}
-	sort.Strings(projects)
-	quoted := make([]string, len(projects))
-	for i, name := range projects {
-		b, _ := json.Marshal(name)
-		quoted[i] = string(b)
+	verdict := Failed
+	if passed {
+		verdict = Passed
 	}
 	commit, _ := json.Marshal(head)
-	line := fmt.Sprintf("{\"version\": 1, \"commit\": %s, \"projects\": [%s]}\n", commit, strings.Join(quoted, ", "))
+	proj, _ := json.Marshal(s.project)
+	line := fmt.Sprintf("{\"version\": 1, \"commit\": %s, \"project\": %s, \"verdict\": %q}\n", commit, proj, verdict)
 	if err := project.WriteFileAtomic(s.path(head), []byte(line)); err != nil {
-		return s.notRecorded(err)
+		var pe *fs.PathError
+		if errors.As(err, &pe) {
+			return fmt.Sprintf("machinery check: warning: not recorded: %s: %v", s.rel(pe.Path), pe.Err)
+		}
+		return warn(err)
 	}
-	return nil
+	return ""
 }
 
-// Reaches reports whether a check of the project is recorded at head or at
-// an ancestor that head reaches through commits that cannot change a
-// verdict: from head to its parents and on, through commits at which
-// evidence of theirs would be valid at head (section 10.1).
-func Reaches(p *project.Project, head string) (bool, error) {
+// Found is the nearest record of a project: its commit, its verdict and how
+// many commits lead from it to HEAD, 0 at HEAD.
+type Found struct {
+	Commit, Verdict string
+	Through         int
+}
+
+// Nearest returns the record of the project at head, else the first found
+// walking from head to its parents, in their order, and on, through commits
+// at which evidence of theirs would be valid at head (section 10.1); nil for
+// none.
+func Nearest(p *project.Project, head string) (*Found, error) {
 	s, err := open(p)
 	if err != nil {
-		return false, err
+		return nil, err
 	}
 	seen := map[string]bool{head: true}
 	for queue := []string{head}; len(queue) > 0; queue = queue[1:] {
 		sha := queue[0]
-		if r := s.read(sha); r != nil && r.has(s.project) {
-			return true, nil
+		if r := s.read(sha); r != nil {
+			f := &Found{Commit: sha, Verdict: r.Verdict}
+			if sha != head {
+				if f.Through, err = gitx.CountCommits(p.Root, sha, head); err != nil {
+					return nil, err
+				}
+			}
+			return f, nil
 		}
 		parents, err := gitx.Parents(p.Root, sha)
 		if err != nil {
-			return false, err
+			return nil, err
 		}
 		for _, q := range parents {
 			if seen[q] {
@@ -143,12 +163,27 @@ func Reaches(p *project.Project, head string) (bool, error) {
 			seen[q] = true
 			ok, err := evidence.ValidFor(p, head, q)
 			if err != nil {
-				return false, err
+				return nil, err
 			}
 			if ok {
 				queue = append(queue, q)
 			}
 		}
 	}
-	return false, nil
+	return nil, nil
+}
+
+// Line is the check line of status for an adopted project (section 14).
+func Line(f *Found, head string) string {
+	if f == nil {
+		return fmt.Sprintf("check: none recorded in this clone at %s; run machinery check", gitx.Short(head))
+	}
+	line := fmt.Sprintf("check: %s at %s", f.Verdict, gitx.Short(f.Commit))
+	if f.Through > 0 {
+		line += fmt.Sprintf(", valid at HEAD through %d exempt commit(s)", f.Through)
+	}
+	if f.Verdict == Failed {
+		line += ": fix what machinery check finds before work lands"
+	}
+	return line
 }

@@ -142,7 +142,7 @@ func runStatus(e *Env, args []string) int {
 			}
 		}
 	}
-	// section 14: a check of the tool judged HEAD, or nothing says so. Adopted
+	// section 14: one line says what the nearest check recorded found. Adopted
 	// here is the durable signal: adopt sets tests.baseline in every project it
 	// adopts, and it stays when the entries adopt owed are proven and pruned.
 	if design.Adopted(d.Owed) || (p.Cfg.Tests != nil && p.Cfg.Tests.Baseline != "") {
@@ -151,13 +151,11 @@ func runStatus(e *Env, args []string) int {
 			return e.Fail(err)
 		}
 		if head != "" {
-			ok, err := checkrecord.Reaches(p, head)
+			found, err := checkrecord.Nearest(p, head)
 			if err != nil {
 				return e.Fail(err)
 			}
-			if !ok {
-				fmt.Fprintf(w, "check: none recorded at %s or at an earlier commit valid at HEAD through exempt commits; the project's own gate must run machinery check\n", gitx.Short(head))
-			}
+			fmt.Fprintln(w, checkrecord.Line(found, head))
 		}
 	}
 	statusIntakes(e, p, noBacklog(*skip))

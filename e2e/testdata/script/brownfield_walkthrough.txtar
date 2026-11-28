@@ -61,8 +61,9 @@ stdout '^proven: 7 \(4 by adapter at function granularity\)  partial: 0  failed:
 stdout '^owed, claimed by a test, no receipt yet: 1 \(tc 1\)$'
 stdout '^owed, no test names it: 8 \(tc 8\)$'
 stdout '^owed, actions: 0 served by code, 5 not served$'
-# status says that nothing checked HEAD, until the gate runs: the line prints once
-stdout -count=1 '^check: none recorded at [0-9a-f]{7} or at an earlier commit valid at HEAD through exempt commits; the project.s own gate must run machinery check$'
+# status says that nothing checked HEAD in this clone, then, once the gate ran, that it passed
+stdout -count=1 '^check: none recorded in this clone at [0-9a-f]{7}; run machinery check$'
+stdout -count=1 '^check: passed at [0-9a-f]{7}$'
 # 10. the ratchet holds and names the adapter sources added since; the scope widens
 stdout '== ratchet =='
 stdout '^  warn   ratchet: adapter widened: evidence.adapter.sources: example.test/depot/e2e <- e2e/\*_test.go added$'

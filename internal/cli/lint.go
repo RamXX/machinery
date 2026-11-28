@@ -1,6 +1,8 @@
 package cli
 
 import (
+	"fmt"
+
 	"github.com/RamXX/machinery/v2/internal/backlog"
 	"github.com/RamXX/machinery/v2/internal/checkrecord"
 	"github.com/RamXX/machinery/v2/internal/stages"
@@ -71,10 +73,11 @@ func runStageCommand(e *Env, name string, args []string, all []string, withBase 
 		ctx.NoBacklog = notRead
 	}
 	code := e.RunStages(name, ctx, sel)
-	// a check of every stage records the commit it ran at (section 14)
+	// a check of every stage records its verdict at the commit it ran at; the
+	// exit code stays that of the stages (section 14)
 	if name == "check" && len(want) == 0 {
-		if err := checkrecord.Record(p); err != nil {
-			return e.Fail(err)
+		if msg := checkrecord.Record(p, code == 0); msg != "" {
+			fmt.Fprintln(e.Stderr, msg)
 		}
 	}
 	return code

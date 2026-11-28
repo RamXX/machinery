@@ -303,16 +303,25 @@ func NameList(names []string) string { return nameList(append([]string(nil), nam
 // TreeDirty reports whether the working tree has changes outside the receipts
 // directory and the owed file (section 10).
 func TreeDirty(p *project.Project) (bool, error) {
+	paths, err := DirtyPaths(p)
+	return len(paths) > 0, err
+}
+
+// DirtyPaths lists, sorted, the paths that make the working tree dirty for a
+// run (section 10, step 1): every path git status reports but the owed file,
+// the receipts files and the property records.
+func DirtyPaths(p *project.Project) ([]string, error) {
 	paths, err := gitx.StatusPaths(p.Root)
 	if err != nil {
-		return false, err
+		return nil, err
 	}
+	var res []string
 	for _, rel := range paths {
 		if !exempt(p, rel) {
-			return true, nil
+			res = append(res, rel)
 		}
 	}
-	return false, nil
+	return res, nil
 }
 
 // exempt reports whether a change to a path leaves evidence valid (sections
