@@ -446,7 +446,7 @@ parent and the path that voids it when there is one. A check stays reported acro
 change only paths a glob of `evidence.exempt` matches, and the latest one wins; any other commit
 needs a check of its own, a change of the owed list, the adoption file or the excused file too:
 a check judges those files, while a run stays valid across them (step 7). An uncommitted change
-anywhere but in the receipts keeps a check from being recorded. The records are local to this clone: a gate that runs only in CI leaves none here. Here
+anywhere but in the receipts files and the property records keeps a check from being recorded. The records are local to this clone: a gate that runs only in CI leaves none here. Here
 the last check ran before the shipment was modeled, so the line says none until the gate runs:
 
 ```sh

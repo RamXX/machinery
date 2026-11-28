@@ -93,9 +93,11 @@ Notable changes to machinery, newest first. v1, the 0.x releases, keeps its hist
   `, valid at HEAD through <n> exempt commit(s)` when it ran earlier), or
   `check: none recorded in this clone at <sha>; run machinery check`, naming the check at the
   parent and the path that voids it when there is one. For this line a project is
-  adopted while its configuration sets `tests.baseline`, which adopt sets in every project it
-  adopts, so the line keeps printing for a project adopted before any design exists and once the
-  entries adopt owed are proven and pruned.
+  adopted while its configuration sets `tests.baseline` or its owed list holds an entry adopt
+  wrote; adopt sets `tests.baseline` in every project it adopts, so the line keeps printing for a
+  project adopted before any design exists and once the entries adopt owed are proven and pruned.
+  The walk to the nearest record lists the records first and reads the history once, one
+  `rev-list` piped into one `diff-tree --stdin`, whatever the number of exempt commits it crosses.
 
 ## [2.0.0] - 2026-11-27
 
