@@ -73,6 +73,19 @@ Notable changes to machinery, newest first. v1, the 0.x releases, keeps its hist
   says nothing. `gen` and `adopt` respect it, and the ratchet warns on a change from `tool` to
   `project` or `off`.
 
+### Adoption
+
+- `adopt --write` ends, unless adoption is blocked, with the line the project's own gate runs from
+  now on: `gate: ...`, then `  machinery check`, the line to paste. adopt never reads or edits the
+  project's Makefile or CI files, and until something runs `machinery check` nothing judges the
+  adopted project.
+- `machinery check` with every stage, and the check step of `machinery landing`, record the commit
+  they ran at, per project, in `<git common dir>/machinery/checks/<full sha>.json`, which every
+  worktree shares. In an adopted project `machinery status` prints
+  `check: none recorded at <short sha> or at an earlier commit valid at HEAD through exempt commits; the project's own gate must run machinery check`
+  when no record names HEAD or an ancestor HEAD reaches through commits from which every path
+  changed to HEAD is exempt, the rule of a run of an earlier commit.
+
 ## [2.0.0] - 2026-11-27
 
 ### Upgrading from v1

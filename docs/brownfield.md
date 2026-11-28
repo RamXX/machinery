@@ -179,6 +179,19 @@ that is missing or fails is never an error for them (`verify`, `trace` and `owed
 are listed in `design/tests-baseline.yaml` and print as warnings, and a new unit test or test
 double in the area fails from now on.
 
+The last two lines of `adopt --write` name what your own gate runs from now on:
+
+```
+gate: from now on the project's own check runs this line; machinery status says when no check is recorded at HEAD:
+  machinery check
+```
+
+Paste the second line into the check every change already passes before it lands: the `check`
+target of your Makefile, a CI step. adopt never reads or edits those files, and until something
+runs `machinery check` the configuration, the owed list and the baselines judge nothing. Each
+check records the commit it ran at, in the git directory every worktree shares, and
+`machinery status` says when no check is recorded at HEAD (step 9).
+
 Now model the riskiest stateful resource, the shipment, from the code as it is (fixture
 `brownfield-design`), and name the ids in the end-to-end tests that check them (fixture
 `brownfield-tests`: a shell script that emits receipts and a Go test that emits none):
@@ -420,6 +433,18 @@ machinery status
 
 `status` counts the owed ids by what stands behind each: claimed by a test with no receipt yet,
 named by no test, planned, and actions by whether code serves them.
+
+In an adopted project it also says when nothing has checked the commit you are at:
+`check: none recorded at <sha> or at an earlier commit valid at HEAD through exempt commits; the
+project's own gate must run machinery check`. A check stays good across commits that change only
+exempt paths (the owed list, a glob of `evidence.exempt`), the rule of step 7; any other commit
+needs a check of its own. Here the last check ran before the shipment was modeled, so the line
+prints until the gate runs:
+
+```sh
+machinery check
+machinery status
+```
 
 | Still owed | Why | What ends it |
 |---|---|---|

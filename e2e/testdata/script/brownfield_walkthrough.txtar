@@ -28,6 +28,8 @@ stdout 'backlog: bd, 4 open, [0-9]+ ready, 1 closed, cycles: none'
 stdout 'test files: 0 under e2e roots, 1 elsewhere \(unit tests\), 1 with test doubles'
 stdout 'note: add .machinery/ to .gitignore'
 stdout 'warn   baselined: unit-test: internal/shipping/shipment_test.go'
+# every adopt --write that is not blocked ends with the line the project's own gate runs
+stdout -count=3 '^gate: from now on the project.s own check runs this line; machinery status says when no check is recorded at HEAD:\n  machinery check$'
 # the modeled area is owed in full: what a test already claims apart from what none names
 stdout '^tc:SHIP-422414  claimed at adoption \([0-9a-f]+\)$'
 stdout '^tc:SHIP-58b48e  claimed at adoption \([0-9a-f]+\)$'
@@ -59,6 +61,8 @@ stdout '^proven: 7 \(4 by adapter at function granularity\)  partial: 0  failed:
 stdout '^owed, claimed by a test, no receipt yet: 1 \(tc 1\)$'
 stdout '^owed, no test names it: 8 \(tc 8\)$'
 stdout '^owed, actions: 0 served by code, 5 not served$'
+# status says that nothing checked HEAD, until the gate runs: the line prints once
+stdout -count=1 '^check: none recorded at [0-9a-f]{7} or at an earlier commit valid at HEAD through exempt commits; the project.s own gate must run machinery check$'
 # 10. the ratchet holds and names the adapter sources added since; the scope widens
 stdout '== ratchet =='
 stdout '^  warn   ratchet: adapter widened: evidence.adapter.sources: example.test/depot/e2e <- e2e/\*_test.go added$'
