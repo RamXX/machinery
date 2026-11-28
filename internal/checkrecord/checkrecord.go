@@ -95,7 +95,7 @@ func Record(p *project.Project, passed bool) string {
 	if head == "" {
 		return ""
 	}
-	dirty, err := evidence.DirtyPaths(p)
+	dirty, err := evidence.CheckDirtyPaths(p)
 	if err != nil {
 		return warn(err)
 	}
@@ -124,22 +124,25 @@ func Record(p *project.Project, passed bool) string {
 	return ""
 }
 
-// Found is the nearest record of a project: its commit, its verdict and how
-// many commits lead from it to HEAD, 0 at HEAD.
+// Found is what the walk from HEAD found: the nearest record of the project
+// that reaches HEAD, with its commit, its verdict and how many commits lead
+// from it to HEAD (0 at HEAD); or, with no such record, the first record the
+// walk stopped at (Void, "" for none) and why it is void.
 type Found struct {
 	Commit, Verdict string
 	Through         int
+	Void, Why       string
 }
 
 // Nearest returns the record of the project at head, else the first found
 // walking from head to its parents, in their order, and on, through commits
-// at which evidence of theirs would be valid at head (section 10.1); nil for
-// none.
+// at which a check record reaches head (section 14).
 func Nearest(p *project.Project, head string) (*Found, error) {
 	s, err := open(p)
 	if err != nil {
 		return nil, err
 	}
+	none := &Found{}
 	seen := map[string]bool{head: true}
 	for queue := []string{head}; len(queue) > 0; queue = queue[1:] {
 		sha := queue[0]
@@ -161,21 +164,28 @@ func Nearest(p *project.Project, head string) (*Found, error) {
 				continue
 			}
 			seen[q] = true
-			ok, err := evidence.ValidFor(p, head, q)
+			reach, err := evidence.CheckReachOf(p, head, q)
 			if err != nil {
 				return nil, err
 			}
-			if ok {
+			switch {
+			case reach.Valid:
 				queue = append(queue, q)
+			case none.Void == "" && s.read(q) != nil:
+				none.Void, none.Why = q, reach.Why
 			}
 		}
 	}
-	return nil, nil
+	return none, nil
 }
 
 // Line is the check line of status for an adopted project (section 14).
 func Line(f *Found, head string) string {
-	if f == nil {
+	if f.Commit == "" {
+		if f.Void != "" {
+			return fmt.Sprintf("check: none recorded in this clone at %s; the check at %s is void: %s; run machinery check",
+				gitx.Short(head), gitx.Short(f.Void), f.Why)
+		}
 		return fmt.Sprintf("check: none recorded in this clone at %s; run machinery check", gitx.Short(head))
 	}
 	line := fmt.Sprintf("check: %s at %s", f.Verdict, gitx.Short(f.Commit))

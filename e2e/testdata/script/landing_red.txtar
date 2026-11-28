@@ -74,18 +74,25 @@ stdout '^landing: passed at [0-9a-f]{7} \(attempt 3, fix-forward 1 of 2\)$'
 exec machinery status
 ! stdout '^red:'
 
-# a failure in check names its stages, in the order they ran, and the check is recorded all the
-# same (section 14)
+# a failure in check names its stages, in the order they ran. The owed list is changed and not
+# committed, so the check step is not recorded, and says so (section 14)
 exec git -c user.name=t -c user.email=t@t commit -q --allow-empty -m 'another story'
 exec sh -c 'printf "  - id: inv:terminal-is-final\n    reason: \"dropped\"\n" >> design/owed.yaml'
 exec mrun 1 landing --base base -- sh e2e/orders.sh
 grep '"stages": \[\n    "ratchet"\n  \]' .git/machinery/red.json
+stderr '^machinery check: not recorded: uncommitted changes in design/owed.yaml; commit them and run machinery check again$'
 exec git rev-parse HEAD
 cp stdout .machinery/head.txt
 exec find .git/machinery/checks -name '*.json'
 cp stdout .machinery/checks.txt
-exec grep -c -F -f .machinery/head.txt .machinery/checks.txt
-stdout '^1$'
+! exec grep -F -f .machinery/head.txt .machinery/checks.txt
+# committed, the failed check step is recorded with its verdict
+exec git -c user.name=t -c user.email=t@t commit -q -am 'drop a proven id'
+exec mrun 1 landing --base base --repair -- sh e2e/orders.sh
+grep '"stages": \[\n    "ratchet"\n  \]' .git/machinery/red.json
+! stderr 'not recorded'
+exec git rev-parse HEAD
+cp stdout .machinery/head.txt
 exec find .git/machinery/checks -name '*.json' -exec cat '{}' ';'
 cp stdout .machinery/records.txt
 exec grep -F -f .machinery/head.txt .machinery/records.txt

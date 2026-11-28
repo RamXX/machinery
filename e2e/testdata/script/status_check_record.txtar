@@ -41,14 +41,13 @@ cp stdout .home/status.txt
 exec grep -F -f .home/short.txt .home/status.txt
 stdout '^check: passed at '
 
-# commits that change only exempt paths keep the check, and the line says through how many: a glob
-# of evidence.exempt, the owed file
+# commits that change only paths a glob of evidence.exempt matches keep the check, and the line
+# says through how many
 mkdir docs
 cp .home/notes.md docs/notes.md
 gitcommit 'notes'
-exec cat .home/owed-comment.yaml design/owed.yaml
-cp stdout design/owed.yaml
-gitcommit 'comment the owed list'
+cp .home/notes.md docs/more.md
+gitcommit 'more notes'
 exec machinery status --no-backlog
 stdout '^check: passed at [0-9a-f]{7}, valid at HEAD through 2 exempt commit\(s\)$'
 cp stdout .home/status.txt
@@ -57,11 +56,50 @@ stdout '^check: passed at '
 exec ls .git/machinery/checks/cdb4ee2aea69cc6a
 stdout -count=1 '\.json$'
 
+# a check judges the owed list, the adoption file and the excused file, so a commit that changes
+# one voids a check record, although a run stays valid across it. Behind a commit without a record
+# the line is the plain none line
+exec cat .home/comment.txt design/owed.yaml
+cp stdout design/owed.yaml
+gitcommit 'comment the owed list'
+exec machinery status --no-backlog
+stdout '^check: none recorded in this clone at [0-9a-f]{7}; run machinery check$'
+# with a record at the parent, the line names it and the first path that voids it
+exec mrun 0 check --no-backlog
+exec cat .home/comment.txt design/owed.yaml
+cp stdout design/owed.yaml
+gitcommit 'comment the owed list again'
+exec machinery status --no-backlog
+stdout '^check: none recorded in this clone at [0-9a-f]{7}; the check at [0-9a-f]{7} is void: design/owed\.yaml \(the owed list\) changed since; run machinery check$'
+exec git rev-parse HEAD~1
+cp stdout .home/parent.txt
+exec cut -c1-7 .home/parent.txt
+cp stdout .home/parent-short.txt
+cp stdout .home/status.txt
+exec machinery status --no-backlog
+cp stdout .home/status.txt
+exec grep -F -f .home/parent-short.txt .home/status.txt
+stdout '^check: none recorded in this clone at [0-9a-f]{7}; the check at '
+exec mrun 0 check --no-backlog
+exec cat .home/comment.txt design/adoption.yaml
+cp stdout design/adoption.yaml
+gitcommit 'comment the adoption file'
+exec machinery status --no-backlog
+stdout '^check: none recorded in this clone at [0-9a-f]{7}; the check at [0-9a-f]{7} is void: design/adoption\.yaml \(the adoption file\) changed since; run machinery check$'
+exec mrun 0 check --no-backlog
+cp .home/excused.yaml design/excused.yaml
+gitcommit 'an excused file'
+exec machinery status --no-backlog
+stdout '^check: none recorded in this clone at [0-9a-f]{7}; the check at [0-9a-f]{7} is void: design/excused\.yaml \(the excused file\) changed since; run machinery check$'
+exec mrun 0 check --no-backlog
+exec machinery status --no-backlog
+stdout '^check: passed at [0-9a-f]{7}$'
+
 # a commit that can change a verdict needs a check of its own
 cp .home/later_test.go internal/shipping/later_test.go
 gitcommit 'a unit test'
 exec machinery status --no-backlog
-stdout '^check: none recorded in this clone at [0-9a-f]{7}; run machinery check$'
+stdout '^check: none recorded in this clone at [0-9a-f]{7}; the check at [0-9a-f]{7} is void: internal/shipping/later_test\.go \(a file under trace\.code\) changed since; run machinery check$'
 
 # a check of some stages, a usage error and the hooks record nothing
 exec mrun 1 check --stage tests
@@ -70,9 +108,9 @@ stdin .home/pre-tool.json
 exec machinery hook pre-tool
 stdout 'git commit refused'
 exec machinery status --no-backlog
-stdout '^check: none recorded in this clone at [0-9a-f]{7}; run machinery check$'
+stdout '^check: none recorded in this clone at [0-9a-f]{7}; the check at [0-9a-f]{7} is void: internal/shipping/later_test\.go \(a file under trace\.code\) changed since; run machinery check$'
 exec ls .git/machinery/checks/cdb4ee2aea69cc6a
-stdout -count=1 '\.json$'
+stdout -count=5 '\.json$'
 
 # a check that fails records failed, and status says so in a line of its own
 exec mrun 1 check --no-backlog
@@ -83,7 +121,7 @@ stdout -count=1 '^\{"version": 1, "commit": "[0-9a-f]{40}", "project": "\.", "ve
 exec machinery status --no-backlog
 stdout '^check: failed at [0-9a-f]{7}: fix what machinery check finds before work lands$'
 exec ls .git/machinery/checks/cdb4ee2aea69cc6a
-stdout -count=2 '\.json$'
+stdout -count=6 '\.json$'
 
 # a record that does not parse counts as none, and the next check at its commit writes it anew
 exec find .git/machinery/checks -name '*.json' -exec cp .home/garbage.json '{}' ';'
@@ -112,15 +150,23 @@ stderr '^machinery check: not recorded: uncommitted changes in internal/shipping
 rm notes
 gitcommit 'no unit test'
 
-# the owed file, the receipts and the property records do not make the tree dirty, as for a run:
-# the check is recorded
-exec cat .home/owed-comment.yaml design/owed.yaml
+# an uncommitted change of the owed list, the adoption file or the excused file blocks the record
+# too, although the dirty rule of a run leaves the owed file aside
+exec cat .home/comment.txt design/owed.yaml
 cp stdout design/owed.yaml
+exec cat .home/comment.txt design/adoption.yaml
+cp stdout design/adoption.yaml
+exec cat .home/comment.txt design/excused.yaml
+cp stdout design/excused.yaml
+exec mrun 0 check --no-backlog
+stderr '^machinery check: not recorded: uncommitted changes in design/adoption.yaml, design/excused.yaml, design/owed.yaml; commit them and run machinery check again$'
+exec machinery status --no-backlog
+stdout '^check: none recorded in this clone at [0-9a-f]{7}; the check at [0-9a-f]{7} is void: internal/shipping/later_test\.go \(a file under trace\.code\) changed since; run machinery check$'
+exec git checkout -q -- design/owed.yaml design/adoption.yaml design/excused.yaml
 exec mrun 0 check --no-backlog
 ! stderr .
 exec machinery status --no-backlog
 stdout '^check: passed at [0-9a-f]{7}$'
-exec git checkout -q -- design/owed.yaml
 
 # a record that cannot be written leaves the exit code to the stages: one warning line on stderr
 mkdir .home/moved
@@ -140,7 +186,7 @@ exec git -C $WORK/../record-story add -A
 exec git -C $WORK/../record-story commit -q -m story
 exec git merge -q --ff-only story
 exec machinery status --no-backlog
-stdout '^check: none recorded in this clone at [0-9a-f]{7}; run machinery check$'
+stdout '^check: none recorded in this clone at [0-9a-f]{7}; the check at [0-9a-f]{7} is void: internal/shipping/story2\.go \(a file under trace\.code\) changed since; run machinery check$'
 exec mrun 0 -C $WORK/../record-story check --no-backlog
 exec machinery status --no-backlog
 stdout '^check: passed at [0-9a-f]{7}$'
@@ -155,7 +201,7 @@ cp .home/story3.go internal/shipping/story3.go
 gitcommit 'the same change on main'
 exec git diff --quiet side HEAD
 exec machinery status --no-backlog
-stdout '^check: none recorded in this clone at [0-9a-f]{7}; run machinery check$'
+stdout '^check: none recorded in this clone at [0-9a-f]{7}; the check at [0-9a-f]{7} is void: internal/shipping/story3\.go \(a file under trace\.code\) changed since; run machinery check$'
 
 # before the first commit nothing is recorded
 mkdir $WORK/../record-fresh
@@ -179,8 +225,11 @@ waivers:
   - {rule: action-event, id: "act:Shipment.create", reason: "creation enters the initial state Created"}
 -- .home/notes.md --
 Notes that no test reads.
--- .home/owed-comment.yaml --
-# the ids the project still owes
+-- .home/comment.txt --
+# kept by the team
+-- .home/excused.yaml --
+version: 1
+excused: []
 -- .home/later_test.go --
 package shipping
 -- .home/story2.go --

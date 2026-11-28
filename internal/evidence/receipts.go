@@ -357,6 +357,9 @@ type validity struct {
 	exempted map[string]map[string]int
 	// why: a commit that is not valid -> why not (section 15.6)
 	why map[string]string
+	// check: the rule for a check record (section 14), under which the owed
+	// list, the adoption file and the excused file void it
+	check bool
 	// err: the first git failure; a commit it left undecided is not valid,
 	// and the caller stops on it (section 10.1)
 	err error
@@ -389,11 +392,14 @@ func (v *validity) through(commit string) int {
 // or "" when it leaves the run valid: a file of the tool, or a path a glob of
 // evidence.exempt matches that can change no verdict. A submodule pointer is
 // never exempt.
-func voids(p *project.Project, c gitx.Change) string {
-	switch {
-	case c.Gitlink:
+func voids(p *project.Project, c gitx.Change, check bool) string {
+	if c.Gitlink {
 		return project.SubmoduleVoids(c.Path)
-	case p.Cfg.ToolOwned(c.Path):
+	}
+	if kind := judged(p, c.Path); check && kind != "" {
+		return c.Path + " (" + kind + ") changed since"
+	}
+	if p.Cfg.ToolOwned(c.Path) {
 		return ""
 	}
 	if kind := p.Cfg.Protected(c.Path); kind != "" {
@@ -403,6 +409,53 @@ func voids(p *project.Project, c gitx.Change) string {
 		return c.Path + " (matched by no glob of evidence.exempt) changed since"
 	}
 	return ""
+}
+
+// judged says what a file of the tool is that a check judges itself (section
+// 14): the owed list, the adoption file or the excused file; "" for any other
+// path.
+func judged(p *project.Project, rel string) string {
+	switch rel {
+	case p.Cfg.Design.Owed:
+		return "the owed list"
+	case project.AdoptionName:
+		return "the adoption file"
+	case project.ExcusedName:
+		return "the excused file"
+	}
+	return ""
+}
+
+// CheckReachOf says how a check record of commit reaches head (section 14):
+// by the rule of section 10.1, under which the owed list, the adoption file
+// and the excused file void it.
+func CheckReachOf(p *project.Project, head, commit string) (Reach, error) {
+	v := newValidity(p, head)
+	v.check = true
+	r := Reach{Valid: v.valid(commit)}
+	if r.Valid {
+		r.Through = v.through(commit)
+	} else {
+		r.Why = v.why[commit]
+	}
+	return r, v.err
+}
+
+// CheckDirtyPaths lists, sorted, the uncommitted paths that keep a check from
+// being recorded (section 14): every path git status reports but the receipts
+// files and the property records.
+func CheckDirtyPaths(p *project.Project) ([]string, error) {
+	paths, err := gitx.StatusPaths(p.Root)
+	if err != nil {
+		return nil, err
+	}
+	var res []string
+	for _, rel := range paths {
+		if !isReceipt(p, rel) && !isVitalRecord(p, rel) {
+			res = append(res, rel)
+		}
+	}
+	return res, nil
 }
 
 // Exempted returns, for a valid commit, how many of the paths changed since
@@ -485,7 +538,7 @@ func (v *validity) across(commit string) (string, error) {
 	}
 	seen, counts := map[string]bool{}, map[string]int{}
 	for _, c := range changes {
-		if why := voids(v.p, c); why != "" {
+		if why := voids(v.p, c, v.check); why != "" {
 			return why, nil
 		}
 		if seen[c.Path] || v.p.Cfg.ToolOwned(c.Path) {
