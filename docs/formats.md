@@ -3851,7 +3851,7 @@ rehearsal record nothing. A record that cannot be written stops the command with
 its stage blocks, with `machinery: the check is not recorded: <path>: <why>` on stderr, `<path>`
 from the project root.
 
-In an adopted project (as for the `owed,` lines) with a commit, the line
+In an adopted project with a commit, the line
 
 ```
 check: none recorded at <short sha> or at an earlier commit valid at HEAD through exempt commits; the project's own gate must run machinery check
@@ -3865,6 +3865,15 @@ the check, and a commit that changes the code, the tests or a design source need
 own; an ancestor reached only through such a commit is not looked at, even when a later commit
 changed it back. A record says that the tool judged a commit, not what it found.
 `machinery adopt --write` names the line the project's own gate runs (section 17.2).
+
+For this line a project is adopted when its configuration (`machinery.yaml` with
+`design/adoption.yaml`, section 2.1) sets `tests.baseline` (section 9.4), or when its owed list
+holds an entry with a reason `machinery adopt` wrote. `adopt --write` sets `tests.baseline` in
+every project it adopts, with a design or before any exists (section 17.2, step 1), and nothing
+removes the key as the baseline shrinks, so the line still prints once the entries adopt owed are
+proven and pruned. The adoption file is no such signal: adopt writes none for a project whose
+`machinery.yaml` it creates, and the file may be removed by hand (section 2.1). The `owed,` lines
+keep their own rule (above).
 
 ## 15. Backlog and scheduling
 
@@ -5585,7 +5594,8 @@ Stage `model` reports such a rendering as a DRIFT (section 6.1) until it is rege
 `design.rendering: project` or `off` (section 5.1) the project's own pass keeps the rendering or none
 is kept: adopt prints no such line, stage `model` reports no DRIFT, and a rehearsal has no note of it. That
 includes `.gitignore`: when the receipts directory is not ignored it prints
-`note: add .machinery/ to .gitignore` and leaves the edit to the team. It prints `adopt: wrote <n> file(s)` and the paths. Running it twice with the same
+`note: add .machinery/ to .gitignore; receipts are evidence of one run and are not committed`
+and leaves the edit to the team. It prints `adopt: wrote <n> file(s)` and the paths. Running it twice with the same
 arguments writes nothing the second time.
 
 Last, unless step 3 was blocked, `adopt --write` names what the project's own gate runs from now
