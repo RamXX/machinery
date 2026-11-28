@@ -84,11 +84,15 @@ Notable changes to machinery, newest first. v1, the 0.x releases, keeps its hist
   `<git common dir>/machinery/checks/<key>/<full sha>.json`, local to the clone and shared by its
   worktrees; the latest run at a commit is the one kept. A check of a tree dirty by the rule of a
   run records nothing and says so on stderr, and a record that cannot be written is a warning: the
-  exit code stays that of the stages. In an adopted project `machinery status` always prints one
-  check line, from the nearest record HEAD reaches through exempt commits: `check: passed at
+  exit code stays that of the stages. A check judges the owed list, the adoption file and the
+  excused file, so, unlike a run, a check record is voided by a commit that changes one of them
+  and is not written while one has an uncommitted change. In an adopted project
+  `machinery status` always prints one check line, from the nearest record HEAD reaches through
+  exempt commits: `check: passed at
   <sha>`, `check: failed at <sha>: fix what machinery check finds before work lands` (each with
   `, valid at HEAD through <n> exempt commit(s)` when it ran earlier), or
-  `check: none recorded in this clone at <sha>; run machinery check`. For this line a project is
+  `check: none recorded in this clone at <sha>; run machinery check`, naming the check at the
+  parent and the path that voids it when there is one. For this line a project is
   adopted while its configuration sets `tests.baseline`, which adopt sets in every project it
   adopts, so the line keeps printing for a project adopted before any design exists and once the
   entries adopt owed are proven and pruned.

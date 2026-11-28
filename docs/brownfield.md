@@ -415,6 +415,8 @@ apart (`4 by adapter at function granularity`) and prints the go environment of 
 ```sh
 machinery plan --apply
 machinery waves
+git add -A
+git commit -q -m "plan stories for the owed ids"
 ```
 
 `plan --apply` adds one story per group of owed ids to the same backlog, with dependency edges
@@ -422,7 +424,8 @@ and a tier label; your stories are untouched. An id a test claimed at adoption g
 its own: one `Wire evidence <test file>` story per file (per directory past
 `plan.wire_max_files`) makes the tests that exist emit receipts. An id planned at adoption keeps
 the story your mark names. `machinery plan --link <story> <id>...` attaches ids to a story you
-have. Decisions kept in a file move into the backlog with `machinery decisions import`. An
+have. `plan --apply` writes the story of each id into the owed list: commit it, since a check
+judges that list and records nothing while it has an uncommitted change (step 9). Decisions kept in a file move into the backlog with `machinery decisions import`. An
 adopted project may set `review.backlog` and `review.design` to `off` until the checker reviews
 its plans; the ratchet reports turning one off later.
 
@@ -438,10 +441,12 @@ named by no test, planned, and actions by whether code serves them.
 In an adopted project it also says, in one line, what the nearest check of the project found:
 `check: passed at <sha>`, `check: failed at <sha>: fix what machinery check finds before work
 lands`, either with `, valid at HEAD through <n> exempt commit(s)` when the check ran at an earlier
-commit, or `check: none recorded in this clone at <sha>; run machinery check`. A check stays
-reported across commits that change only exempt paths (the owed list, a glob of
-`evidence.exempt`), the rule of step 7, and the latest one wins; any other commit needs a check of
-its own. The records are local to this clone: a gate that runs only in CI leaves none here. Here
+commit, or `check: none recorded in this clone at <sha>; run machinery check`, which names the check at the
+parent and the path that voids it when there is one. A check stays reported across commits that
+change only paths a glob of `evidence.exempt` matches, and the latest one wins; any other commit
+needs a check of its own, a change of the owed list, the adoption file or the excused file too:
+a check judges those files, while a run stays valid across them (step 7). An uncommitted change
+anywhere but in the receipts keeps a check from being recorded. The records are local to this clone: a gate that runs only in CI leaves none here. Here
 the last check ran before the shipment was modeled, so the line says none until the gate runs:
 
 ```sh
@@ -466,7 +471,7 @@ policy by what it admits: `adapter widened` warns, and is an ERROR for a critica
 ## 10. Hold the line, then widen
 
 ```sh
-machinery check --base HEAD~2
+machinery check --base HEAD~3
 machinery adopt --paths 'internal/billing/**' --write
 machinery check
 ```
