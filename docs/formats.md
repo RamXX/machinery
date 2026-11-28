@@ -2165,7 +2165,8 @@ error (section 2), so that no glob seems to exempt files machinery cannot see.
 A run whose commit is **not an ancestor** of the current commit is never valid, even when the two
 trees are the same: an amended or rebased commit is another commit, and a run of a commit outside
 the history of HEAD says nothing about it. Evidence from any other commit says nothing about the
-current one.
+current one. The same rule binds the proof, the prediction and the verdict of a story to the
+commit each was made at (section 15.6).
 
 **How machinery reads git.** Every git command machinery runs starts in one place. It reads
 with plumbing (`rev-parse`, `symbolic-ref`, `diff-tree`, `diff-index`, `ls-files`, `ls-tree`,
@@ -4212,6 +4213,27 @@ property of those areas is over and the evidence proves. A story whose `machiner
 An `act` id of the story only has to be not owed. A reject verdict is recorded and fails the gate
 (`machinery accept --verdict reject` itself exits 0; `--close` with `reject` is a usage error).
 The verifier must differ from every actor who posted a proof the evidence is valid for.
+
+**An acceptance is bound to its commit.** A proof, a prediction and a verdict each record the
+commit they were made at, and each counts at the current commit only when evidence of that commit
+is valid for it, by the rule of section 10.1 and no other: the commit is HEAD, or an ancestor of
+HEAD from which every path changed since is exempt. So a commit after the acceptance that changes
+the code, a test, a design source, `machinery.yaml`, a build manifest, a submodule pointer or a
+path no glob of `evidence.exempt` matches voids it. So does amending or rebasing the accepted
+commit, which makes another commit whatever its tree, and a merge that brings such a change in:
+the merge commit descends from the accepted one and is compared with it path by path. When the
+story has an accept verdict and no verdict counts under the consequential gate (a verdict for a
+commit the evidence is valid for, by an actor whose prediction counts, recorded after it), the
+gate names the latest accept verdict:
+`ERROR  acceptance is for <short sha>, HEAD is <short sha>: <why>; the builder runs the tests through machinery run and posts a proof at <short sha of HEAD>, then a fresh verifier runs machinery predict and machinery accept <story>`,
+where `<why>` is what section 10.1 finds first: `<short sha> is not in this repository`,
+`<short sha> is not an ancestor of HEAD`, `<path> is a submodule pointer: a change of it voids
+earlier runs`, or `<path> (<kind>) changed since` for the first path in git's order that is not
+exempt, `<kind>` being `a file under trace.tests`, `a file under trace.code`, `a design
+source`, `the configuration`, `a build manifest` or `matched by no glob of evidence.exempt`.
+The accept verdict that counts, when it was made at an earlier commit, keeps the acceptance, and
+the gate says how it reaches the current commit, as `verify` says it of a run (section 10.1):
+`warn   acceptance: made at <short sha> by <actor>, valid at HEAD through <n> exempt commit(s)`.
 
 When the tier asks for a verifier, the sessions and agents of section 15.1 are compared as well.
 Take a prediction for the commit, by an actor who posted no such proof, and a proof the evidence
