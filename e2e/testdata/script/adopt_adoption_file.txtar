@@ -217,6 +217,8 @@ info: {title: depot, version: "1"}
 paths: {}
 -- want-wrote-nothing.txt --
 adopt: wrote 0 file(s)
+gate: from now on the project's own check runs this line; machinery status says when no check is recorded at HEAD:
+  machinery check
 -- empty.txt --
 -- conflict.yaml --
 version: 2

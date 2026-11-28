@@ -1,0 +1,61 @@
+# adopt --write names what the project's own gate runs from now on, after everything else, and
+# only when adoption is not blocked; the dry run and a rehearsal do not (section 17.2)
+fixture brownfield
+# the project ignores nothing of machinery yet: the note prints, and the gate lines come after it
+cp .home/gitignore .gitignore
+gitinit
+
+# the dry run names no gate
+exec machinery adopt --paths 'internal/shipping/**'
+stdout '^next:$'
+! stdout '^gate:'
+! stdout '^  machinery check$'
+
+# --write ends with the two lines, the second the one to paste into the project's own check
+exec machinery adopt --paths 'internal/shipping/**' --write
+cmp stdout want-wrote.txt
+gitcommit adopted
+
+# a --write that writes nothing names the gate all the same
+exec machinery adopt --paths 'internal/shipping/**' --write
+cmp stdout want-wrote-nothing.txt
+
+# a rehearsal names no gate, neither in its output nor in the adopt output it keeps
+exec machinery adopt --rehearse --out $WORK/../gate-rehearsal
+stdout '^rehearse: rehearsal.md, rehearsal.json$'
+! stdout '^gate:'
+exists $WORK/../gate-rehearsal/stages/adopt.txt
+! grep '^gate:' $WORK/../gate-rehearsal/stages/adopt.txt
+! grep '^  machinery check$' $WORK/../gate-rehearsal/stages/adopt.txt
+
+# a blocked adoption owes nothing and names no gate: what blocks is the last thing it says
+fixture brownfield-design
+cp .home/broken.json design/machines/Shipment.machine.json
+exec mrun 1 adopt --paths 'internal/shipping/**' --write
+stdout '^blocked: machinery gen refuses while [0-9]+ finding\(s\) stand; no owed entry is written until they are fixed$'
+! stdout '^gate:'
+! stdout '^  machinery check$'
+
+-- .home/gitignore --
+.home/
+-- .home/broken.json --
+{
+  "id": "shipment",
+  "initial": "Created",
+  "states": {
+    "Created": { "on": { "pack": { "target": "Nowhere" } } }
+  }
+}
+-- want-wrote.txt --
+adopt: wrote 3 file(s)
+  design/gen/obligations.json
+  design/tests-baseline.yaml
+  machinery.yaml
+note: add .machinery/ to .gitignore; receipts are evidence of one run and are not committed
+gate: from now on the project's own check runs this line; machinery status says when no check is recorded at HEAD:
+  machinery check
+-- want-wrote-nothing.txt --
+adopt: wrote 0 file(s)
+note: add .machinery/ to .gitignore; receipts are evidence of one run and are not committed
+gate: from now on the project's own check runs this line; machinery status says when no check is recorded at HEAD:
+  machinery check

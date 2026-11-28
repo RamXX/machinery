@@ -75,5 +75,10 @@ func runAdopt(e *Env, args []string) int {
 	if len(res.Blocked) > 0 {
 		return 1
 	}
+	if *write {
+		for _, l := range adopt.GateLines() {
+			fmt.Fprintln(e.Stdout, l)
+		}
+	}
 	return 0
 }

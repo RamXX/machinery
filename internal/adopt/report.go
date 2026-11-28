@@ -34,6 +34,15 @@ func next(res *Result, o Options) []string {
 	return n
 }
 
+// GateLines name what the project's own gate runs from now on (section
+// 17.2): adopt never reads or edits the project's Makefile or CI files.
+func GateLines() []string {
+	return []string{
+		"gate: from now on the project's own check runs this line; machinery status says when no check is recorded at HEAD:",
+		"  machinery check",
+	}
+}
+
 // FactLines are the lines of the report that describe the project: scope,
 // languages, code and test files, design sources.
 func (r *Result) FactLines() []string {

@@ -299,3 +299,5 @@ failure_modes:
     behavior: "The job stays Failed until an Operator retries it; the failure is visible on the job."
 -- want-wrote-nothing.txt --
 adopt: wrote 0 file(s)
+gate: from now on the project's own check runs this line; machinery status says when no check is recorded at HEAD:
+  machinery check
