@@ -14,6 +14,7 @@ stdout '^next:$'
 # --write ends with the two lines, the second the one to paste into the project's own check
 exec machinery adopt --paths 'internal/shipping/**' --write
 cmp stdout want-wrote.txt
+stdout '^note: add \.machinery/ to \.gitignore; receipts are evidence of one run and are not committed$'
 gitcommit adopted
 
 # a --write that writes nothing names the gate all the same

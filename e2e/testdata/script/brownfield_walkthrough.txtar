@@ -26,7 +26,7 @@ grep '^Nothing: every stage passed or was not applicable.$' ../depot-rehearsal/r
 # what it leaves to the team
 stdout 'backlog: bd, 4 open, [0-9]+ ready, 1 closed, cycles: none'
 stdout 'test files: 0 under e2e roots, 1 elsewhere \(unit tests\), 1 with test doubles'
-stdout 'note: add .machinery/ to .gitignore'
+stdout '^note: add \.machinery/ to \.gitignore; receipts are evidence of one run and are not committed$'
 stdout 'warn   baselined: unit-test: internal/shipping/shipment_test.go'
 # every adopt --write that is not blocked ends with the line the project's own gate runs
 stdout -count=3 '^gate: from now on the project.s own check runs this line; machinery status says when no check is recorded at HEAD:\n  machinery check$'
