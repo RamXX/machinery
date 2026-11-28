@@ -79,12 +79,16 @@ Notable changes to machinery, newest first. v1, the 0.x releases, keeps its hist
   now on: `gate: ...`, then `  machinery check`, the line to paste. adopt never reads or edits the
   project's Makefile or CI files, and until something runs `machinery check` nothing judges the
   adopted project.
-- `machinery check` with every stage, and the check step of `machinery landing`, record the commit
-  they ran at, per project, in `<git common dir>/machinery/checks/<full sha>.json`, which every
-  worktree shares. In an adopted project `machinery status` prints
-  `check: none recorded at <short sha> or at an earlier commit valid at HEAD through exempt commits; the project's own gate must run machinery check`
-  when no record names HEAD or an ancestor HEAD reaches through commits from which every path
-  changed to HEAD is exempt, the rule of a run of an earlier commit. For this line a project is
+- `machinery check` with every stage, and the check step of `machinery landing`, record their
+  verdict at the commit they ran at, one file per project per commit in
+  `<git common dir>/machinery/checks/<key>/<full sha>.json`, local to the clone and shared by its
+  worktrees; the latest run at a commit is the one kept. A check of a tree dirty by the rule of a
+  run records nothing and says so on stderr, and a record that cannot be written is a warning: the
+  exit code stays that of the stages. In an adopted project `machinery status` always prints one
+  check line, from the nearest record HEAD reaches through exempt commits: `check: passed at
+  <sha>`, `check: failed at <sha>: fix what machinery check finds before work lands` (each with
+  `, valid at HEAD through <n> exempt commit(s)` when it ran earlier), or
+  `check: none recorded in this clone at <sha>; run machinery check`. For this line a project is
   adopted while its configuration sets `tests.baseline`, which adopt sets in every project it
   adopts, so the line keeps printing for a project adopted before any design exists and once the
   entries adopt owed are proven and pruned.

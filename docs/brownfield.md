@@ -189,8 +189,9 @@ gate: from now on the project's own check runs this line; machinery status says 
 Paste the second line into the check every change already passes before it lands: the `check`
 target of your Makefile, a CI step. adopt never reads or edits those files, and until something
 runs `machinery check` the configuration, the owed list and the baselines judge nothing. Each
-check records the commit it ran at, in the git directory every worktree shares, and
-`machinery status` says when no check is recorded at HEAD (step 9).
+check of a committed tree records its verdict at the commit it ran at, in the git directory of
+this clone, which every worktree shares, and `machinery status` says what the nearest one found
+(step 9). A check of a tree with uncommitted changes records nothing and says so.
 
 Now model the riskiest stateful resource, the shipment, from the code as it is (fixture
 `brownfield-design`), and name the ids in the end-to-end tests that check them (fixture
@@ -434,12 +435,14 @@ machinery status
 `status` counts the owed ids by what stands behind each: claimed by a test with no receipt yet,
 named by no test, planned, and actions by whether code serves them.
 
-In an adopted project it also says when nothing has checked the commit you are at:
-`check: none recorded at <sha> or at an earlier commit valid at HEAD through exempt commits; the
-project's own gate must run machinery check`. A check stays good across commits that change only
-exempt paths (the owed list, a glob of `evidence.exempt`), the rule of step 7; any other commit
-needs a check of its own. Here the last check ran before the shipment was modeled, so the line
-prints until the gate runs:
+In an adopted project it also says, in one line, what the nearest check of the project found:
+`check: passed at <sha>`, `check: failed at <sha>: fix what machinery check finds before work
+lands`, either with `, valid at HEAD through <n> exempt commit(s)` when the check ran at an earlier
+commit, or `check: none recorded in this clone at <sha>; run machinery check`. A check stays
+reported across commits that change only exempt paths (the owed list, a glob of
+`evidence.exempt`), the rule of step 7, and the latest one wins; any other commit needs a check of
+its own. The records are local to this clone: a gate that runs only in CI leaves none here. Here
+the last check ran before the shipment was modeled, so the line says none until the gate runs:
 
 ```sh
 machinery check
