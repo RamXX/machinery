@@ -13,15 +13,19 @@ cp notes.md docs/notes.md
 exec machinery gen
 gitinit
 
-# --voided needs the backlog: one bd cannot list, then a bd that cannot run
+# --voided needs the backlog: one bd cannot list, then a bd that cannot run; plain status says
+# the closed stories were not judged
 exec mrun 1 status --voided
 stderr '^machinery: bd list: '
 exec machinery status
 ! stdout 'acceptance'
+stdout '^closed stories: not judged: the backlog cannot be read$'
 cp machinery-badbd.yaml machinery.yaml
 exec mrun 2 status --voided
 stderr '^config: bd not runnable: '
 ! stdout .
+exec machinery status
+stdout '^closed stories: not judged: bd not runnable$'
 cp machinery-bd.yaml machinery.yaml
 
 exec bd init --stealth --non-interactive -p shop

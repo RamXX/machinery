@@ -146,8 +146,8 @@ func JudgeClosed(d *design.Design, issues []backlog.Issue) (Closed, error) {
 			r := reach[l.latest.Commit]
 			v := Voided{ID: st.id, Commit: r.Name(l.latest.Commit), Actor: l.latest.Actor}
 			switch {
-			case len(l.counted) > 0: // a reject counts: the gate names it
-				v.Why = fmt.Sprintf("verdict reject by %s at %s", l.counted[0].Actor, short)
+			case len(l.counted) > 0: // another verdict counts: named as the gate names it
+				v.Why = fmt.Sprintf("verdict %s by %s at %s", l.counted[0].Verdict, l.counted[0].Actor, short)
 			case !r.Valid:
 				v.Why = r.Why
 			default:

@@ -502,6 +502,12 @@ type Reach struct {
 	Why     string // not valid: what section 10.1 finds first
 }
 
+// isCommitID reports whether a value is a commit id (section 15.6): a full
+// sha or a prefix of at least 4 hex digits, in either case.
+func isCommitID(v string) bool {
+	return len(v) >= 4 && len(v) <= 40 && strings.Trim(v, "0123456789abcdefABCDEF") == ""
+}
+
 // Name is how a message names the commit of a line (section 15.6): the short
 // sha of the commit it resolves to, else the value as written, a run of hex
 // digits cut to seven.
@@ -517,18 +523,33 @@ func (r Reach) Name(value string) string {
 
 // ReachAll says how evidence of each commit a line names reaches head
 // (sections 10.1, 14 and 15.6), whatever their number, with at most three git
-// commands: one cat-file --batch-check resolves every value, one rev-list
+// commands: one cat-file --batch-check resolves every commit id, one rev-list
 // from head finds those head descends from, and one diff-tree --stdin
-// compares each of them with head. An empty value is no commit and is left
-// out.
+// compares each of them with head. A value that is no commit id (a branch, a
+// tag, HEAD, HEAD~1: a name that moves) counts for nothing and is resolved by
+// no command; an empty value is no commit and is left out.
 func ReachAll(p *project.Project, head string, values []string) (map[string]Reach, error) {
 	res := map[string]Reach{}
-	resolved, err := gitx.ResolveCommits(p.Root, values)
+	var ids []string
+	for _, v := range values {
+		switch {
+		case v == "":
+		case isCommitID(v):
+			ids = append(ids, v)
+		default:
+			res[v] = Reach{Why: Reach{}.Name(v) + " is not a commit id: write the sha of the commit"}
+		}
+	}
+	resolved, err := gitx.ResolveCommits(p.Root, ids)
 	if err != nil {
 		return nil, err
 	}
 	var commits []string
 	for v, x := range resolved {
+		if x.Commit != "" && !strings.HasPrefix(x.Commit, strings.ToLower(v)) {
+			// a ref of that name shadows the prefix: it names no single commit
+			x = gitx.Resolved{Ambiguous: true}
+		}
 		r := Reach{Commit: x.Commit}
 		name := r.Name(v)
 		switch {

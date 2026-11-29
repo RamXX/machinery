@@ -54,6 +54,7 @@ exec machinery adopt
 stdout '^backlog: bd not runnable$'
 exec machinery status
 ! stdout '^backlog'
+stdout '^closed stories: not judged: bd not runnable$'
 exec machinery check --stage intake
 stdout '^not applicable: bd not runnable$'
 exists .home/bd.log

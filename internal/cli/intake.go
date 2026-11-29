@@ -228,6 +228,10 @@ func intakeState(p *project.Project, c *backlog.Client) (*pm.DesignState, []back
 // acceptance is void at HEAD, when the backlog can be read (sections 14 and
 // 15.9); with listVoided one line per such story. c is the client, nil to
 // make one.
+// closedNotJudged starts the line status prints when bd cannot run or list
+// the backlog: the closed stories were not judged (section 14).
+const closedNotJudged = "closed stories: not judged: "
+
 func statusIntakes(e *Env, d *design.Design, skip bool, c *backlog.Client, listVoided bool) int {
 	p := d.P
 	if p.Cfg.Backlog == nil {
@@ -240,6 +244,7 @@ func statusIntakes(e *Env, d *design.Design, skip bool, c *backlog.Client, listV
 	if c == nil {
 		var err error
 		if c, err = backlog.New(p, ""); err != nil {
+			fmt.Fprintln(e.Stdout, closedNotJudged+"bd not runnable") // section 14
 			return 0
 		}
 	}
@@ -248,6 +253,7 @@ func statusIntakes(e *Env, d *design.Design, skip bool, c *backlog.Client, listV
 		if listVoided { // --voided needs the backlog
 			return e.Fail(err)
 		}
+		fmt.Fprintln(e.Stdout, closedNotJudged+"the backlog cannot be read") // section 14
 		return 0
 	}
 	if open := pm.OpenIntakes(issues); len(open) > 0 {

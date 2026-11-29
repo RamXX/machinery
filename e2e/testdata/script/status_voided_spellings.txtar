@@ -1,46 +1,61 @@
-# the commit of a proof, prediction or verdict line is what git resolves its value to: the story
-# gate, status and stage intake read every spelling alike, a full or short sha in either case or
-# HEAD~1, and a value that names no object, several, or no commit is counted with that reason,
-# never passed over. A reject that counts is named as the gate names it. A git command that fails
-# while the stories are judged stops status and fails stage intake (sections 14, 15.6 and 15.7)
+# the commit of a proof, prediction or verdict line is a commit id: a full sha or a prefix of at
+# least four hex digits, in either case, which the story gate, status and stage intake resolve
+# alike. A name that moves (a branch, a tag, HEAD, HEAD~1) is not a commit id, so commit=HEAD is
+# no longer always valid; a prefix counts when one commit begins with it, whatever other objects
+# do; a value that names nothing, several commits, several objects and no commit, or an object
+# that is no commit, is counted with that reason. Another verdict that counts is named as the
+# gate names it. A verdict without a commit, a capstone and a design story are judged as the gate
+# judges them. A git command that fails while the stories are judged stops status and fails stage
+# intake (sections 14, 15.6 and 15.7)
 fixture shop
 cp machinery-bd.yaml machinery.yaml
 cp risk.yaml design/risk.yaml
 exec machinery gen
 gitinit
 exec bd init --stealth --non-interactive -p shop
-exec sh stories.sh shop-up shop-sh shop-su shop-rel shop-mis shop-tree shop-amb shop-head shop-rej
-exec sh amb.sh
+exec sh stories.sh shop-up shop-sh shop-su shop-rel shop-hd shop-br shop-tg shop-mis shop-tree shop-amb shop-ambc shop-one shop-head shop-rej shop-up2 shop-nc
+exec bd create --id shop-cap --title 'Demonstrate the shipping rule' --body-file cap.txt --silent
+exec bd create --id shop-ds --title 'Land the design of the shipping rule' --body-file ds.txt --silent
 exec machinery run -- sh e2e/orders.sh
 
-# at A: the builder's proof and the verifier's prediction by machinery; the verdicts by hand, each
-# naming A, its tree, nothing, or a prefix several blobs share; shop-rej accepted by machinery
-exec sh lines.sh shop-up shop-sh shop-su shop-rel shop-mis shop-tree shop-amb shop-rej
+# at A: the builder's proof and the verifier's prediction by machinery; verdicts by hand naming A
+# in capitals or short, a tag, nothing, or A's tree; two accepted by machinery; one verdict without
+# a commit; the capstone and the design story closed by hand with no verdict
+exec git tag v1
+exec sh lines.sh shop-up shop-sh shop-su shop-rel shop-tg shop-mis shop-tree shop-amb shop-ambc shop-one shop-rej shop-up2 shop-nc
 exec sh verdict.sh shop-up upper
 exec sh verdict.sh shop-sh short
 exec sh verdict.sh shop-su shortup
+exec sh verdict.sh shop-tg tag
 exec sh verdict.sh shop-mis missing
 exec sh verdict.sh shop-tree tree
-exec sh verdict.sh shop-amb amb
+exec sh verdict.sh shop-nc nocommit
 env BEADS_ACTOR=verifier
 exec machinery accept shop-rej --verdict accept --observed 'FORBIDDEN, the order stayed Paid' --close
+exec machinery accept shop-up2 --verdict accept --observed 'FORBIDDEN, the order stayed Paid' --close
 env BEADS_ACTOR=builder
+exec bd close shop-cap shop-ds --reason 'closed by hand'
 exec git rev-parse --short=7 HEAD
 cp stdout .home/A.sha
 exec git rev-parse HEAD
 cp stdout .home/A.full
 exec git rev-parse --short=7 HEAD^{tree}
 cp stdout .home/T.sha
-cp .home/amb.txt .home/P.sha
 
-# B changes the code; shop-rel's verdict names HEAD~1, which is A from here
+# B changes the code. Then by hand: HEAD~1, which is A from here; a prefix two blobs share and no
+# commit; one two commits share; and one a single commit shares with blobs, that commit outside the
+# history of HEAD
 exec sh append.sh internal/api/handlers.go '// shipping'
 gitcommit 'tighten shipping'
-exec sh verdict.sh shop-rel rel
 exec git rev-parse --short=7 HEAD
 cp stdout .home/B.sha
+exec sh objects.sh
+exec sh verdict.sh shop-rel rel
+exec sh verdict.sh shop-amb amb
+exec sh verdict.sh shop-ambc ambc
+exec sh verdict.sh shop-one one
 
-# the gate and status say the same of each spelling
+# the gate and status say the same of each
 exec mrun 1 story shop-up
 cp stdout .home/gate.txt
 exec sh has.sh .home/gate.txt '  ERROR  acceptance is for @A, HEAD is @B: internal/api/handlers.go (a file under trace.code) changed since; the builder runs the tests through machinery run and posts a proof at @B, then a fresh verifier runs machinery predict and machinery accept shop-up'
@@ -52,7 +67,10 @@ cp stdout .home/gate.txt
 exec sh has.sh .home/gate.txt '  ERROR  acceptance is for @A, HEAD is @B: internal/api/handlers.go (a file under trace.code) changed since; the builder runs the tests through machinery run and posts a proof at @B, then a fresh verifier runs machinery predict and machinery accept shop-su'
 exec mrun 1 story shop-rel
 cp stdout .home/gate.txt
-exec sh has.sh .home/gate.txt '  ERROR  acceptance is for @A, HEAD is @B: internal/api/handlers.go (a file under trace.code) changed since; the builder runs the tests through machinery run and posts a proof at @B, then a fresh verifier runs machinery predict and machinery accept shop-rel'
+exec sh has.sh .home/gate.txt '  ERROR  acceptance is for HEAD~1, HEAD is @B: HEAD~1 is not a commit id: write the sha of the commit; the builder runs the tests through machinery run and posts a proof at @B, then a fresh verifier runs machinery predict and machinery accept shop-rel'
+exec mrun 1 story shop-tg
+cp stdout .home/gate.txt
+exec sh has.sh .home/gate.txt '  ERROR  acceptance is for v1, HEAD is @B: v1 is not a commit id: write the sha of the commit; the builder runs the tests through machinery run and posts a proof at @B, then a fresh verifier runs machinery predict and machinery accept shop-tg'
 exec mrun 1 story shop-mis
 cp stdout .home/gate.txt
 exec sh has.sh .home/gate.txt '  ERROR  acceptance is for deadbee, HEAD is @B: deadbee is not in this repository; the builder runs the tests through machinery run and posts a proof at @B, then a fresh verifier runs machinery predict and machinery accept shop-mis'
@@ -62,41 +80,75 @@ exec sh has.sh .home/gate.txt '  ERROR  acceptance is for @T, HEAD is @B: @T is 
 exec mrun 1 story shop-amb
 cp stdout .home/gate.txt
 exec sh has.sh .home/gate.txt '  ERROR  acceptance is for @P, HEAD is @B: @P is ambiguous in this repository; the builder runs the tests through machinery run and posts a proof at @B, then a fresh verifier runs machinery predict and machinery accept shop-amb'
+exec mrun 1 story shop-ambc
+cp stdout .home/gate.txt
+exec sh has.sh .home/gate.txt '  ERROR  acceptance is for @Q, HEAD is @B: @Q is ambiguous in this repository; the builder runs the tests through machinery run and posts a proof at @B, then a fresh verifier runs machinery predict and machinery accept shop-ambc'
+exec mrun 1 story shop-one
+cp stdout .home/gate.txt
+exec sh has.sh .home/gate.txt '  ERROR  acceptance is for @O, HEAD is @B: @O is not an ancestor of HEAD; the builder runs the tests through machinery run and posts a proof at @B, then a fresh verifier runs machinery predict and machinery accept shop-one'
+exec mrun 1 story shop-nc
+! stdout 'acceptance'
+stdout '^  ERROR  no prediction for '
 exec machinery status --voided
+! stdout 'shop-one|shop-ds'
 cp stdout .home/status.txt
 exec sh has.sh .home/status.txt 'closed, acceptance void at HEAD: shop-up: accepted at @A by verifier: internal/api/handlers.go (a file under trace.code) changed since'
 exec sh has.sh .home/status.txt 'closed, acceptance void at HEAD: shop-sh: accepted at @A by verifier: internal/api/handlers.go (a file under trace.code) changed since'
 exec sh has.sh .home/status.txt 'closed, acceptance void at HEAD: shop-su: accepted at @A by verifier: internal/api/handlers.go (a file under trace.code) changed since'
-exec sh has.sh .home/status.txt 'closed, acceptance void at HEAD: shop-rel: accepted at @A by verifier: internal/api/handlers.go (a file under trace.code) changed since'
+exec sh has.sh .home/status.txt 'closed, acceptance void at HEAD: shop-rel: accepted at HEAD~1 by verifier: HEAD~1 is not a commit id: write the sha of the commit'
+exec sh has.sh .home/status.txt 'closed, acceptance void at HEAD: shop-tg: accepted at v1 by verifier: v1 is not a commit id: write the sha of the commit'
 exec sh has.sh .home/status.txt 'closed, acceptance void at HEAD: shop-mis: accepted at deadbee by verifier: deadbee is not in this repository'
 exec sh has.sh .home/status.txt 'closed, acceptance void at HEAD: shop-tree: accepted at @T by verifier: @T is not a commit'
 exec sh has.sh .home/status.txt 'closed, acceptance void at HEAD: shop-amb: accepted at @P by verifier: @P is ambiguous in this repository'
+exec sh has.sh .home/status.txt 'closed, acceptance void at HEAD: shop-ambc: accepted at @Q by verifier: @Q is ambiguous in this repository'
 exec sh has.sh .home/status.txt 'closed, acceptance void at HEAD: shop-rej: accepted at @A by verifier: internal/api/handlers.go (a file under trace.code) changed since'
+exec sh has.sh .home/status.txt 'closed, acceptance void at HEAD: shop-up2: accepted at @A by verifier: internal/api/handlers.go (a file under trace.code) changed since'
+exec sh has.sh .home/status.txt 'closed without acceptance: shop-cap: consequential, no accept verdict'
+exec sh has.sh .home/status.txt 'closed without acceptance: shop-nc: consequential, no accept verdict'
 exec machinery status
-stdout '^closed, acceptance void at HEAD: 8 \(shop-amb, shop-mis, shop-rej and 5 more\)$'
+stdout '^closed, acceptance void at HEAD: 11 \(shop-amb, shop-ambc, shop-mis and 8 more\)$'
+stdout '^closed without acceptance: 2 \(shop-cap, shop-nc\)$'
 exec machinery check --stage intake
-stdout '^  warn   closed, acceptance void at HEAD: 8 \(shop-amb, shop-mis, shop-rej and 5 more\); machinery status --voided says what voids each$'
-stdout '^checked: 0 intake items, 8 closed stories$'
+stdout '^  warn   closed, acceptance void at HEAD: 11 \(shop-amb, shop-ambc, shop-mis and 8 more\); machinery status --voided says what voids each$'
+stdout '^  warn   closed without acceptance: 2 \(shop-cap, shop-nc\); their tier asks for a verifier: machinery status --voided lists each$'
+stdout '^checked: 0 intake items, 13 closed stories$'
 
-# at B: a verdict by hand that names B in capitals counts, for the gate and for status alike; a
-# reject at B counts, and status names it as the gate does
+# at B, after the proof and the prediction: a verdict by hand naming B in capitals counts; HEAD and
+# the branch, which would name B too, are not commit ids; a reject counts, and so does an ACCEPT by
+# hand, which is no accept: status names each as the gate does
 exec machinery run -- sh e2e/orders.sh
-exec sh lines.sh shop-head shop-rej
+exec sh lines.sh shop-head shop-hd shop-br shop-rej shop-up2
 exec sh verdict.sh shop-head upper
-exec machinery story shop-head
-stdout '^passed$'
+exec sh verdict.sh shop-hd head
+exec sh verdict.sh shop-br branch
+exec sh verdict.sh shop-up2 full ACCEPT
 env BEADS_ACTOR=verifier
 exec machinery accept shop-rej --verdict reject --observed 'a Customer shipped the order'
 env BEADS_ACTOR=builder
+exec machinery story shop-head
+stdout '^passed$'
+exec mrun 1 story shop-hd
+cp stdout .home/gate.txt
+exec sh has.sh .home/gate.txt '  ERROR  acceptance is for HEAD, HEAD is @B: HEAD is not a commit id: write the sha of the commit; the builder runs the tests through machinery run and posts a proof at @B, then a fresh verifier runs machinery predict and machinery accept shop-hd'
+exec mrun 1 story shop-br
+cp stdout .home/gate.txt
+exec sh has.sh .home/gate.txt '  ERROR  acceptance is for main, HEAD is @B: main is not a commit id: write the sha of the commit; the builder runs the tests through machinery run and posts a proof at @B, then a fresh verifier runs machinery predict and machinery accept shop-br'
 exec mrun 1 story shop-rej
 stdout '^  ERROR  verdict reject by verifier at [0-9a-f]{7}: a Customer shipped the order$'
+! stdout 'acceptance is for'
+exec mrun 1 story shop-up2
+stdout '^  ERROR  verdict ACCEPT by verifier at [0-9a-f]{7}: by hand$'
 ! stdout 'acceptance is for'
 exec machinery status --voided
 ! stdout 'shop-head'
 cp stdout .home/status.txt
+exec sh has.sh .home/status.txt 'closed, acceptance void at HEAD: shop-hd: accepted at HEAD by verifier: HEAD is not a commit id: write the sha of the commit'
+exec sh has.sh .home/status.txt 'closed, acceptance void at HEAD: shop-br: accepted at main by verifier: main is not a commit id: write the sha of the commit'
 exec sh has.sh .home/status.txt 'closed, acceptance void at HEAD: shop-rej: accepted at @A by verifier: verdict reject by verifier at @B'
+exec sh has.sh .home/status.txt 'closed, acceptance void at HEAD: shop-up2: accepted at @A by verifier: verdict ACCEPT by verifier at @B'
 exec machinery check --stage intake
-stdout '^checked: 0 intake items, 9 closed stories$'
+stdout '^  warn   closed, acceptance void at HEAD: 13 \(shop-amb, shop-ambc, shop-br and 10 more\); machinery status --voided says what voids each$'
+stdout '^checked: 0 intake items, 16 closed stories$'
 
 # a git command that fails while the stories are judged: the tree of A is gone, so diff-tree
 # cannot compare A with HEAD; status stops, and stage intake fails, neither as nothing found
@@ -151,6 +203,13 @@ areas:
 -- c1.txt --
 machinery:ids tc:ORDE-e6d28f
 machinery:scope internal/api/**
+-- cap.txt --
+machinery:capstone
+machinery:intake shop-i1
+-- ds.txt --
+machinery:intake-design
+machinery:intake shop-i1
+machinery:scope design/**
 -- stories.sh --
 # stories.sh <id>...: one story each that delivers the consequential id
 set -eu
@@ -165,24 +224,33 @@ for s in "$@"; do
   BEADS_ACTOR=verifier machinery predict "$s" --observation 'a Customer asks to ship a paid order' --expect 'FORBIDDEN, still Paid' >/dev/null
 done
 -- verdict.sh --
-# verdict.sh <story> <spelling>: appends by hand the verifier's accept verdict, its commit spelled
-# as asked, and closes the story
+# verdict.sh <story> <spelling> [<verdict>]: appends by hand the verifier's verdict (accept unless
+# named), its commit spelled as asked, and closes the story
 set -eu
 case "$2" in
 upper) v=$(git rev-parse HEAD | tr a-f A-F) ;;
+full) v=$(git rev-parse HEAD) ;;
 short) v=$(git rev-parse --short=7 HEAD) ;;
 shortup) v=$(git rev-parse --short=7 HEAD | tr a-f A-F) ;;
 rel) v='HEAD~1' ;;
+head) v=HEAD ;;
+branch) v=main ;;
+tag) v=v1 ;;
 missing) v=deadbeefdeadbeefdeadbeefdeadbeefdeadbeef ;;
 tree) v=$(git rev-parse 'HEAD^{tree}') ;;
-amb) v=$(cat .home/amb.txt) ;;
+amb|ambc|one) v=$(cat ".home/$2.txt") ;;
+nocommit) v= ;;
 *) echo "verdict.sh: no spelling $2" >&2; exit 2 ;;
 esac
-bd update "$1" --append-notes "machinery:verdict accept commit=$v actor=verifier observed=\"by hand\"" >/dev/null
+c=
+if [ -n "$v" ]; then c="commit=$v "; fi
+bd update "$1" --append-notes "machinery:verdict ${3:-accept} ${c}actor=verifier observed=\"by hand\"" >/dev/null
 bd close "$1" --reason accepted >/dev/null 2>&1 || true
--- amb.sh --
-# amb.sh: writes 2000 blobs and records in .home/amb.txt a 4-digit prefix that two of them share
-# and that no other object has
+-- objects.sh --
+# objects.sh: writes 2000 blobs and 1000 commits outside the history of HEAD, then records 4-digit
+# prefixes: in .home/amb.txt one that two blobs and no commit begin with, in .home/ambc.txt one two
+# commits begin with, in .home/one.txt one that a single commit outside the history of HEAD and at
+# least one other object begin with (its commit's short sha in .home/O.sha)
 set -eu
 mkdir -p .home/blobs
 i=0
@@ -191,10 +259,28 @@ while [ "$i" -lt 2000 ]; do
   i=$((i + 1))
 done
 ls .home/blobs | sed 's|^|.home/blobs/|' | git hash-object -w --stdin-paths >/dev/null
-git cat-file --batch-all-objects --batch-check='%(objectname) %(objecttype)' |
-  awk '{ p = substr($1, 1, 4); n[p]++; if ($2 != "blob") other[p] = 1 }
-       END { for (p in n) if (n[p] > 1 && !(p in other)) print p }' | sort | head -n 1 > .home/amb.txt
-test -s .home/amb.txt
+i=1
+while [ "$i" -le 1000 ]; do
+  printf 'commit refs/heads/many\ncommitter Test Author <author@example.test> %s +0000\ndata <<EOF\ncommit %s\nEOF\n\n' $((1700000000 + i)) "$i"
+  i=$((i + 1))
+done | git fast-import --quiet
+git update-ref -d refs/heads/many
+git rev-list HEAD > .home/reach.txt
+git cat-file --batch-all-objects --batch-check='%(objectname) %(objecttype)' > .home/objects.txt
+awk 'NR == FNR { reach[$1] = 1; next }
+     { p = substr($1, 1, 4); if ($2 == "commit") { c[p]++; sha[p] = $1 } else o[p]++ }
+     END {
+       for (p in o) if (o[p] > 1 && !(p in c)) print p > ".home/amb.all"
+       for (p in c) if (c[p] > 1) print p > ".home/ambc.all"
+       for (p in c) if (c[p] == 1 && o[p] > 0 && !(sha[p] in reach)) print p, sha[p] > ".home/one.all"
+     }' .home/reach.txt .home/objects.txt
+sort .home/amb.all | head -n 1 > .home/amb.txt
+sort .home/ambc.all | head -n 1 > .home/ambc.txt
+sort .home/one.all | head -n 1 | cut -d' ' -f1 > .home/one.txt
+sort .home/one.all | head -n 1 | cut -d' ' -f2 | cut -c1-7 > .home/O.sha
+cp .home/amb.txt .home/P.sha
+cp .home/ambc.txt .home/Q.sha
+test -s .home/amb.txt && test -s .home/ambc.txt && test -s .home/one.txt
 -- rmtree.sh --
 # rmtree.sh: removes the tree of commit A, a loose object, from the repository
 set -eu
