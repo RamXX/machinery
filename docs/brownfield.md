@@ -387,20 +387,28 @@ machinery run -- sh e2e/shipment_e2e.sh
 ```
 
 **Where the evidence ran.** Every run records its platform in its header, the os/arch the
-machinery binary was built for (`"platform":"darwin/arm64"`), and `verify` and `status` say
-where the runs they use were made: `platforms: darwin/arm64 (1 run(s))`. A pass on a laptop says
-nothing about the release machine: a test pinned to a number measured on one architecture, a step
-that breaks only on Linux. A project that ships on several platforms lists them:
+machinery binary was built for (`"platform":"darwin/arm64"`; for a direct run of the adapter, the
+`GOOS`/`GOARCH` of `go env`), and `verify` and `status` say where the runs they use were made:
+`platforms: darwin/arm64 (1 run(s))`. A pass on a laptop says nothing about the release machine: a
+test pinned to a number measured on one architecture, a step that breaks only on Linux. A project
+that ships on several platforms lists them:
 
 ```yaml
 evidence:
   platforms: [darwin/arm64, linux/amd64]
 ```
 
-Then an id is proven only with a pass from a run on every listed platform. One that passed on
-darwin/arm64 alone is `not on every platform: <id>: passed on darwin/arm64; no pass on
-linux/amd64`: not proven and not failed. `owed sync` owes it with the reason `no pass on
-linux/amd64 at <sha>`, the story gate fails it, and a fail on any platform fails the id.
+With `evidence.platforms` set, the judgment of sections 10.3 and 12 is made once for each listed
+platform, over the runs of that platform only, and an id is proven only when it is proven on every
+listed platform. Every claimant, the sets, the excused entries and the granularity are judged on
+each platform alone: two claimants of one id, one that passed on darwin/arm64 and the other on
+linux/amd64, leave it `partly run on darwin/arm64 (1 of 2 claimants passed), partly run on
+linux/amd64 (1 of 2 claimants passed)`. An id proven on darwin/arm64 and with no evidence on
+linux/amd64 is `not on every platform: <id>: proven on darwin/arm64, unproven on linux/amd64`:
+not proven and not failed. A fail on any platform fails the id. A run of an earlier commit that is
+valid at HEAD counts for its platform, so the two platforms' passes may come from two commits.
+`owed sync` owes an id proven on every other platform with the reason `no pass on linux/amd64 at
+<sha>`, and the story gate fails every id that is not proven on every platform.
 
 A receipts file copied from a CI job is refused (`not produced by machinery run`): the run ledger
 is in this clone, and CI judges its own. Evidence of the other platform is a run made here whose
@@ -413,10 +421,15 @@ MACHINERY_PLATFORM=linux/amd64 machinery run -- ./scripts/e2e-in-linux.sh
 
 The command leaves what the tests emit in `MACHINERY_RECEIPTS` as any run does. The header records
 the platform as stated (`"platform_stated":true`) and the `platforms` line counts it as stated:
-it is your claim, and machinery does not check it. Adding a platform makes ids owed again; the
-ratchet warns, and does not fail, for an entry `owed sync` wrote for a platform added since the
-base, and it reports a platform removed as a weakening. There is no exception per id: an id that
-cannot run on a listed platform stays owed.
+it is your claim, and machinery does not check it. A direct run of the adapter runs `go test`
+here, so it refuses a stated platform other than the one `go test` builds for.
+
+Adding a platform makes ids owed again. The ratchet warns, and does not fail, for an id whose owed
+reason is exactly `no pass on <platforms> at <sha>` with platforms the base did not list and a
+commit of this repository. It reads that text, not evidence: an entry you write by hand in that
+shape passes as a warning too, so read the owed list in review. The ratchet reports a platform
+removed as a weakening. There is no exception per id: an id that cannot run on a listed platform
+stays owed.
 
 ## 7. Sync the owed list, then verify
 

@@ -8,22 +8,31 @@ Notable changes to machinery, newest first. v1, the 0.x releases, keeps its hist
 ### Evidence
 
 - Evidence says where it ran. Every run header records `platform`, the os/arch the machinery
-  binary was built for, for an adapter run too; a command that runs its tests elsewhere (a
-  container, another host) has its caller state the platform in `MACHINERY_PLATFORM`, recorded
-  with `"platform_stated":true` as the caller's claim. A value that is not an os/arch pair of
-  `go tool dist list` is refused by `run`, `landing` and `probe` before anything runs. Old
-  headers read as platform `unknown`. `verify` and `status` print one line,
-  `platforms: <platform> (<n> run(s)[, <k> stated]), ...`.
-- `evidence.platforms` lists the platforms on which an id needs a pass. With it, an id is proven
-  only when every listed platform has a run whose receipt proves it on its own; otherwise it is
-  `not on every platform`, never proven and never failed, and a fail on any platform fails it.
-  `verify`, `verify --story`, `verify --affected`, `status`, `proof`, `owed sync` (reason
-  `no pass on <platforms> at <sha>`) and the story gate read the one judgment. An unknown os or
-  arch, a pair Go does not build for, a platform listed twice and an empty list are config
-  errors. Receipts copied from another machine stay refused by the run ledger: evidence of another
-  platform is a run made here whose command runs the tests there. There is no exception per id.
-  The ratchet warns, and does not fail, for an id owed for a platform added since the base, and
-  reports a platform removed as a weakening (an ERROR with a critical or vital area).
+  binary was built for, and for a direct run of the adapter the `GOOS`/`GOARCH` of `go env`; a
+  command that runs its tests elsewhere (a container, another host) has its caller state the
+  platform in `MACHINERY_PLATFORM`, recorded with `"platform_stated":true` as the caller's claim.
+  A value that is not an os/arch pair of `go tool dist list` is refused by `run`, `landing` and
+  `probe` before anything runs, and a direct run of the adapter refuses a stated platform other
+  than its `GOOS`/`GOARCH`. Old headers read as platform `unknown`. `verify` and `status`
+  print one line, `platforms: <platform> (<n> run(s)[, <k> stated]), ...`.
+- `evidence.platforms` lists the platforms on which an id must be proven. With `evidence.platforms`
+  set, the judgment of sections 10.3 and 12 is made once for each listed platform, over the runs of
+  that platform only, and an id is proven only when it is proven on every listed platform: two
+  claimants that passed on two platforms, one each, leave the id partly run on each. An id failed
+  by any run is failed; any other is in its weakest state on a listed platform, and one unproven
+  there with evidence elsewhere is `not on every platform`, never proven and never failed.
+  `verify` names its state on each platform. Runs of different commits, each valid at HEAD, count
+  for their platforms. `verify`, `verify --story`, `verify --affected`, `status`, `proof`,
+  `owed sync` (reason `no pass on <platforms> at <sha>` for an id proven on every other platform)
+  and the story gate, for every kind of id including the `cx` ids of a critical area, read the
+  one judgment. An unknown os or arch, a pair Go does not build for, a platform listed twice, an
+  empty list and the key with no value are config errors. Receipts copied from another machine stay
+  refused by the run ledger: evidence of another platform is a run made here whose command runs the
+  tests there. There is no exception per id. The ratchet warns, and does not fail, for an id owed
+  with exactly the reason `no pass on <platforms> at <sha>`, platforms the base did not list and a
+  commit of this repository; it reads that text, not evidence, so a hand-written reason of that
+  shape passes as a warning too. It reports a platform removed as a weakening (an ERROR with a
+  critical or vital area).
 - A claiming file with no test function of its own that is a candidate of a package of the run
   (a helper) is judged by its set: it passes only when every test function of that package
   passed in one run, a fail of the set fails it, and `verify` says `by its set`. A helper that
