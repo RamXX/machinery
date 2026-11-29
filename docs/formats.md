@@ -3892,9 +3892,10 @@ With nothing touched it prints nothing and exits 0.
 `machinery run --affected --base <ref> -- <command>` computes the same list and exports it as
 `MACHINERY_ONLY`; when the list is empty it runs nothing and exits 0. `--affected` and `--base`
 go together. `machinery verify --affected --base <ref>` reports `unproven`, `partly run`,
-`no claimant can run here`, `not on every platform`, `partial` (section 10.4) and `settling` (section
-10.5) as ERRORs only for those ids, prints the `inconsistent` lines of those ids only,, and names the claimants without a pass
-of those ids only; the lines of the excused entries always print. A targeted verify is a check for one change; only a full `verify` supports a landing.
+`no claimant can run here`, `not on every platform`, `partial` (section 10.4) and `settling`
+(section 10.5) as ERRORs only for those ids, prints the `inconsistent` lines of those ids only,
+and names the claimants without a pass of those ids only; the lines of the excused entries always
+print. A targeted verify is a check for one change; only a full `verify` supports a landing.
 
 ### 12.2 The end gate: `machinery landing`
 
