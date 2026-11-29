@@ -6,13 +6,118 @@
 [![Nightly](https://github.com/RamXX/machinery/actions/workflows/nightly.yml/badge.svg?branch=main)](https://github.com/RamXX/machinery/actions/workflows/nightly.yml)
 [![Go Reference](https://pkg.go.dev/badge/github.com/RamXX/machinery/v2.svg)](https://pkg.go.dev/github.com/RamXX/machinery/v2)
 
-machinery joins a project's design to evidence from its running system, plans what is unproven
-as a backlog graph, and adds formality where the risk calls for it.
+machinery is a command-line tool for building software with AI coding agents. A project writes
+its design down as data, machinery turns that design into a list of things that must be true, and
+nothing counts as done until a test has shown it true on the running system at the current
+commit. Whatever has not been shown yet is on one list, and that list becomes the backlog.
 
-This is **machinery 2.0.0**. It is a rewrite, not an in-place upgrade of v1: the design is data,
-evidence comes only from end-to-end runs, and the backlog lives in `bd`. v1, the 0.x releases
-(last 0.11.2), lives on branch [`v1`](https://github.com/RamXX/machinery/tree/v1).
-[CHANGELOG.md](CHANGELOG.md), "Upgrading from v1", says how to move a project.
+This is **machinery 2.0.0**, a rewrite of the 0.x line. v1 lives on branch
+[`v1`](https://github.com/RamXX/machinery/tree/v1), and [CHANGELOG.md](CHANGELOG.md), "Upgrading
+from v1", says how to move a project.
+
+## The problem
+
+Agents made writing code cheap. They did not make it cheap to know whether the code is right.
+
+On a small program a mistake is loud: it runs or it does not. On a large one, mistakes go quiet.
+An agent reports "done, all tests pass", and every word of that can be true while the feature is
+broken. The tests that passed may not be the ones that check the feature. They may have passed two
+commits ago, before a follow-up change. They may have passed on a laptop and never on the machine
+the product ships on. Or the test exists, names the right requirement in a comment, and asserts
+nothing about it.
+
+We met all four of these while building machinery, some of them in machinery itself. A fix was
+accepted by a reviewer, a small commit landed on top of it, and that commit brought the fault back.
+An earlier version of the tool accepted a receipts file somebody had typed by hand. Nobody was
+cheating. Each step looked reasonable to whoever was looking at it.
+
+The usual answer is "review it carefully", and it stops working at agent speed for two reasons.
+A review reads prose, and two readers fill the gaps in a paragraph differently, so two agents can
+build different systems from the same spec and both be right about what it said. And a review is
+a judgment about a snapshot. Ten edits later nobody knows whether it still holds, and an agent
+makes ten edits before lunch.
+
+## What machinery does about it
+
+machinery asks three questions and answers each one with a command.
+
+*What must be true?* The design is data, not prose: a domain model
+([Modelith](https://github.com/stacklok/modelith)), state machines (the XState v5 JSON subset), API
+contracts, a table of failure modes and a risk file. `machinery gen` reads them and writes out
+obligations, each with a stable id. A scenario is an obligation. So is an invariant, a failure
+mode, and every transition of every machine, including the events a state must refuse. Because the
+list is generated, it cannot quietly disagree with the design.
+
+*Has it been seen true?* A test claims the ids it checks and emits a receipt for each when it
+runs. `machinery run` records that run and binds it to the commit, and `machinery verify` joins
+receipts to obligations. A pass from another commit proves nothing about this one, with one
+exception the contract spells out: commits that only touch files which cannot change a test
+outcome. A receipts file that `machinery run` did not produce is refused.
+
+*What is left?* Everything not proven sits in `design/owed.yaml`. `machinery plan` turns that
+list into backlog stories with dependencies, and `machinery waves` schedules them. The ratchet
+(`machinery check --base`) stops the list from growing by accident and reports any change that
+weakens a rule.
+
+No model sits inside any of these checks. Agents do the work that needs judgment: questioning the
+product owner, naming things, writing the design and the code. The verdicts come from a
+deterministic program, so the same bytes get the same answer every time, and each check prints
+what it counted. A check that found nothing to check reports "not demonstrated". It never passes
+on absence, which means an empty directory or a misspelled glob cannot read as green.
+
+## How this differs from what you may be doing
+
+Code review still happens here, but only where the risk calls for a person's or a fresh agent's
+judgment, and the tool records which commit was judged. When HEAD moves past that commit with a
+change that could matter, the acceptance is void and the story gate says so.
+
+Specs written in Markdown and handed to agents are the closest relative. The difference is that a
+machinery design can be linted and cross-checked. Every state has to answer every event. The
+model, the machines and the contracts have to agree with each other. Those are the defects a
+reader cannot see, because they live between two files.
+
+Coverage tells you which lines ran. machinery asks which stated behaviors were observed, and
+`machinery probe` tests the tests: it hands the system a wrong transition table and expects the
+suite to notice.
+
+TDD with unit tests and mocks is where people usually object. machinery has no unit tests, in
+itself or in projects that use it, and no test doubles. Evidence has to come from the real system:
+a real database, a real process, the real binary. A mock proves that the code agrees with the
+author's idea of its neighbors, and that idea is exactly what an agent gets wrong. The suite is
+slower for it. We kept the rule anyway.
+
+And for anyone coming from machinery v1: v1 generated a large build document and gated on it with
+reviews that the tool recorded. v2 drops the build document and the ritual. The design is smaller,
+evidence comes only from end-to-end runs, the backlog lives in `bd`, and every blocking check has
+to name the product behavior it protects (`machinery checks` lists them). Nothing checks that a
+process step was followed.
+
+## Formality follows risk
+
+Most of a system does not deserve a formal model, and a few parts of it deserve much more than
+tests. A risk file sorts areas into tiers, and each tier adds to the one before it:
+
+| Tier | What the work needs |
+|---|---|
+| Routine | Machines and end-to-end cases generated from them. |
+| Consequential | A fresh verifier, who predicts what the proof must show before reading it. |
+| Critical | A formal model: TLA+ for ordering, concurrency and recovery, Alloy for structure. TLC and the Alloy analyzer run for real. |
+| Vital | Exact properties over its ids, a small core shaped for a later machine-checked proof, and its assumptions with evidence. |
+
+The model checkers are there because some bugs do not show up in any test you would think to
+write. On the first large project we tried this on, hand-written TLA+ and Alloy models turned up
+nine design flaws in access control and audit code that had passing tests, and all nine were then
+reproduced on the running system.
+
+## Existing projects
+
+You do not have to start from an empty directory, and you do not have to rewrite anything.
+`machinery assess` reads a project in its own formats and writes a report without changing a
+file. `machinery adopt --rehearse` shows what adoption would do. `machinery adopt` then records
+everything unproven as owed, so the first number you see is how much of the design nobody has
+watched work. It is usually large. From there you take one area at a time, and an adapter lets a
+Go test suite you already have produce evidence without rewriting its tests.
+[docs/brownfield.md](docs/brownfield.md) walks through it.
 
 ## Install
 
@@ -56,23 +161,7 @@ machinery status
 `verify` ends with `machinery verify: 1 passed, 0 failed, 0 not demonstrated, 0 not applicable`:
 six obligations, each observed on the running system at that commit.
 
-## Limits and what v2 does not do
-
-| Area | Limit |
-|---|---|
-| Hooks | Wired in `hooks/hooks.json`, and `machinery hook` is tested with hook JSON on stdin. They are not yet confirmed in a live harness session: try them in one of yours before you rely on them. The Codex plugin wires no hooks. |
-| Vital cores | Denied imports, function sizes and entry symbols of a core are read in Go files only. A core in another language is not demonstrated. |
-| Adapter evidence | Weaker than a receipt a test emits: it shows that a test which names the id passed, not that the test checked it. It never proves a `tc` or `cx` id, and by default no id of a critical or vital area. |
-| Proof obligations | None is discharged. Each property of a vital area prints as awaiting proof, and an id it is over reads `(by test and model; proof awaited)`. |
-| Delegate | Experimental: its commands and the policy format may change in any release. |
-| Evidence rules | They catch mistakes and casual edits, not a party who can run commands as the tool or plant code in the project (`docs/formats.md` sections 10.2 and 10.3). |
-| Backlog | `bd` is the only backlog tool. |
-
-## What it does
-
-A project keeps a small, structured design: a domain model ([Modelith](https://github.com/stacklok/modelith)
-0.6.0), state machines (the XState v5 JSON subset, checked against XState 5.33.4), API contracts,
-failure modes and a risk file. One command-line tool does the rest:
+## The commands
 
 | Step | Command | What you get |
 |---|---|---|
@@ -85,19 +174,17 @@ failure modes and a risk file. One command-line tool does the rest:
 | Accept by risk | `machinery story`, `machinery landing` | A tier gate per story; one full verification at the head that is ready. |
 | Adopt an existing project | `machinery assess`, `machinery adopt` | A read-only report, a rehearsal, then one area at a time without a rewrite. |
 
-Three rules shape it:
+## Limits and what v2 does not do
 
-- **Formality follows risk.** Routine work gets machines and generated end-to-end cases.
-  Consequential work adds a fresh verifier who predicts before reading the proof. Critical work
-  adds a formal model: TLA+ for ordering, concurrency and recovery, Alloy for structure. Vital
-  work, the few paths that must never go wrong, adds exact properties over its ids, a small core
-  shaped for a later machine-checked proof, and its assumptions with evidence.
-- **Evidence comes from the real system.** No unit tests and no test doubles, in machinery or in
-  a project that uses it. A receipt counts only from a run of `machinery run` and only for a
-  test file that claims the id. Test quality is measured by `machinery probe`, which gives the
-  system a wrong transition table and expects the tests to notice.
-- **A blocking check protects a named product behavior.** `machinery checks` lists every stage
-  and what it protects. Nothing checks that a ritual was followed.
+| Area | Limit |
+|---|---|
+| Hooks | Wired in `hooks/hooks.json`, and `machinery hook` is tested with hook JSON on stdin. They are not yet confirmed in a live harness session: try them in one of yours before you rely on them. The Codex plugin wires no hooks. |
+| Vital cores | Denied imports, function sizes and entry symbols of a core are read in Go files only. A core in another language is not demonstrated. |
+| Adapter evidence | Weaker than a receipt a test emits: it shows that a test which names the id passed, not that the test checked it. It never proves a `tc` or `cx` id, and by default no id of a critical or vital area. |
+| Proof obligations | None is discharged. Each property of a vital area prints as awaiting proof, and an id it is over reads `(by test and model; proof awaited)`. |
+| Delegate | Experimental: its commands and the policy format may change in any release. |
+| Evidence rules | They catch mistakes and casual edits, not a party who can run commands as the tool or plant code in the project (`docs/formats.md` sections 10.2 and 10.3). |
+| Backlog | `bd` is the only backlog tool. |
 
 ## Where to read next
 
