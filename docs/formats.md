@@ -146,6 +146,7 @@ receipts:
 evidence:                       # optional
   exempt: ["docs/**", "*.md"]   # optional: paths a run of an earlier commit stays valid across (section 10.1)
   platforms: [darwin/arm64, linux/amd64]   # optional: judged once per platform over its own runs; an id must be proven on each (section 10.4)
+  settle: 3                     # optional: the passing runs after a fail at the commit that outweigh it; without it a fail stands (section 10.5)
   adapter:                      # optional: what a pass written by a run adapter proves (section 10.3)
     allow: [inv, sc, fm, ck]    # optional, this is the default: the kinds an adapter pass may prove
     tiers: [routine, consequential]   # optional, this is the default: the tiers it may prove an id of
@@ -369,6 +370,10 @@ Rules:
   that no port of Go pairs), `evidence.platforms: "<value>" is listed twice: list each platform once`,
   and for a list with no entry, the key with no value (`platforms:`) and `platforms: null` included,
   `evidence.platforms: the list is empty: list the platforms on which an id must be proven, or leave the key out`.
+- `evidence.settle` is the number of passing runs after a fail at the commit that outweigh it
+  (section 10.5): an integer of at least 1. Without the key a fail stands, as before the key
+  existed. A value below 1 is a config error,
+  `evidence.settle must be at least 1, got <n>: it counts the passing runs after a fail that outweigh it; leave the key out for a fail that stands`.
 - `plan.wire_max_files` is a count; `0` or unset is the default, 20, and a negative one is a
   config error (`plan.wire_max_files must not be negative`).
 - `review.backlog` and `review.design` are `required` or `off`
@@ -534,7 +539,7 @@ excused:                        # the entries, exactly as in evidence.adapter.ex
 | `machinery check` | Every stage of `lint`, then `gen-drift`, `formal`, `checkers`, `arch`, `tests`, `trace`, `contract`, `intake`. With `--base <git-ref>` also stage `ratchet` (section 11.3), and with `--story <id>` as well stage `scope` (section 15.11). `--no-backlog` (section 15.1). Records the commit it ran at and its verdict (section 14). |
 | `machinery checks` | Prints the declaration of applicable checks (section 3.4). A report, never a gate. |
 | `machinery run -- <command...>` | Runs a test command and records a receipts file (section 10). `--adapter go-test-json -- go test ...` also writes the receipts of an existing Go suite from its event stream, and with `--streams -- <command>` from the streams a wrapper leaves, with `--allow-no-streams` and `--keep-streams <dir>` (section 10.3). |
-| `machinery verify` | Stage `verify` (section 12). `--allow-dirty`, `--affected --base <ref>`, `--story <id>`, `--partly`. |
+| `machinery verify` | Stage `verify` (section 12). `--allow-dirty`, `--affected --base <ref>`, `--story <id>`, `--partly`, `--inconsistent`. |
 | `machinery affected --base <ref>` | Prints the obligation ids a change touches (section 12.1). |
 | `machinery landing --base <ref>` | The end gate: `check`, the full suite through `run`, `verify` (section 12.2). A failed landing marks the integration branch red. `--repair`; `--clear-red --reason <text>`. |
 | `machinery owed list` | Prints the owed list. |
@@ -3340,7 +3345,8 @@ for its platform as a run of HEAD does, so the passes on different platforms may
 of different commits. Then the id is:
 
 - `failed` when the judgment over all the runs used, of every platform, listed or not, fails it:
-  a fail on any platform fails the id, as without the list;
+  a fail on any platform fails the id, as without the list (with `evidence.settle`, passes on its
+  own platform may outweigh it, section 10.5);
 - `proven` when it is proven on every listed platform;
 - otherwise in the weakest state it has on a listed platform, `unproven` the weakest, then
   `partial` and `partly run` (no id is both: the adapter never proves a `tc` id). An id whose
@@ -3418,6 +3424,102 @@ not evidence.** When it lets an id owed for a platform added since the base pass
 (section 11.3), it reads the text of the entry's reason, `no pass on <platforms> at <short sha>`,
 and no run: an entry written by hand with a reason of that shape passes as a warning all the same.
 The owed list is read in review, like an `evidence.exempt` glob.
+
+### 10.5 Runs that disagree: `evidence.settle`
+
+A test whose stack fails to start on one run in three fails at a commit, and the next run passes
+at the same commit with nothing fixed. A rerun after a failure that nothing fixed is the evidence
+to distrust: one lucky pass is not a proof, and a failure must not leave the report without a
+trace while its run is kept.
+
+**The runs of an id.** The runs `verify` uses (section 12) are read in ledger order: the order of
+the names of their receipts files, which begin with the UTC time each run started (section 10). A
+run **fails** an id when a receipt of it that the judgment reads (sections 10.2 and 10.3: a
+`pass` that the claim rule or the policy `evidence.adapter` does not let count is not read, a
+`fail` always is) fails it: a `fail`, or for a `cx` id a replay that differs from the trace's
+`expect`. It **passes** the id when it does not fail it and such a receipt passes it: a `pass`,
+a `tc` pass that observed only some of the effects included, or for a `cx` id a replay equal to
+`expect`. A run with only `skip` receipts of the id, or none, neither fails nor passes it. Every
+run used is valid at HEAD by the rule of section 10.1, so no commit between two of them can change
+a verdict: for this rule they are runs of one commit, and no other rule says which runs are
+compared.
+
+**Inconsistent.** An id that one run used fails and another passes is **inconsistent**. It is a
+record, printed whatever the verdict, and it decides nothing by itself. `verify` prints
+
+```
+warn   inconsistent: <n> id(s) failed in some runs and passed in others
+warn   inconsistent: <id>: <f> failing and <p> passing run(s): <outcome>, <outcome>, ...
+```
+
+the first line once, and the second for each of the first ten such ids, sorted, with the outcome,
+`fail` or `pass`, of every run that failed or passed the id, in ledger order. When some ids are
+left out,
+`warn   inconsistent: <k> more id(s): machinery verify --inconsistent lists every one`
+follows them; with `--inconsistent` every id prints. With `--story` and `--affected` the lines
+are those of the ids they select. `status` prints the count,
+`inconsistent: <n> (<kind> <n>, ...): failed in some runs and passed in others` (section 14).
+
+**A fail stands.** Without `evidence.settle`, an id that a run used fails is `failed` (section
+12), whatever runs passed it before or after, for as long as that run is valid at HEAD: until a
+commit that can change a verdict voids it, or its file is deleted, which forgets it (section
+10.2). A pass followed by a fail and a fail followed by a pass are both `failed`.
+
+**Settling: `evidence.settle`.** With `evidence.settle: <N>` (section 2) a project can recover
+from a fail without a commit, by `<N>` passing runs after it. For each id, `<k>` being the runs
+after its last fail that pass it:
+
+- with no fail, the judgment of section 12 is unchanged;
+- with `<k>` 0 the id is `failed`: a pass followed by a later fail is failed;
+- with `<k>` from 1 to `<N>` minus 1 the id is **settling**: neither proven nor failed;
+- with `<k>` at least `<N>` the fail no longer counts, and the id is judged by section 12 over
+  the receipts of the runs after its last fail alone, so it may be proven, partial or partly run.
+
+A run after the last fail that neither fails nor passes the id (one that did not run its test, a
+targeted run of other ids) adds nothing to `<k>` and breaks nothing. **An id of a critical or
+vital area (section 23) needs at least 3, whatever `evidence.settle` says**: its `<N>` is the
+larger of the value and 3. Without `evidence.settle` its fail stands, like any other.
+
+`verify` prints a settling id as
+
+```
+ERROR  settling: <id>: <k> of <N> passes since the last fail: run its tests again at this commit through machinery run
+```
+
+for one that is not owed, and the same line as a `warn` for one that is owed. It is the only line
+of the id about why it is not proven. `failed: <id> (<test>)` does not print for it, nor for an id
+whose fails are outweighed: their receipts up to the last fail are not read, and the
+`inconsistent` lines are their trace. `checked:` counts the settling ids after the partly run
+and the not on every platform, `0 partial, 1 settling, 3 owed`; `status` counts them (section
+14), `proof` lists each as `<id> (settling: <k> of <N> passes since the last fail)` (section 13),
+`owed sync` keeps the entry of one and adds one that is not listed (section 11.2), and the story
+gate fails one with the line `verify` prints (section 15.6).
+
+**Per platform.** With `evidence.platforms` set (section 10.4) the rule applies per platform: the
+runs of each platform, `unknown` and the platforms the list does not name included, are read
+alone, and a fail is outweighed only by passes on its own platform after it. An id with a fail
+that no pass on its platform follows is failed, as section 10.4 says of any fail. Otherwise an id
+with a fail that the passes on its platform do not outweigh yet is settling, `<k>` the least
+among those platforms. Otherwise the judgment of each listed platform reads the receipts of its
+runs after their last fail of the id. Without the list the platform decides nothing, and every
+run used is in one sequence.
+
+**The ratchet.** Lowering `evidence.settle`, or setting it where the base had none, lets fewer
+passes outweigh a fail, and is reported as a weakening; raising it, or removing it, only warns
+that ids may be owed again (section 11.3, rule `settle-changed`).
+
+**What this defends against, and what it does not.** It defends against one green rerun after a
+red run at the same commit read as a proof, and against a failure that leaves no trace in the
+report while its run is kept. It does not defend against:
+
+- a run that exits non-zero without a `fail` receipt of an id, a stack that never started or a
+  suite stopped before the test: it fails nothing for the id, and `run exited <n>: <file>`
+  (section 12) is its only trace. A test that emits `fail` when it cannot reach its stack makes
+  the failure its id's;
+- a deleted run: deleting the file of a failing run and running again forgets the run (section
+  10.2), and its `inconsistent` line goes with it;
+- chance: a test that fails one run in three passes three runs in a row about three times in ten.
+  `evidence.settle` is a count, not a statistic.
 
 ## 11. The owed list
 
@@ -3498,7 +3600,7 @@ whose test claims nothing proves nothing here either. Otherwise it rewrites `owe
 
 - removes every entry whose id is proven; a partly run id, and an id no claimant of which can
   run here, are not proven (section 10.3), nor is an id the judgment per platform leaves not
-  proven (section 10.4), and their entries stay;
+  proven (section 10.4), nor a settling id (section 10.5), and their entries stay;
 - unless `--prune-only`, adds every obligation that is neither proven nor listed, with the reason
   `unproven at <short sha>`, and an id not on every platform (section 10.4) that every other
   listed platform proves with the reason `no pass on <platforms> at <short sha>`, `<platforms>`
@@ -3536,6 +3638,7 @@ that was established at the base may quietly stop being established:
 | `adapter-widened` | The policy `evidence.adapter` (section 10.3) lets adapter evidence prove an id it could not prove at the base, or at a weaker granularity. Policies are compared by what they admit, not by how they are written: for each tier and each kind among `inv`, `sc`, `fm` and `ck`, the least granularity an adapter pass needs to prove such an id, `function`, `file`, or `never` (the kind is not in `allow` or the tier not in `tiers`). One finding per tier and change, `<kinds>` in the order `inv`, `sc`, `fm`, `ck`, separated by `, `: `ERROR  ratchet: adapter widened: <tier> <kinds> ids: never -> <granularity>; an id of a critical or vital area needs a receipt its test emits after its own assertions` for a critical or vital tier, and `warn   ratchet: adapter widened: <tier> <kinds> ids: <old> -> <new>` for every other change that admits more (`never -> function`, `never -> file`, `function -> file`, in this order within a tier, the tiers from routine to vital). For `evidence.adapter.sources`, compared as pairs of a `package` glob and a `files` glob: `warn   ratchet: adapter widened: evidence.adapter.sources: <package> <- <files> added`, one per package glob in the order written, with the file globs the base did not map from it; an entry with `dir: true` is the pair of its pattern and `dir: true`, which prints in the place of the file globs. `evidence.adapter.claims` `all` at the base and `any` now lets one claimant prove an id several claim: one finding per tier for which adapter evidence may now prove some kind, `<kinds>` those kinds, `ERROR  ratchet: adapter widened: <tier> <kinds> ids: claims all -> any; an id of a critical or vital area needs a receipt its test emits after its own assertions` for a critical or vital tier and `warn   ratchet: adapter widened: <tier> <kinds> ids: claims all -> any` for the others. For `evidence.adapter.excused`, compared as pairs of a `tests` glob and a `functions` pattern (none for an entry without `functions`): an entry with a pair the base did not have is `ratchet: adapter widened: evidence.adapter.excused: entry <n> <added|widened>: <pairs>: <reason>`, `widened` when the base had a pair of one of its `tests` globs and `added` otherwise, `<pairs>` the new ones as `tests <glob>[, functions <pattern>]` joined by `; `; it is an ERROR, followed by `; it covers a claimant of <id>, in a <tier> area (<areas>)` (the first such id, sorted), when the new pairs cover a claimant (section 10.3) of an id of a critical or vital area, and a warn otherwise. An entry of `design/excused.yaml` (section 2.2) is named `design/excused.yaml: entry <n>` in place of `evidence.adapter.excused: entry <n>`, and the pairs of the base are those of both files at the base: moving an entry from one file to the other raises nothing. A base without the block had the defaults. Narrowing raises nothing, and neither does a policy written another way that admits the same. |
 | `exempt-widened` | A glob of `evidence.exempt` (section 10.1) that the base did not list, compared as written: `ratchet: evidence exempt widened: "<base glob>" -> "<glob>": a run stays valid across a change to the files it matches` when it takes the place of a glob the base listed and that is gone now, whose fixed prefix (the part before its first wildcard, up to the last `/` there) begins with the fixed prefix of the new one, and `ratchet: evidence exempt added: "<glob>": a run stays valid across a change to the files it matches` otherwise, one finding per glob in the order written. Each is a warn, and an ERROR followed by `; the risk file has a critical or vital area (<areas>)` while the risk file has one, `<areas>` in the order of the file. Removing or narrowing a glob raises nothing. |
 | `platform-removed` | A platform that `evidence.platforms` listed at the base and does not list now, the key removed included (section 10.4): `ratchet: evidence platform removed: <platform>: an id is now proven without being proven on it`, one finding per platform. Each is a warn, and an ERROR followed by `; the risk file has a critical or vital area (<areas>)` while the risk file has one, `<areas>` in the order of the file. Adding a platform raises nothing here: the ids it leaves without a pass are owed (`proven-to-owed`, above). |
+| `settle-changed` | `evidence.settle` (section 10.5) differs from the base, a missing key counting as more than any number (a fail that stands). Lower now, the key set where the base had none included: `ratchet: evidence settle weakened: <old> -> <new>: fewer passing runs outweigh a fail at a commit`, a warn, and an ERROR followed by `; the risk file has a critical or vital area (<areas>)` while the risk file has one and the change lowers what an id of such an area needs (the larger of the value and 3). Higher now, the key removed included: `warn   ratchet: evidence settle raised: <old> -> <new>: ids may be owed again: more passing runs must follow a fail at a commit`. `<old>` and `<new>` are the numbers, `unset` for a missing key. |
 | `vital-weakened` | A vital area of the base (section 23.1) states less now: `ERROR  ratchet: vital weakened: <area>: <what>; record it under lowered: in the risk file with a reason`, unless the risk file records that area and that `<what>` under `lowered:` (section 23), which prints as `warn   ratchet: vital weakened: <area>: <what> (<reason>)`. Adding or strengthening raises nothing. |
 | `tiers-weakened` | The base declared its tiers (section 23): its risk file listed an area, or stated that no area is tiered. Now `design.risk` is gone, or its file does neither: `ERROR  ratchet: tiers weakened: <n> area(s) declared at <ref> and no tier declaration now; declare the areas again, or state in the risk file that no area is tiered (none: "<why>")`, and for a base that stated it, `ERROR  ratchet: tiers weakened: the statement at <ref> that no area is tiered is gone and nothing replaces it; restore it, or declare the areas`. Where the base listed areas and the risk file states now that no area is tiered: `warn   ratchet: tiers weakened: <n> area(s) declared at <ref>, and <risk file> states now that no area is tiered (<reason>)`; the statement is the record, and every id that loses its tier is a `tier-lowered` finding all the same. |
 
@@ -3593,11 +3696,12 @@ Per obligation:
 
 | State | When |
 |---|---|
-| `failed` | At least one `fail` receipt. For a `cx` id: a receipt whose `replay` differs from the trace's `expect`. |
+| `failed` | At least one `fail` receipt that later passes at the commit do not outweigh (section 10.5). For a `cx` id: a receipt whose `replay` differs from the trace's `expect`. |
 | `proven` | Not failed, at least one `pass` receipt, and for a `tc` id at least one `pass` receipt whose `effects` equal the case's effects as a set. For a `cx` id: a receipt whose `replay` equals the trace's `expect`. For an `fv` id: the formal stage finds nothing against the area (section 16.9); no receipt is involved. |
 | `partial` | A `tc` id that is not failed, has a `pass` receipt, but no `pass` receipt observed every effect. |
 | `partly run` | Not failed, an adapter pass that counts is used for the id, and a claimant of the id, not excused, is not satisfied at the commit (section 10.3, "Every claimant"). |
 | `not on every platform` | `evidence.platforms` is set, the id is unproven on a listed platform, and some run used at the commit holds evidence of it (section 10.4). With `evidence.platforms` set, every state of this table is the one section 10.4 combines from the judgment of each listed platform. |
+| `settling` | `evidence.settle` is set, a run used fails the id, and fewer runs pass it after its last fail than it needs (section 10.5). |
 | `unproven` | Anything else, an id every claimant of which is excused included. `skip` receipts never count. |
 
 A `pass` a run adapter wrote (`source: adapter`, section 10.3) is a `pass` receipt of this table
@@ -3680,8 +3784,8 @@ Findings:
   that is owed, in place of `unproven: <id>` and of `partly run: <id>: <n> of <m> ...`. Its
   claimants without a pass on each platform where it is partly run print as below, whatever its
   state, with `on <platform>: ` before what each lacks.
-- For a partly run id, an id no claimant of which can run here and an id judged per platform,
-  the line of that state is
+- For a partly run id, an id no claimant of which can run here, an id judged per platform and a
+  settling id (section 10.5), the line of that state is
   the only line of the id about why it is not proven: `unproven: <id>` and
   `adapter: <id> not counted` do not print for it, whatever its adapter passes and the policy
   give. The claimants without a pass and the other findings of the id print as for any id.
@@ -3703,6 +3807,16 @@ Findings:
 - `warn   adapter environment: <file>: <what the header recorded>`, once for every adapter run
   that is used (section 10.3, with the text). It is a record: environments that differ between
   runs at the same commit are no finding. With `--story` it prints for every such run.
+- `ERROR  settling: <id>: <k> of <N> passes since the last fail: run its tests again at this commit through machinery run`
+  for a settling id that is not owed, and the same line as a `warn` for one that is owed (section
+  10.5), in place of `failed: <id> (<test>)`.
+- `warn   inconsistent: <n> id(s) failed in some runs and passed in others`, once when a run used
+  fails an id that another passes, then
+  `warn   inconsistent: <id>: <f> failing and <p> passing run(s): <outcome>, ...` for each of the
+  first ten such ids, sorted, and
+  `warn   inconsistent: <k> more id(s): machinery verify --inconsistent lists every one` when some
+  are left out (section 10.5). They are a record, whatever the state of the id; with
+  `--inconsistent` every id prints.
 - `ERROR  stale owed entry: <id> is proven` for an owed id that is proven. Run
   `machinery owed sync --prune-only`.
 - `ERROR  unknown owed id: <id>`.
@@ -3717,7 +3831,8 @@ by how many of them that is, each part only when it counts something:
 `14 proven, 3 by adapter at function granularity, 2 by adapter at file granularity, 0 partial`.
 The ids that are partly run follow `partial` when there are any: `0 partial, 2 partly run, 3 owed`.
 The ids not on every platform follow them when there are any:
-`0 partial, 2 not on every platform, 3 owed`.
+`0 partial, 2 not on every platform, 3 owed`. The settling ids follow them when there are any:
+`0 partial, 1 settling, 3 owed`.
 
 `--partly` names every claimant without a pass of the partly run ids, lists the globs and
 patterns of every excused entry, and prints on standard
@@ -3744,7 +3859,7 @@ makes the effect real and the test observes it, the case becomes `proven` and le
 ignored except for `failed` ones, which always print. A refused receipts file, an incomplete
 run and `receipt: <id>: <test> does not claim it` (section 10.2) always print too, whatever id
 they name. The `adapter: <id> not counted` warning, the `partly run`, `no claimant can run here`,
-`not on every platform`, `partial` (section 10.4),
+`not on every platform`, `partial` (section 10.4), `settling` and `inconsistent` (section 10.5),
 `excused: <id>` and `by its set: <id>` lines and the claimants without a pass print for the ids of
 the story only;
 the lines of the excused entries always print.
@@ -3777,7 +3892,8 @@ With nothing touched it prints nothing and exits 0.
 `machinery run --affected --base <ref> -- <command>` computes the same list and exports it as
 `MACHINERY_ONLY`; when the list is empty it runs nothing and exits 0. `--affected` and `--base`
 go together. `machinery verify --affected --base <ref>` reports `unproven`, `partly run`,
-`no claimant can run here`, `not on every platform` and `partial` (section 10.4) as ERRORs only for those ids, and names the claimants without a pass
+`no claimant can run here`, `not on every platform`, `partial` (section 10.4) and `settling` (section
+10.5) as ERRORs only for those ids, prints the `inconsistent` lines of those ids only,, and names the claimants without a pass
 of those ids only; the lines of the excused entries always print. A targeted verify is a check for one change; only a full `verify` supports a landing.
 
 ### 12.2 The end gate: `machinery landing`
@@ -3875,7 +3991,9 @@ left out when no run names a stack. An owed id prints under `not proven` as
 `<id> (partly run: <n> of <m> claimants passed)`, with ` (<k> claimant(s) excused)` after
 `passed` when some are and `, owed` after it when it is owed; an id that is not proven because
 every claimant of it is excused ends with `, no claimant can run here` after the other parts:
-`<id> (unproven, owed, no claimant can run here)`. An id the judgment per platform leaves not
+`<id> (unproven, owed, no claimant can run here)`. A settling id (section 10.5) prints as
+`<id> (settling: <k> of <N> passes since the last fail)`, with `, owed` after it when it is owed.
+An id the judgment per platform leaves not
 proven (section 10.4) prints as `<id> (<state>: <state> on <platform>[ (<n> of <m> claimants passed)], ...)`,
 with `, owed` after it when it is owed. When a receipts file is refused (section 10.2) or a run is incomplete
 (section 12), no count stands: the line is
@@ -3930,6 +4048,8 @@ adapter, not counted: <n> (<kind> <n>, ...)
 partly run: <n> (<kind> <n>, ...): <n> of <n> claimants passed
 excused: <n> id(s) proven with <n> claimant(s) excused, <n> id(s) with no claimant that can run here
 not on every platform: <n> (<kind> <n>, ...): not proven on <platform> (<n>), <platform> (<n>)
+settling: <n> (<kind> <n>, ...)
+inconsistent: <n> (<kind> <n>, ...): failed in some runs and passed in others
 proofs awaiting: <n>
 vital: <id> proven (by test and model; proof awaited)
 assumed, unproven: <area> <name>: <statement>
@@ -3965,7 +4085,10 @@ every claimant of them is excused. A partly run id that is not owed counts in
 (section 10.4): those ids by kind, then each listed platform on which some of them are not
 proven, sorted, with how many. Such an id that is not owed counts in `unproven and not owed` too.
 An id that the judgment per platform leaves partly run counts in the `partly run` line, with the
-claimants of every listed platform on which it is partly run.
+claimants of every listed platform on which it is partly run. The line `settling` prints only when
+an id is settling (section 10.5), those ids by kind; one that is not owed counts in `unproven and
+not owed` too. The line `inconsistent` prints only when a run used fails an id that another
+passes (section 10.5), those ids by kind, whatever their state; `verify` names them.
 The `tiers` line counts obligations by the tier of their area and is omitted when there is no
 risk file; its `vital` part, and the `proofs awaiting`, `vital` and `assumed, unproven` lines, print only when the
 risk file has a vital area (section 23.2): the number of proof obligations, one `vital` line per
@@ -4539,7 +4662,8 @@ is not proven because every claimant of it is excused is
 project has that file, `evidence.adapter.excused` otherwise. An id the judgment per platform
 leaves not proven (section 10.4) is `ERROR  <state>: <id>: ...`, the line `verify` prints for it,
 for every kind of id the gate judges: the ids of the story, and the `cx` ids of the formal models
-of a critical or vital area. An id that a file the adapter cannot judge leaves partly run is partly run here
+of a critical or vital area. So is a settling id (section 10.5):
+`ERROR  settling: <id>: <k> of <N> passes since the last fail: run its tests again at this commit through machinery run`. An id that a file the adapter cannot judge leaves partly run is partly run here
 too; `machinery verify` names the file and says what it needs. A refused receipts file or an incomplete run fails the gate of every
 story with the finding `verify` has for it (`ERROR  receipts: <file>: ...`,
 `ERROR  incomplete run: <file>`; sections 10.2 and 12): the failure of the story may be in it.
@@ -6810,7 +6934,9 @@ declaration that is removed, or areas replaced by the statement (section 11.3, r
 
 Evidence follows the tier too: a pass written by a run adapter proves an id of a routine or
 consequential area and, unless `evidence.adapter.tiers` says otherwise, never one of a critical
-or vital area (section 10.3).
+or vital area (section 10.3). A fail of an id of a critical or vital area at a commit is
+outweighed only by at least three passing runs after it, whatever `evidence.settle` says, and
+without `evidence.settle` it stands (section 10.5).
 
 The tier is chosen at planning, not discovered at review. When it is unclear which tier applies,
 the higher one does. Lowering a tier is a deliberate, recorded act: the ratchet (section 11.3)
