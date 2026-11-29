@@ -180,9 +180,12 @@ Notable changes to machinery, newest first. v1, the 0.x releases, keeps its hist
   commands, whatever the number of stories. With `--no-backlog` or `MACHINERY_NO_BACKLOG=1` nothing
   is judged and `backlog: not read` says so; `--voided` is refused there, and a git command that
   fails stops `status` and fails stage `intake`.
-- The commit of a proof, prediction or verdict line is what git resolves its value to, a full or
-  short sha in either case or an expression such as `HEAD~1`, for the gate and for `status`
-  alike; a value that names no object, several, or no commit counts for nothing and says so.
+- The commit of a proof, prediction or verdict line is a commit id, a full sha or a prefix of at
+  least four hex digits in either case, resolved alike by the gate and by `status`. A name that
+  moves (a branch, a tag, `HEAD`, `HEAD~1`) is not a commit id and counts for nothing, so a
+  verdict with `commit=HEAD` no longer counts; neither does an id that names no object, several commits, or
+  no commit. When `bd` cannot run or list the backlog, `status` says the closed stories were not
+  judged.
 - The contract states a limit of the gate: the proof, prediction and verdict lines are backlog
   text, so whoever can write the backlog can write them by hand; the evidence they cannot fake
   still needs receipts made by `machinery run`.
