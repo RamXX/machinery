@@ -104,7 +104,7 @@ func runStatus(e *Env, args []string) int {
 		var names []string
 		for _, id := range ids {
 			g, _ := ev.PlatformGap(id)
-			for _, name := range g.Lacks {
+			for _, name := range g.NotProven() {
 				if lack[name] == 0 {
 					names = append(names, name)
 				}
@@ -116,7 +116,7 @@ func runStatus(e *Env, args []string) int {
 		for i, name := range names {
 			parts[i] = fmt.Sprintf("%s (%d)", name, lack[name])
 		}
-		fmt.Fprintf(w, "%s: %s: no pass on %s\n", evidence.NotOnEveryPlatform, tags.TallyOf(ids), strings.Join(parts, ", "))
+		fmt.Fprintf(w, "%s: %s: not proven on %s\n", evidence.NotOnEveryPlatform, tags.TallyOf(ids), strings.Join(parts, ", "))
 	}
 	if len(vas) > 0 {
 		for _, l := range evidence.VitalOf(ev, vas, nil).Lines() { // section 23.2

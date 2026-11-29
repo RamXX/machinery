@@ -91,7 +91,12 @@ func Ratchet(ctx *Context) *report.Stage {
 		}
 		if !baseOwed[o.ID] {
 			if e, owed := nowOwed[o.ID]; owed {
-				if added, ok := addedPlatforms(e.Reason, bcfg, &p.Cfg); ok { // section 10.4
+				added, ok, err := addedPlatforms(p.Root, e.Reason, bcfg, &p.Cfg) // section 10.4
+				if err != nil {
+					s.Errorf("%v", err)
+					continue
+				}
+				if ok {
 					s.Warnf("ratchet: %s was proven at %s and is owed now for a platform added since: %s", o.ID, ref, strings.Join(added, ", "))
 					continue
 				}
@@ -608,22 +613,26 @@ func tieredAreas(d *design.Design) []string {
 	return areas
 }
 
-// addedPlatforms returns the platforms an owed reason of an id not on every
-// platform names (section 11.2), when evidence.platforms lists each of them
-// now and listed none of them at the base: the id lacks only a platform the
-// base did not ask for (section 11.3).
-func addedPlatforms(reason string, base, now *project.Config) ([]string, bool) {
-	names, ok := evidence.OwedPlatforms(reason)
+// addedPlatforms returns the platforms of an owed reason of exactly the shape
+// owed sync gives an id not on every platform (section 11.2), when
+// evidence.platforms lists each of them now and listed none of them at the
+// base, and its commit is one of this repository: the id lacks only platforms
+// the base did not ask for (section 11.3). It reads the reason, not evidence.
+func addedPlatforms(root, reason string, base, now *project.Config) ([]string, bool, error) {
+	names, commit, ok := evidence.OwedPlatforms(reason)
 	if !ok {
-		return nil, false
+		return nil, false, nil
 	}
 	had, has := set(base.EvidencePlatforms()), set(now.EvidencePlatforms())
 	for _, name := range names {
 		if had[name] || !has[name] {
-			return nil, false
+			return nil, false, nil
 		}
 	}
-	return names, true
+	if ok, err := gitx.Exists(root, commit); !ok || err != nil {
+		return nil, false, err
+	}
+	return names, true, nil
 }
 
 // ratchetPlatforms is rule platform-removed (section 11.3): a platform the
@@ -636,7 +645,7 @@ func ratchetPlatforms(s *report.Stage, base, now *project.Config, d *design.Desi
 		if has[name] {
 			continue
 		}
-		msg := "ratchet: evidence platform removed: " + name + ": an id is proven now without a pass on it"
+		msg := "ratchet: evidence platform removed: " + name + ": an id is now proven without being proven on it"
 		if len(areas) > 0 {
 			s.Errorf("%s; the risk file has a critical or vital area (%s)", msg, strings.Join(areas, ", "))
 		} else {

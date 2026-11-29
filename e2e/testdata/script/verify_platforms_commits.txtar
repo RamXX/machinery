@@ -1,0 +1,63 @@
+# the runs of a platform are the runs used at the commit: a run of an earlier commit valid at HEAD
+# by the rule of section 10.1 counts for its platform, so the passes on two platforms may come from
+# runs of two commits (section 10.4)
+fixture shop
+mkdir docs
+cp notes.md docs/notes.md
+cp platforms.yaml machinery.yaml
+exec machinery gen
+gitinit
+
+# darwin/arm64 at this commit, then a commit that changes only an exempt path
+env MACHINERY_PLATFORM=darwin/arm64
+exec machinery run -- sh e2e/orders.sh
+exec sh -c 'echo "More notes." >> docs/notes.md'
+gitcommit 'notes'
+# linux/amd64 at the new commit: with the darwin run of the commit before, proven on both
+env MACHINERY_PLATFORM=linux/amd64
+exec machinery run -- sh e2e/orders.sh
+env MACHINERY_PLATFORM=
+exec machinery verify
+stdout '^checked: 16 obligations, 14 proven, 1 partial, 2 owed, 30 receipts$'
+stdout '^  warn   run: \.machinery/receipts/[^ ]+\.jsonl: made at [0-9a-f]{7}, valid at HEAD through 1 exempt commit\(s\)$'
+stdout '^  warn   platforms: darwin/arm64 \(1 run\(s\), 1 stated\), linux/amd64 \(1 run\(s\), 1 stated\)$'
+! stdout 'not on every platform: [a-z]'
+stdout '^passed$'
+
+# a commit that changes the code voids the earlier runs: the linux run at it alone is not darwin's
+exec sh -c 'echo "// changed" >> internal/api/handlers.go'
+gitcommit 'change code'
+env MACHINERY_PLATFORM=linux/amd64
+exec machinery run -- sh e2e/orders.sh
+env MACHINERY_PLATFORM=
+exec mrun 1 verify
+stdout '^  ERROR  not on every platform: inv:paid-before-shipped: unproven on darwin/arm64, proven on linux/amd64: run its tests on darwin/arm64 at this commit through machinery run$'
+! stdout 'valid at HEAD through'
+
+-- notes.md --
+Nothing here changes what the tests check.
+-- platforms.yaml --
+version: 2
+design:
+  models:
+    - design/model/shop.modelith.yaml
+  machines: design/machines
+  failure_modes: design/failure-modes.yaml
+contracts:
+  - kind: openapi
+    path: contracts/openapi.yaml
+trace:
+  code: ["internal/**/*.go"]
+  tests: ["e2e/**"]
+constraints:
+  layers:
+    - {name: domain, paths: ["internal/domain/**"]}
+    - {name: api, paths: ["internal/api/**"]}
+  size:
+    max_file_lines: 200
+    max_func_lines: 40
+waivers:
+  - {rule: action-event, id: "act:Order.place", reason: "creation enters the initial state Pending"}
+evidence:
+  exempt: ["docs/**"]
+  platforms: [linux/amd64, darwin/arm64]

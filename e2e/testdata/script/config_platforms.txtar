@@ -38,7 +38,14 @@ exec mrun 2 status
 stderr '^config: evidence\.platforms: "linux/amd64" is listed twice: list each platform once$'
 exec sh -c 'cp base.yaml machinery.yaml && printf "evidence:\n  platforms: []\n" >> machinery.yaml'
 exec mrun 2 status
-stderr '^config: evidence\.platforms: the list is empty: list the platforms on which an id needs a pass, or leave the key out$'
+stderr '^config: evidence\.platforms: the list is empty: list the platforms on which an id must be proven, or leave the key out$'
+# the key with no value, or null, is the empty list
+exec sh -c 'cp base.yaml machinery.yaml && printf "evidence:\n  platforms:\n" >> machinery.yaml'
+exec mrun 2 status
+stderr '^config: evidence\.platforms: the list is empty: list the platforms on which an id must be proven, or leave the key out$'
+exec sh -c 'cp base.yaml machinery.yaml && printf "evidence:\n  exempt: [\"docs/**\"]\n  platforms: null\n" >> machinery.yaml'
+exec mrun 2 status
+stderr '^config: evidence\.platforms: the list is empty: list the platforms on which an id must be proven, or leave the key out$'
 
 -- list.yaml --
 evidence:

@@ -148,7 +148,9 @@ func StoryGate(d *design.Design, is *backlog.Issue, issues []backlog.Issue) (*re
 				continue
 			}
 			id := "cx:" + sp.Spec + ":" + tr.Run
-			if ev.State(id) != evidence.Proven {
+			if line, judged := ev.PlatformFinding(id); judged { // section 10.4
+				s.Errorf("%s", line)
+			} else if ev.State(id) != evidence.Proven {
 				s.Errorf("unproven: %s", id)
 			}
 		}
@@ -295,6 +297,10 @@ func judgeID(s *report.Stage, d *design.Design, ev *evidence.Evaluation, owed ma
 	if d.IsAct(id) {
 		return
 	}
+	if line, judged := ev.PlatformFinding(id); judged { // section 10.4: its state on each platform
+		s.Errorf("%s", line)
+		return
+	}
 	switch ev.State(id) {
 	case evidence.Proven:
 	case evidence.Failed:
@@ -302,9 +308,6 @@ func judgeID(s *report.Stage, d *design.Design, ev *evidence.Evaluation, owed ma
 	case evidence.PartlyRun: // section 10.3: a claimant has no pass
 		pr, _ := ev.Partly(id)
 		s.Errorf("partly run: %s: %s: %s", id, pr.Text(), evidence.PartlyRemedy(&d.P.Cfg))
-	case evidence.NotOnEveryPlatform: // section 10.4: a listed platform has no pass
-		g, _ := ev.PlatformGap(id)
-		s.Errorf("%s", g.Finding(id))
 	default:
 		if n, none := ev.NoClaimant(id); none {
 			s.Errorf("unproven: %s; no claimant can run here: %d claimant(s) excused: %s", id, n, evidence.NoClaimantRemedy(&d.P.Cfg))
@@ -457,7 +460,7 @@ func StoryVerify(d *design.Design, ev *evidence.Evaluation, ids []string, partly
 }
 
 // per-id findings of stage verify; failed ones always print
-var idFindings = []string{"unproven: ", "stale owed entry: ", "unexpected effect: ", "adapter: ", "partly run: ", "no claimant can run here: ", "excused: ", "by its set: ", evidence.NotOnEveryPlatform + ": "}
+var idFindings = []string{"unproven: ", "stale owed entry: ", "unexpected effect: ", "adapter: ", "partly run: ", "no claimant can run here: ", "excused: ", "by its set: ", evidence.NotOnEveryPlatform + ": ", evidence.Partial + ": "}
 
 func keepFinding(msg string, sel map[string]bool) bool {
 	if id, ok := evidence.FindingID(msg, idFindings); ok {

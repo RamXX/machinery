@@ -3,6 +3,8 @@ package project
 import (
 	"fmt"
 	"strings"
+
+	"gopkg.in/yaml.v3"
 )
 
 // goPlatforms are the os/arch pairs Go builds for, as go tool dist list
@@ -56,8 +58,9 @@ func PlatformProblem(v string) string {
 	return ""
 }
 
-// EvidencePlatforms returns evidence.platforms: the platforms on which an id
-// needs a pass (section 10.4); nil when the key is absent.
+// EvidencePlatforms returns evidence.platforms: the platforms on each of which
+// an id must be proven, judged over the runs of that platform only (section
+// 10.4); nil when the key is absent.
 func (c *Config) EvidencePlatforms() []string {
 	if c.Evidence == nil || c.Evidence.Platforms == nil {
 		return nil
@@ -72,7 +75,7 @@ func (c *Config) validatePlatforms() error {
 	}
 	ps := *c.Evidence.Platforms
 	if len(ps) == 0 {
-		return Errf("evidence.platforms: the list is empty: list the platforms on which an id needs a pass, or leave the key out")
+		return Errf("evidence.platforms: the list is empty: list the platforms on which an id must be proven, or leave the key out")
 	}
 	seen := map[string]bool{}
 	for _, p := range ps {
@@ -83,6 +86,36 @@ func (c *Config) validatePlatforms() error {
 			return Errf("evidence.platforms: %q is listed twice: list each platform once", p)
 		}
 		seen[p] = true
+	}
+	return nil
+}
+
+// nullPlatforms reports whether a machinery.yaml writes evidence.platforms
+// with no value (platforms: or platforms: null), which section 2 reads as
+// the empty list.
+func nullPlatforms(data []byte) bool {
+	var doc yaml.Node
+	if yaml.Unmarshal(data, &doc) != nil || len(doc.Content) == 0 {
+		return false
+	}
+	ev := mappingValue(doc.Content[0], "evidence")
+	if ev == nil {
+		return false
+	}
+	v := mappingValue(ev, "platforms")
+	return v != nil && v.Kind == yaml.ScalarNode && v.ShortTag() == "!!null"
+}
+
+// mappingValue returns the value of a key of a mapping node, nil when the
+// node is no mapping or has no such key.
+func mappingValue(n *yaml.Node, key string) *yaml.Node {
+	if n == nil || n.Kind != yaml.MappingNode {
+		return nil
+	}
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		if n.Content[i].Value == key {
+			return n.Content[i+1]
+		}
 	}
 	return nil
 }

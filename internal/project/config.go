@@ -420,8 +420,9 @@ type Evidence struct {
 	// Exempt are globs of paths whose change leaves a run of an earlier
 	// commit valid; they never match a path that can change a verdict
 	Exempt []string `yaml:"exempt,omitempty"`
-	// Platforms are the platforms on which an id needs a pass (section
-	// 10.4); nil when the key is absent, an empty list is a config error
+	// Platforms are the platforms on each of which an id must be proven,
+	// judged over the runs of that platform only (section 10.4); nil when the
+	// key is absent; an empty list, or the key with no value, is a config error
 	Platforms *[]string `yaml:"platforms,omitempty"`
 	Adapter   *Adapter  `yaml:"adapter,omitempty"`
 }

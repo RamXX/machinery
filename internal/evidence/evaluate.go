@@ -260,24 +260,29 @@ func Evaluate(p *project.Project, d *design.Design, allowDirty bool) (*Evaluatio
 			ev.passes = append(ev.passes, r)
 		}
 	}
-	counted, held := admitted(p, d, claimed) // section 10.3
-	j := Judge(d, counted)
-	ev.states, ev.receipts = j.States, j.Receipts
-	if err := ev.everyClaimant(p, d, cl, add); err != nil {
+	cs, err := ev.claimantsOf(p, d, add) // section 10.3: read once, for every judgment
+	if err != nil {
 		return nil, err
 	}
-	ev.everyPlatform(p, d) // section 10.4
+	all := judgeRuns(p, d, cl, cs, claimed, ev.Runs)
+	ev.states, ev.receipts = all.states, all.receipts
+	ev.partly, ev.excusedOK, ev.noClaimant = all.partly, all.excusedOK, all.noClaimant
+	for _, msg := range all.bySet {
+		add(report.Warn, "%s", msg)
+	}
+	ev.everyPlatform(p, d, cl, cs, claimed) // section 10.4
 	ev.adapter, ev.notCounted = map[string]string{}, map[string]NotCounted{}
-	for id, n := range held {
+	for id, n := range all.held {
 		_, partly := ev.partly[id]
 		_, none := ev.noClaimant[id]
-		if ev.states[id] != Proven && !partly && !none && ev.states[id] != NotOnEveryPlatform {
+		_, judged := ev.gaps[id] // the line of its platforms says why
+		if ev.states[id] != Proven && !partly && !none && !judged {
 			ev.notCounted[id] = n
 			add(report.Warn, "adapter: %s not counted: a test that names it passed (%s granularity); %s", id, n.Granularity, n.Why)
 		}
 	}
 	if ev.HasEvidence {
-		ev.Findings = append(ev.Findings, j.Findings...)
+		ev.Findings = append(ev.Findings, all.findings...)
 	}
 	for _, o := range d.Obligations {
 		st := ev.states[o.ID]
@@ -318,12 +323,13 @@ func Evaluate(p *project.Project, d *design.Design, allowDirty bool) (*Evaluatio
 		if (st == Unproven || st == Partial || st == PartlyRun || st == NotOnEveryPlatform) && !isOwed {
 			ev.NUnowed++
 		}
+		g, judged := ev.gaps[o.ID]
 		switch {
 		case !ev.HasEvidence:
+		case judged: // section 10.4: its state on each listed platform
+			add(sev, "%s", g.Finding(o.ID, &p.Cfg))
 		case st == PartlyRun:
 			add(sev, "partly run: %s: %s: %s", o.ID, ev.partly[o.ID].Text(), PartlyRemedy(&p.Cfg))
-		case st == NotOnEveryPlatform:
-			add(sev, "%s", ev.gaps[o.ID].Finding(o.ID))
 		case noneOK:
 			add(sev, "no claimant can run here: %s: %d claimant(s) excused: %s", o.ID, none, NoClaimantRemedy(&p.Cfg))
 		case (st == Unproven || st == Partial) && !isOwed:
@@ -335,31 +341,66 @@ func Evaluate(p *project.Project, d *design.Design, allowDirty bool) (*Evaluatio
 	return ev, nil
 }
 
-// everyClaimant applies the rule of every claimant (section 10.3): with
-// evidence.adapter.claims all, an id for which a counted adapter pass is used
-// is proven only when every claimant of it that is not excused is satisfied
-// at the commit, by an adapter pass or by a pass its own test emitted. A fail
-// stands, and an id without a counted adapter pass is judged by the receipts
-// tests emit, as before. cl resolves the file of an emitted receipt; nil
-// when there is no receipt.
-func (ev *Evaluation) everyClaimant(p *project.Project, d *design.Design, cl *claims, add func(report.Severity, string, ...any)) error {
-	ev.partly, ev.excusedOK, ev.noClaimant = map[string]Partly{}, map[string]int{}, map[string]int{}
+// claimantsOf reads the claimants once, for every judgment that applies the
+// rule of every claimant (section 10.3): with evidence.adapter.claims all,
+// when a run used at the commit wrote an adapter pass or the project has
+// excused entries; nil otherwise.
+func (ev *Evaluation) claimantsOf(p *project.Project, d *design.Design, add func(report.Severity, string, ...any)) (*claimants, error) {
 	if !p.Cfg.AdapterClaimsAll() || (len(ev.passes) == 0 && len(p.Cfg.AdapterExcused()) == 0) {
-		return nil
+		return nil, nil
 	}
 	cs, err := readClaimants(p, d)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	ev.excused = cs.uses // printed by verify, with or without the globs (section 12)
 	for _, pr := range cs.problems {
 		add(report.Error, "%s", pr)
 	}
+	return cs, nil
+}
+
+// verdict is the judgment of every obligation over one set of runs
+// (sections 10.3 and 12): over all the runs used, and with evidence.platforms
+// over the runs of each listed platform (section 10.4).
+type verdict struct {
+	states     map[string]string
+	receipts   map[string][]Receipt
+	partly     map[string]Partly
+	excusedOK  map[string]int
+	noClaimant map[string]int
+	held       map[string]NotCounted
+	findings   []report.Finding // those of the receipts themselves
+	bySet      []string         // the "by its set" lines
+}
+
+// judgeRuns judges every obligation from the receipts of some runs, claimed
+// is the receipts that may prove (claimedOnly), and applies the rule of
+// every claimant (section 10.3): with evidence.adapter.claims all, an id for
+// which a counted adapter pass is used is proven only when every claimant of
+// it that is not excused is satisfied, by an adapter pass or by a pass its
+// own test emitted. A fail stands, and an id without a counted adapter pass is
+// judged by the receipts tests emit, as before. cl resolves the file of an
+// emitted receipt; cs is nil when the rule applies to no run.
+func judgeRuns(p *project.Project, d *design.Design, cl *claims, cs *claimants, claimed []Receipt, runs []RunInfo) *verdict {
+	var passes []Receipt // the adapter passes, counted or not
+	for _, r := range claimed {
+		if r.Source == SourceAdapter && r.Outcome == Pass {
+			passes = append(passes, r)
+		}
+	}
+	counted, held := admitted(p, d, claimed)
+	j := Judge(d, counted)
+	v := &verdict{states: j.States, receipts: j.Receipts, held: held, findings: j.Findings,
+		partly: map[string]Partly{}, excusedOK: map[string]int{}, noClaimant: map[string]int{}}
+	if cs == nil || (len(passes) == 0 && len(p.Cfg.AdapterExcused()) == 0) {
+		return v
+	}
 	// (a) the adapter passes and skips, by claimant; (b) the files whose own
 	// test emitted a pass
 	passed, skipped := map[string]map[Claimant]bool{}, map[string]map[Claimant]bool{}
 	emitted, used := map[string]map[string]bool{}, map[string]bool{}
-	for id, rs := range ev.receipts {
+	for id, rs := range v.receipts {
 		for _, r := range rs {
 			switch {
 			case r.Source != SourceAdapter:
@@ -385,15 +426,15 @@ func (ev *Evaluation) everyClaimant(p *project.Project, d *design.Design, cl *cl
 			m[id][claimantOf(r)] = true
 		}
 	}
-	for _, r := range ev.passes { // a pass the policy does not count still passed
+	for _, r := range passes { // a pass the policy does not count still passed
 		if passed[r.ID] == nil {
 			passed[r.ID] = map[Claimant]bool{}
 		}
 		passed[r.ID][claimantOf(r)] = true
 	}
-	// the helpers a run used at the commit judged by their set (section 10.3)
+	// the helpers a run judged by their set (section 10.3)
 	sets := map[string]bool{}
-	for _, run := range ev.Runs {
+	for _, run := range runs {
 		for _, f := range run.Sets {
 			sets[f] = true
 		}
@@ -404,21 +445,20 @@ func (ev *Evaluation) everyClaimant(p *project.Project, d *design.Design, cl *cl
 			continue
 		}
 		open, excused := cs.open(o.ID)
-		st := ev.states[o.ID]
+		st := v.states[o.ID]
 		switch {
 		case st == Failed:
 		case len(open) == 0: // no claimant can run here: the receipts tests emit decide
-			if st == Proven && byAdapter(o, ev.receipts[o.ID]) == "" {
+			if st == Proven && byAdapter(o, v.receipts[o.ID]) == "" {
 				break
 			}
-			ev.noClaimant[o.ID] = excused
+			v.noClaimant[o.ID] = excused
 			if st == Proven {
-				ev.states[o.ID] = Unproven
+				v.states[o.ID] = Unproven
 			}
 		case !used[o.ID]: // no adapter evidence: not under the rule
 		default:
 			pr := Partly{Of: len(open), Excused: excused, Skipped: map[Claimant]bool{}, Unjudged: map[Claimant]string{}}
-			var bySet []string // the helpers of the id its set satisfied
 			for _, c := range open {
 				unit := claimUnit{ID: o.ID, File: c.File, Func: c.Func}
 				why, cannot := cs.unjudged[unit]
@@ -434,7 +474,7 @@ func (ev *Evaluation) everyClaimant(p *project.Project, d *design.Design, cl *cl
 				case passed[o.ID][c] && !cannot, emitted[o.ID][c.File]:
 					pr.Passed++
 					if set && passed[o.ID][c] {
-						bySet = append(bySet, c.File)
+						v.bySet = append(v.bySet, fmt.Sprintf("by its set: %s: %s: no test function of its own; every test function of its package passed in one run", o.ID, c.File))
 					}
 				default:
 					pr.Missing = append(pr.Missing, c)
@@ -447,19 +487,16 @@ func (ev *Evaluation) everyClaimant(p *project.Project, d *design.Design, cl *cl
 					}
 				}
 			}
-			for _, file := range bySet {
-				add(report.Warn, "by its set: %s: %s: no test function of its own; every test function of its package passed in one run", o.ID, file)
-			}
 			switch {
 			case pr.Passed < pr.Of:
-				ev.states[o.ID] = PartlyRun
-				ev.partly[o.ID] = pr
+				v.states[o.ID] = PartlyRun
+				v.partly[o.ID] = pr
 			case excused > 0:
-				ev.excusedOK[o.ID] = excused
+				v.excusedOK[o.ID] = excused
 			}
 		}
 	}
-	return nil
+	return v
 }
 
 // claimedOnly reports, once per id and test, every receipt whose test names

@@ -1,7 +1,9 @@
-# evidence.platforms: an id is proven only with a pass from a run on every listed platform; a pass on
-# the others alone is not on every platform, never proven and never failed; a fail on any platform
-# fails (section 10.4). Two platforms on one machine: each run really runs the tests, and
-# MACHINERY_PLATFORM states the platform of the second, as a wrapper that runs them elsewhere does
+# evidence.platforms: the judgment is made once for each listed platform, over the runs of that
+# platform only, and an id is proven only when it is proven on every listed platform; one unproven
+# on a listed platform with evidence elsewhere is not on every platform, never proven and never
+# failed; a fail on any platform fails (section 10.4). Two platforms on one machine: each run
+# really runs the tests, and MACHINERY_PLATFORM states its platform, as a wrapper that runs them
+# elsewhere does
 fixture shop
 cp email.sh e2e/email.sh
 exec machinery gen
@@ -15,47 +17,46 @@ stdout '^checked: 16 obligations, 14 proven, 1 partial, 2 owed, 16 receipts$'
 stdout '^  warn   platforms: darwin/arm64 \(1 run\(s\), 1 stated\)$'
 stdout '^passed$'
 
-# the project lists its platforms: the darwin pass alone proves nothing, and fails nothing
+# the project lists its platforms: proven on darwin/arm64 alone proves nothing, and fails nothing
 cp platforms.yaml machinery.yaml
 gitcommit 'list the platforms'
 exec machinery run -- sh -c 'sh e2e/orders.sh && sh e2e/email.sh'
 exec mrun 1 verify
-stdout '^checked: 16 obligations, 0 proven, 1 partial, 14 not on every platform, 2 owed, 16 receipts$'
-stdout '^  ERROR  not on every platform: inv:customer-email-unique: passed on darwin/arm64; no pass on linux/amd64: run its tests on linux/amd64 at this commit through machinery run$'
-stdout '^  ERROR  not on every platform: tc:ORDE-2e883d: passed on darwin/arm64; no pass on linux/amd64: '
+stdout '^checked: 16 obligations, 0 proven, 0 partial, 15 not on every platform, 2 owed, 16 receipts$'
+stdout '^  ERROR  not on every platform: inv:customer-email-unique: proven on darwin/arm64, unproven on linux/amd64: run its tests on linux/amd64 at this commit through machinery run$'
 stdout -count=14 '^  ERROR  not on every platform: '
+# the owed partial case is partial on darwin and unproven on linux: a warning with both
+stdout '^  warn   not on every platform: tc:ORDE-8bd6e7: partial on darwin/arm64, unproven on linux/amd64: '
 ! stdout 'unproven: '
 ! stdout 'failed: inv'
 stdout '^failed: 14 finding\(s\)$'
-# a partial id stays partial: the platforms judge only what would be proven
-! stdout 'not on every platform: tc:ORDE-8bd6e7'
 
 # status, proof and owed sync read the same judgment
 exec machinery status
-stdout '^proven: 0  partial: 1  failed: 0  owed: 2  unproven and not owed: 14$'
-stdout '^not on every platform: 14 \(tc 9, sc 2, inv 3\): no pass on linux/amd64 \(14\)$'
+stdout '^proven: 0  partial: 0  failed: 0  owed: 2  unproven and not owed: 14$'
+stdout '^not on every platform: 15 \(tc 10, sc 2, inv 3\): not proven on darwin/arm64 \(1\), linux/amd64 \(15\)$'
 stdout '^platforms: darwin/arm64 \(1 run\(s\), 1 stated\)$'
 exec mrun 1 proof --ids inv:customer-email-unique
 stdout '^  inv:customer-email-unique -> orders\.sh -> pass: '
-stdout '^not proven:\n  inv:customer-email-unique \(not on every platform: no pass on linux/amd64\)$'
+stdout '^not proven:\n  inv:customer-email-unique \(not on every platform: proven on darwin/arm64, unproven on linux/amd64\)$'
 exec machinery owed sync
 stdout '^owed: 2 kept, 14 added, 0 removed$'
 exec machinery owed list
 stdout '^inv:customer-email-unique  no pass on linux/amd64 at [0-9a-f]{7}$'
 exec mrun 1 proof --ids inv:customer-email-unique
-stdout '^  inv:customer-email-unique \(not on every platform: no pass on linux/amd64, owed\)$'
+stdout '^  inv:customer-email-unique \(not on every platform: proven on darwin/arm64, unproven on linux/amd64, owed\)$'
 # owed, the same line is a warning, and verify passes
 exec machinery verify
-stdout '^  warn   not on every platform: inv:customer-email-unique: passed on darwin/arm64; no pass on linux/amd64: '
-stdout '^checked: 16 obligations, 0 proven, 1 partial, 14 not on every platform, 16 owed, 16 receipts$'
+stdout '^  warn   not on every platform: inv:customer-email-unique: proven on darwin/arm64, unproven on linux/amd64: '
+stdout '^checked: 16 obligations, 0 proven, 0 partial, 15 not on every platform, 16 owed, 16 receipts$'
 stdout '^passed$'
 gitcommit 'owe the linux passes'
 
-# a run on a platform the list does not name is evidence like any other, and no pass on a listed one
+# a run on a platform the list does not name is in the judgment of no listed platform
 env MACHINERY_PLATFORM=freebsd/amd64
 exec machinery run -- sh e2e/email.sh
 exec machinery verify
-stdout '^  warn   not on every platform: inv:customer-email-unique: passed on darwin/arm64, freebsd/amd64; no pass on linux/amd64: '
+stdout '^  warn   not on every platform: inv:customer-email-unique: proven on darwin/arm64, unproven on linux/amd64: run its tests on linux/amd64 at this commit through machinery run$'
 
 # the linux run: a step that breaks only there fails the id, whatever the other platforms said
 env MACHINERY_PLATFORM=linux/amd64
@@ -73,13 +74,16 @@ stdout '^proven: 13  partial: 1  failed: 1  '
 exec machinery owed sync --prune-only
 stdout '^owed: 3 kept, 0 added, 13 removed$'
 
-# once the linux run passes too, every id that passed on both platforms is proven
+# once the linux run passes too, every id proven on both platforms is proven; the darwin passes
+# come from a run of the commit before, valid at HEAD through the owed file (section 10.1)
 exec sh -c 'rm "$(ls .machinery/receipts/*.jsonl | tail -n 1)"'
 exec machinery run -- sh -c 'sh e2e/orders.sh && sh e2e/email.sh'
 exec machinery owed sync --prune-only
 stdout '^owed: 2 kept, 0 added, 1 removed$'
 exec machinery verify
 stdout '^checked: 16 obligations, 14 proven, 1 partial, 2 owed, 33 receipts$'
+stdout '^  warn   run: \.machinery/receipts/[^ ]+\.jsonl: made at [0-9a-f]{7}, valid at HEAD through 1 exempt commit\(s\)$'
+stdout '^  warn   partial: tc:ORDE-8bd6e7: partial on darwin/arm64, partial on linux/amd64: observe every effect of the case on darwin/arm64, linux/amd64 at this commit$'
 ! stdout 'not on every platform'
 stdout '^passed$'
 

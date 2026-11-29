@@ -61,6 +61,9 @@ type RunAdapter interface {
 	// Sets are the claiming files with no test function of their own that
 	// the run judged by their set, for the end line, after Receipts.
 	Sets() []string
+	// Platform is the platform the adapter knows its tests ran on, "" when
+	// it does not know (section 10).
+	Platform() string
 }
 
 // ExitNotStarted is the exit code when the command could not be started.
@@ -123,6 +126,12 @@ func Run(p *project.Project, opts RunOptions, argv []string) (exit int, file str
 	platform, stated, err := RunPlatform()
 	if err != nil {
 		return 2, "", err
+	}
+	if opts.Adapter != nil && opts.Adapter.Platform() != "" { // a direct-mode run of the adapter
+		if err := AdapterPlatform(opts.Adapter.Platform()); err != nil {
+			return 2, "", err
+		}
+		platform = opts.Adapter.Platform()
 	}
 	head, err := gitx.Head(p.Root)
 	if err != nil {
@@ -310,6 +319,16 @@ func StatedPlatform() (string, error) {
 		return "", fmt.Errorf("%s %s; %s, or unset it", PlatformEnv, why, project.PlatformRemedy)
 	}
 	return v, nil
+}
+
+// AdapterPlatform refuses a stated platform other than the GOOS/GOARCH of go
+// env in direct mode, where machinery runs go test itself (section 10.3).
+func AdapterPlatform(goPlatform string) error {
+	v, err := StatedPlatform()
+	if err != nil || v == "" || v == goPlatform {
+		return err
+	}
+	return fmt.Errorf("--adapter go-test-json: %s states %s, and go env GOOS/GOARCH is %s: in direct mode machinery runs go test here, for that platform; unset %s, or run the command through --streams", PlatformEnv, v, goPlatform, PlatformEnv)
 }
 
 // RunPlatform returns the platform a run records (section 10): the one

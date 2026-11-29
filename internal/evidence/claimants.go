@@ -540,17 +540,15 @@ func (e *Evaluation) PartlyFindings(only map[string]bool, all bool) []report.Fin
 		if only != nil && !only[id] {
 			continue
 		}
-		pr := e.partly[id]
 		var msgs []string
-		for _, cl := range pr.Missing {
-			switch why, cannot := pr.Unjudged[cl]; {
-			case cannot:
-				msgs = append(msgs, fmt.Sprintf("partly run: %s: %s", id, cannotJudge(cl.File, why)))
-			case pr.Skipped[cl]: // a helper whose set skipped too: by its set only for a pass
-				msgs = append(msgs, fmt.Sprintf("partly run: %s: skipped: %s", id, cl))
-			default:
-				msgs = append(msgs, fmt.Sprintf("partly run: %s: no verdict: %s", id, cl))
+		if g, judged := e.gaps[id]; judged { // section 10.4: what each platform lacks
+			for _, s := range g.On {
+				if s.State == PartlyRun {
+					msgs = append(msgs, missingLines(id, "on "+s.Platform+": ", s.Partly)...)
+				}
 			}
+		} else {
+			msgs = missingLines(id, "", e.partly[id])
 		}
 		sort.Strings(msgs)
 		shown++
@@ -568,6 +566,24 @@ func (e *Evaluation) PartlyFindings(only map[string]bool, all bool) []report.Fin
 			Msg: fmt.Sprintf("partly run: %d more claimant(s) without a pass: machinery verify --partly lists every one", left)})
 	}
 	return res
+}
+
+// missingLines names the claimants without a pass of a partly run id, each
+// after "partly run: <id>: " and where, "on <platform>: " for an id judged per
+// platform (section 10.4).
+func missingLines(id, where string, pr Partly) []string {
+	var msgs []string
+	for _, cl := range pr.Missing {
+		switch why, cannot := pr.Unjudged[cl]; {
+		case cannot:
+			msgs = append(msgs, fmt.Sprintf("partly run: %s: %s%s", id, where, cannotJudge(cl.File, why)))
+		case pr.Skipped[cl]: // a helper whose set skipped too: by its set only for a pass
+			msgs = append(msgs, fmt.Sprintf("partly run: %s: %sskipped: %s", id, where, cl))
+		default:
+			msgs = append(msgs, fmt.Sprintf("partly run: %s: %sno verdict: %s", id, where, cl))
+		}
+	}
+	return msgs
 }
 
 // ExcusedFindings returns the line of every entry of evidence.adapter.excused

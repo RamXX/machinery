@@ -14,8 +14,10 @@ exec machinery check --stage ratchet --base none
 ! stdout 'platform'
 stdout '^passed$'
 
-# ids owed for a platform added since the base, with the reason owed sync gives them: warnings
-exec sh -c 'cat owed.keep owed-linux.yaml > design/owed.yaml'
+# ids owed for a platform added since the base, with exactly the reason owed sync gives them:
+# warnings. The ratchet reads the reason and no evidence: these entries are written by hand, and
+# pass as warnings all the same (a named limit, section 10.4)
+exec sh -c 'sed "s/SHA/$(git rev-parse --short HEAD)/" owed-linux.yaml | cat owed.keep - > design/owed.yaml'
 exec machinery check --stage ratchet --base none
 stdout '^  warn   ratchet: inv:paid-before-shipped was proven at none and is owed now for a platform added since: linux/amd64$'
 stdout '^  warn   ratchet: sc:customer-pays-and-the-order-ships was proven at none and is owed now for a platform added since: darwin/arm64, linux/amd64$'
@@ -26,40 +28,57 @@ exec mrun 1 check --stage ratchet --base listed
 stdout '^  ERROR  ratchet: inv:paid-before-shipped was proven at listed and is owed now$'
 stdout '^  ERROR  ratchet: sc:customer-pays-and-the-order-ships was proven at listed and is owed now$'
 ! stdout 'for a platform added since'
-# a reason that names a platform the list does not hold, or a reason worded otherwise, is no excuse
-exec sh -c 'cat owed.keep owed-other.yaml > design/owed.yaml'
+# only that exact shape: a platform the list does not hold, other words, platforms out of order or
+# twice, a name that is no platform, more text, or hex that names no commit is the ERROR
+exec sh -c 'sed "s/SHA/$(git rev-parse --short HEAD)/" owed-other.yaml | cat owed.keep - > design/owed.yaml'
 exec mrun 1 check --stage ratchet --base none
 stdout '^  ERROR  ratchet: inv:paid-before-shipped was proven at none and is owed now$'
 stdout '^  ERROR  ratchet: inv:terminal-is-final was proven at none and is owed now$'
+stdout '^  ERROR  ratchet: inv:customer-email-unique was proven at none and is owed now$'
+stdout '^  ERROR  ratchet: sc:cancelled-order-refuses-payment was proven at none and is owed now$'
+stdout '^  ERROR  ratchet: tc:ORDE-2e883d was proven at none and is owed now$'
+stdout '^  ERROR  ratchet: tc:ORDE-70d94f was proven at none and is owed now$'
+stdout '^  ERROR  ratchet: tc:ORDE-1ded14 was proven at none and is owed now$'
+stdout '^failed: 7 finding\(s\)$'
 ! stdout 'for a platform added since'
 cp owed.keep design/owed.yaml
 
 # a platform removed, or the whole key, is reported as a weakening, one finding per platform
 cp darwin.yaml machinery.yaml
 exec machinery check --stage ratchet --base listed
-stdout '^  warn   ratchet: evidence platform removed: linux/amd64: an id is proven now without a pass on it$'
+stdout '^  warn   ratchet: evidence platform removed: linux/amd64: an id is now proven without being proven on it$'
 ! stdout 'removed: darwin/arm64'
 stdout '^passed$'
 exec git checkout -q none -- machinery.yaml
 exec machinery check --stage ratchet --base listed
-stdout '^  warn   ratchet: evidence platform removed: darwin/arm64: an id is proven now without a pass on it\n  warn   ratchet: evidence platform removed: linux/amd64: an id is proven now without a pass on it$'
+stdout '^  warn   ratchet: evidence platform removed: darwin/arm64: an id is now proven without being proven on it\n  warn   ratchet: evidence platform removed: linux/amd64: an id is now proven without being proven on it$'
 
 # with a critical or vital area it is an ERROR
 cp darwin-risk.yaml machinery.yaml
 cp risk.yaml design/risk.yaml
 exec mrun 1 check --stage ratchet --base listed
-stdout '^  ERROR  ratchet: evidence platform removed: linux/amd64: an id is proven now without a pass on it; the risk file has a critical or vital area \(order-shipping\)$'
+stdout '^  ERROR  ratchet: evidence platform removed: linux/amd64: an id is now proven without being proven on it; the risk file has a critical or vital area \(order-shipping\)$'
 
 -- owed-linux.yaml --
   - id: inv:paid-before-shipped
-    reason: "no pass on linux/amd64 at 0123abc"
+    reason: "no pass on linux/amd64 at SHA"
   - id: sc:customer-pays-and-the-order-ships
-    reason: "no pass on darwin/arm64, linux/amd64 at 0123abc"
+    reason: "no pass on darwin/arm64, linux/amd64 at SHA"
 -- owed-other.yaml --
   - id: inv:paid-before-shipped
-    reason: "no pass on windows/amd64 at 0123abc"
+    reason: "no pass on windows/amd64 at SHA"
   - id: inv:terminal-is-final
     reason: "not run on linux/amd64 yet"
+  - id: inv:customer-email-unique
+    reason: "no pass on linux/amd64, darwin/arm64 at SHA"
+  - id: sc:cancelled-order-refuses-payment
+    reason: "no pass on linux/amd64 at 0000000000000000000000000000000000000000"
+  - id: tc:ORDE-2e883d
+    reason: "no pass on linux/amd64, linux/amd64 at SHA"
+  - id: tc:ORDE-70d94f
+    reason: "no pass on linux/x86_64 at SHA"
+  - id: tc:ORDE-1ded14
+    reason: "no pass on linux/amd64 at SHA, by hand"
 -- risk.yaml --
 version: 1
 areas:

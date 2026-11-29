@@ -91,6 +91,11 @@ func runRun(e *Env, args []string) int {
 			}
 			return e.Fail(err)
 		}
+		if p := goTest.Platform(); p != "" { // direct mode: the platform go test builds for
+			if err := evidence.AdapterPlatform(p); err != nil {
+				return e.Usage("%v", err)
+			}
+		}
 		argv, opts.Adapter, opts.Streams = goTest.Argv, goTest, *streams
 		goTest.AllowNoStreams = *allowNone
 	}

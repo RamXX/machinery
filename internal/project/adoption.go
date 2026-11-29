@@ -180,6 +180,12 @@ func Raw(data, adoption []byte) (*Config, error) {
 	if err := dec.Decode(&cfg); err != nil {
 		return nil, Errf("%s: %s", ConfigName, cleanYAMLError(err))
 	}
+	if nullPlatforms(data) { // the key with no value is the empty list (section 2)
+		if cfg.Evidence == nil {
+			cfg.Evidence = &Evidence{}
+		}
+		cfg.Evidence.Platforms = &[]string{}
+	}
 	if adoption == nil {
 		return &cfg, nil
 	}

@@ -1,0 +1,44 @@
+# the story gate of a critical area prints the line of the judgment per platform for every kind of
+# id it judges, the cx ids of the area's formal models included (sections 10.4 and 15.6)
+fixture shop
+fixture shop-formal
+exec sh -c 'printf "backlog:\n  tool: bd\nevidence:\n  platforms: [darwin/arm64, linux/amd64]\n" >> machinery.yaml'
+exec shopformal
+exec bd init --stealth --non-interactive -p shop
+exec bd create --id shop-k1 --title 'Prove order pay' --body-file k1.txt --silent
+
+# the real model checkers run and are baselined: fv:order-payment is proven
+exec mrun 1 formal check
+gitcommit 'formal results'
+exec machinery formal baseline
+gitcommit 'formal baseline'
+exec machinery check --stage formal
+stdout '^passed$'
+
+# the story's tc id passes on both platforms, the replay of the counterexample on darwin/arm64 only
+env MACHINERY_PLATFORM=darwin/arm64
+exec machinery run -- sh e2e/orders.sh
+exec machinery run -- sh e2e/replay.sh
+env MACHINERY_PLATFORM=linux/amd64
+exec machinery run -- sh e2e/orders.sh
+env MACHINERY_PLATFORM=
+exec machinery proof --story shop-k1 --post
+env BEADS_ACTOR=verifier
+exec machinery predict shop-k1 --observation 'two concurrent pay requests both charge' --expect 'one charge'
+exec mrun 1 accept shop-k1 --verdict accept --observed 'one charge'
+stdout '^  ERROR  not on every platform: cx:order-payment:race: proven on darwin/arm64, unproven on linux/amd64: run its tests on linux/amd64 at this commit through machinery run$'
+! stdout 'unproven: cx:'
+! stdout 'tc:ORDE-2e883d'
+stdout '^failed: 1 finding\(s\)$'
+env BEADS_ACTOR=builder
+
+# the replay on linux/amd64 too: the gate passes
+env MACHINERY_PLATFORM=linux/amd64
+exec machinery run -- sh e2e/replay.sh
+env MACHINERY_PLATFORM=
+exec machinery story shop-k1
+stdout '^passed$'
+
+-- k1.txt --
+machinery:ids tc:ORDE-2e883d
+machinery:scope internal/domain/**

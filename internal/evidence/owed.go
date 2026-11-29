@@ -41,7 +41,9 @@ func Sync(p *project.Project, d *design.Design, ev *Evaluation, pruneOnly bool) 
 			if !listed[o.ID] && ev.State(o.ID) != Proven {
 				why := reason
 				if g, ok := ev.PlatformGap(o.ID); ok { // section 10.4
-					why = g.OwedReason(ev.Head)
+					if r, ok := g.OwedReason(ev.Head); ok {
+						why = r
+					}
 				}
 				out = append(out, design.OwedEntry{ID: o.ID, Reason: why})
 				res.Added++

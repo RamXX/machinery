@@ -1,42 +1,62 @@
-# a run of the adapter records its platform like any run, and under evidence.platforms its passes
-# count for the platform of their run (sections 10, 10.3 and 10.4)
+# a run of the adapter records its platform like any run: in direct mode the GOOS/GOARCH of go env,
+# where a stated platform that differs is refused; through --streams the one MACHINERY_PLATFORM
+# states. Under evidence.platforms its passes count for the platform of their run only
+# (sections 10, 10.3 and 10.4)
 fixture shop
 fixture shop-gotests
-exec sh -c 'printf "evidence:\n  platforms: [%s, wasip1/wasm]\n" "$HOSTPLATFORM" >> machinery.yaml'
+exec sh -c 'printf "evidence:\n  platforms: [%s, wasip1/wasm]\n  adapter:\n    sources:\n      - package: \"example.test/shop/stage/**\"\n        files: [\"e2e/suite/*_test.go\"]\n" "$HOSTPLATFORM" >> machinery.yaml'
 exec machinery gen
 gitinit
 
-# direct mode, no platform stated: the platform of this binary
+# direct mode, no platform stated: the GOOS/GOARCH go test builds for, this host's
 exec machinery run --adapter go-test-json -- go test -count=1 ./e2e/suite
 exec sh -c 'head -n 1 .machinery/receipts/*.jsonl'
 stdout '"platform":"'$HOSTPLATFORM'","dirty":false,'
+stdout '"GOOS":"[a-z0-9]+","GOARCH":"[a-z0-9]+"'
 ! stdout 'platform_stated'
+
+# direct mode with another platform stated: refused before anything runs, with no file written
+env MACHINERY_PLATFORM=wasip1/wasm
+exec mrun 2 run --adapter go-test-json -- go test -count=1 ./e2e/suite
+stderr '^usage: --adapter go-test-json: MACHINERY_PLATFORM states wasip1/wasm, and go env GOOS/GOARCH is '$HOSTPLATFORM': in direct mode machinery runs go test here, for that platform; unset MACHINERY_PLATFORM, or run the command through --streams$'
+! stdout .
+exec sh -c 'ls .machinery/receipts/*.jsonl | wc -l'
+stdout '^ *1$'
+# the same platform stated is accepted, and recorded as stated
+env MACHINERY_PLATFORM=$HOSTPLATFORM
+exec machinery run --adapter go-test-json -- go test -count=1 ./e2e/suite
+exec sh -c 'head -n 1 "$(ls .machinery/receipts/*.jsonl | tail -n 1)"'
+stdout '"platform":"'$HOSTPLATFORM'","platform_stated":true,"dirty":false,'
+env MACHINERY_PLATFORM=
+
+# the passes of this host prove nothing on wasip1/wasm
 exec mrun 1 verify
-stdout '^checked: 16 obligations, 0 proven, 0 partial, 5 not on every platform, 2 owed, 5 receipts$'
-stdout '^  ERROR  not on every platform: inv:paid-before-shipped: passed on '$HOSTPLATFORM'; no pass on wasip1/wasm: run its tests on wasip1/wasm at this commit through machinery run$'
-stdout '^  ERROR  not on every platform: sc:cancelled-order-refuses-payment: passed on '$HOSTPLATFORM'; no pass on wasip1/wasm: '
+stdout '^checked: 16 obligations, 0 proven, 0 partial, 5 not on every platform, 2 owed, 10 receipts$'
+stdout '^  ERROR  not on every platform: inv:paid-before-shipped: proven on '$HOSTPLATFORM', unproven on wasip1/wasm: run its tests on wasip1/wasm at this commit through machinery run$'
+stdout '^  ERROR  not on every platform: sc:cancelled-order-refuses-payment: proven on '$HOSTPLATFORM', unproven on wasip1/wasm: '
 ! stdout 'adapter: .* not counted'
 ! stdout 'unproven: inv:'
 exec machinery status
 stdout '^proven: 0  partial: 0  failed: 0  owed: 2  unproven and not owed: 14$'
-stdout '^not on every platform: 5 \(sc 2, inv 3\): no pass on wasip1/wasm \(5\)$'
+stdout '^not on every platform: 5 \(sc 2, inv 3\): not proven on wasip1/wasm \(5\)$'
 
-# the same suite with its platform stated, as a wrapper that runs it there states it
+# a wrapper that states where it ran the suite: its passes count for that platform
 env MACHINERY_PLATFORM=wasip1/wasm
-exec machinery run --adapter go-test-json -- go test -count=1 ./e2e/suite
+exec machinery run --adapter go-test-json --streams -- sh run-suite.sh
 exec sh -c 'head -n 1 "$(ls .machinery/receipts/*.jsonl | tail -n 1)"'
 stdout '"platform":"wasip1/wasm","platform_stated":true,"dirty":false,'
 exec mrun 1 verify
-stdout '^checked: 16 obligations, 5 proven, 3 by adapter at function granularity, 2 by adapter at file granularity, 0 partial, 2 owed, 10 receipts$'
-! stdout 'not on every platform'
-stdout '^  warn   platforms: '$HOSTPLATFORM' \(1 run\(s\)\), wasip1/wasm \(1 run\(s\), 1 stated\)$'
+stdout '^checked: 16 obligations, 5 proven, 3 by adapter at function granularity, 2 by adapter at file granularity, 0 partial, 1 not on every platform, 2 owed, 16 receipts$'
+! stdout 'ERROR  not on every platform'
+# the build tag faults ran in the wrapper only: the owed outage is proven there alone
+stdout '^  warn   not on every platform: fm:payment-provider-down: unproven on '$HOSTPLATFORM', proven on wasip1/wasm: '
+stdout '^  warn   platforms: '$HOSTPLATFORM' \(2 run\(s\), 1 stated\), wasip1/wasm \(1 run\(s\), 1 stated\)$'
 
 # a fail on one platform fails the id, whatever the other said
 env SHOP_EMAIL=fail
-exec mrun 1 run --adapter go-test-json -- go test -count=1 ./e2e/suite
+exec mrun 1 run --adapter go-test-json --streams -- sh run-suite.sh
 env SHOP_EMAIL=
 env MACHINERY_PLATFORM=
 exec mrun 1 verify
 stdout '^  ERROR  failed: inv:customer-email-unique \('
 ! stdout 'not on every platform: inv:customer-email-unique'
-stdout '^  warn   platforms: '$HOSTPLATFORM' \(1 run\(s\)\), wasip1/wasm \(2 run\(s\), 2 stated\)$'

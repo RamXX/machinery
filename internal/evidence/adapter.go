@@ -241,6 +241,15 @@ func (a *GoTest) checkLayout(claiming []string) error {
 	return nil
 }
 
+// Platform is the GOOS/GOARCH of go env in direct mode, the platform the run
+// records (section 10); "" with --streams, where machinery does not run go.
+func (a *GoTest) Platform() string {
+	if a.env == nil {
+		return ""
+	}
+	return a.env.GOOS + "/" + a.env.GOARCH
+}
+
 // Environment is what the run header records of the go environment
 // (section 10.3); nil with --streams, where machinery does not run go.
 func (a *GoTest) Environment() any {

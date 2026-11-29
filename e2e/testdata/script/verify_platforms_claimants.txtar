@@ -1,0 +1,126 @@
+# two claimants of one id, one that passed on darwin/arm64 and the other on linux/amd64: each
+# platform alone has one of two claimants, so the id is partly run on each and never proven; with
+# both claimants passing on each platform it is proven (section 10.4). The adapter reads the streams
+# a wrapper leaves, and MACHINERY_PLATFORM states where each run ran
+fixture shop
+fixture shop-gotests
+cp final_test.go e2e/suite/final_test.go
+cp mapped.yaml machinery.yaml
+exec machinery gen
+gitinit
+
+# without evidence.platforms the two runs together satisfy both claimants: proven
+env MACHINERY_PLATFORM=darwin/arm64
+exec machinery run --adapter go-test-json --streams -- sh -c 'go test -json -count=1 -run TestCancelIsFinal ./e2e/suite > "$MACHINERY_GO_TEST_JSON/s.json"'
+env MACHINERY_PLATFORM=linux/amd64
+exec machinery run --adapter go-test-json --streams -- sh -c 'go test -json -count=1 -run TestFinalAgain ./e2e/suite > "$MACHINERY_GO_TEST_JSON/s.json"'
+exec machinery proof --ids inv:terminal-is-final
+stdout '^not proven:\nlimits:'
+
+# with the platforms listed, the same two runs: partly run on each platform, never proven
+cp platforms.yaml machinery.yaml
+gitcommit 'list the platforms'
+env MACHINERY_PLATFORM=darwin/arm64
+exec machinery run --adapter go-test-json --streams -- sh -c 'go test -json -count=1 -run TestCancelIsFinal ./e2e/suite > "$MACHINERY_GO_TEST_JSON/s.json"'
+env MACHINERY_PLATFORM=linux/amd64
+exec machinery run --adapter go-test-json --streams -- sh -c 'go test -json -count=1 -run TestFinalAgain ./e2e/suite > "$MACHINERY_GO_TEST_JSON/s.json"'
+env MACHINERY_PLATFORM=
+exec mrun 1 verify
+stdout '^  ERROR  partly run: inv:terminal-is-final: partly run on darwin/arm64 \(1 of 2 claimants passed\), partly run on linux/amd64 \(1 of 2 claimants passed\): run the claimants without a pass on darwin/arm64, linux/amd64 at this commit, or excuse those that cannot run there in evidence\.adapter\.excused$'
+stdout '^  warn   partly run: inv:terminal-is-final: on darwin/arm64: no verdict: e2e/suite/final_test\.go::TestFinalAgain$'
+stdout '^  warn   partly run: inv:terminal-is-final: on linux/amd64: no verdict: e2e/suite/order_test\.go::TestCancelIsFinal$'
+stdout -count=1 'inv:terminal-is-final: partly run on'
+! stdout 'partly run: inv:terminal-is-final: [0-9]'
+exec machinery status
+stdout '^partly run: 1 \(inv 1\): 2 of 4 claimants passed$'
+exec mrun 1 proof --ids inv:terminal-is-final
+stdout '^  inv:terminal-is-final \(partly run: partly run on darwin/arm64 \(1 of 2 claimants passed\), partly run on linux/amd64 \(1 of 2 claimants passed\)\)$'
+exec machinery owed sync
+exec machinery owed list
+stdout '^inv:terminal-is-final  unproven at [0-9a-f]{7}$'
+exec git checkout -q -- design/owed.yaml
+
+# both claimants on each platform: proven on every listed platform, so proven
+env MACHINERY_PLATFORM=darwin/arm64
+exec machinery run --adapter go-test-json --streams -- sh -c 'go test -json -count=1 -run TestFinalAgain ./e2e/suite > "$MACHINERY_GO_TEST_JSON/s.json"'
+env MACHINERY_PLATFORM=linux/amd64
+exec machinery run --adapter go-test-json --streams -- sh -c 'go test -json -count=1 -run TestCancelIsFinal ./e2e/suite > "$MACHINERY_GO_TEST_JSON/s.json"'
+env MACHINERY_PLATFORM=
+exec machinery proof --ids inv:terminal-is-final
+stdout '^not proven:\nlimits:'
+exec mrun 1 verify
+! stdout 'inv:terminal-is-final'
+
+-- final_test.go --
+package suite
+
+import "testing"
+
+// TestFinalAgain is a second claimant of the terminal invariant.
+//
+// machinery:verifies inv:terminal-is-final
+func TestFinalAgain(t *testing.T) {
+	if final := []string{"shipped", "cancelled"}; len(final) != 2 {
+		t.Fatalf("final states: %v", final)
+	}
+}
+-- mapped.yaml --
+version: 2
+design:
+  models:
+    - design/model/shop.modelith.yaml
+  machines: design/machines
+  failure_modes: design/failure-modes.yaml
+contracts:
+  - kind: openapi
+    path: contracts/openapi.yaml
+trace:
+  code: ["internal/**/*.go"]
+  tests: ["e2e/**"]
+evidence:
+  adapter:
+    sources:
+      - package: "example.test/shop/stage/**"
+        files: ["e2e/suite/*_test.go"]
+      - package: "example.test/shop/e2e/suite"
+        files: ["e2e/suite/*_test.go"]
+constraints:
+  layers:
+    - {name: domain, paths: ["internal/domain/**"]}
+    - {name: api, paths: ["internal/api/**"]}
+  size:
+    max_file_lines: 200
+    max_func_lines: 40
+waivers:
+  - {rule: action-event, id: "act:Order.place", reason: "creation enters the initial state Pending"}
+
+-- platforms.yaml --
+version: 2
+design:
+  models:
+    - design/model/shop.modelith.yaml
+  machines: design/machines
+  failure_modes: design/failure-modes.yaml
+contracts:
+  - kind: openapi
+    path: contracts/openapi.yaml
+trace:
+  code: ["internal/**/*.go"]
+  tests: ["e2e/**"]
+evidence:
+  platforms: [linux/amd64, darwin/arm64]
+  adapter:
+    sources:
+      - package: "example.test/shop/stage/**"
+        files: ["e2e/suite/*_test.go"]
+      - package: "example.test/shop/e2e/suite"
+        files: ["e2e/suite/*_test.go"]
+constraints:
+  layers:
+    - {name: domain, paths: ["internal/domain/**"]}
+    - {name: api, paths: ["internal/api/**"]}
+  size:
+    max_file_lines: 200
+    max_func_lines: 40
+waivers:
+  - {rule: action-event, id: "act:Order.place", reason: "creation enters the initial state Pending"}

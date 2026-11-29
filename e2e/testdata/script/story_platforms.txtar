@@ -13,8 +13,8 @@ env MACHINERY_PLATFORM=darwin/arm64
 exec machinery run -- sh e2e/orders.sh
 exec mrun 1 proof --story shop-p1 --post
 exec mrun 1 story shop-p1
-stdout '^  ERROR  not on every platform: inv:paid-before-shipped: passed on darwin/arm64; no pass on linux/amd64: run its tests on linux/amd64 at this commit through machinery run$'
-! stdout 'unproven'
+stdout '^  ERROR  not on every platform: inv:paid-before-shipped: proven on darwin/arm64, unproven on linux/amd64: run its tests on linux/amd64 at this commit through machinery run$'
+! stdout 'unproven: '
 stdout '^failed: 1 finding\(s\)$'
 
 # verify --story names the ids of the story only, and counts them
