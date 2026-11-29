@@ -56,6 +56,23 @@ exec machinery waves
 stdout '^  warn   no acceptance criteria: shop-b: '
 stdout '^  warn   1 open stories outside machinery without acceptance criteria$'
 
+# the stories without acceptance criteria are sampled: the first ten by id, then how many more,
+# printed after them; --criteria names every one. The count lines print before them
+exec sh -c 'for i in 01 02 03 04 05 06 07 08 09 10 11; do bd create --id shop-s$i --title "Sample $i" -l machinery --body-file s.txt --silent || exit 1; done'
+exec machinery waves
+stdout -count=10 '^  warn   no acceptance criteria: shop-'
+stdout '^  warn   no acceptance criteria: shop-s08: [^\n]*\n  warn   no acceptance criteria: 3 more open story\(ies\) in the design.s name: machinery waves --criteria lists every one\n'
+stdout '^  warn   1 open stories outside machinery without acceptance criteria\n(  warn   [^\n]*\n)*  warn   no acceptance criteria: shop-b: '
+! stdout 'shop-s09: bd update'
+exec machinery waves --criteria
+stdout -count=13 '^  warn   no acceptance criteria: shop-'
+! stdout 'more open story'
+exec machinery waves --json --criteria
+stdout 'shop-s11: bd update'
+exec mrun 2 waves --thaw --criteria
+stderr '^usage: --thaw takes no other flag$'
+exec sh -c 'for i in 01 02 03 04 05 06 07 08 09 10 11; do bd close shop-s$i --reason sample > /dev/null || exit 1; done'
+
 # closing a story moves the ones it blocked forward
 exec bd close shop-a --reason done
 exec machinery waves
@@ -109,6 +126,10 @@ areas:
     tier: consequential
     why: "authorization: only a Clerk ships"
     ids: ["act:Order.ship", "tc:ORDE-e6d28f"]
+-- s.txt --
+A sample story in the design's name, written without acceptance criteria.
+
+machinery:ids inv:terminal-is-final
 -- a.txt --
 The pay transition with a payment method.
 machinery:ids tc:ORDE-2e883d

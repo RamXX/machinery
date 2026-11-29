@@ -86,7 +86,7 @@ func runReview(e *Env, args []string) int {
 	if in != nil {
 		planners = pm.IntakePlanners(in.Tags)
 	} else {
-		stories = pm.BuildWaves(d, all).Wave1()
+		stories = pm.BuildWaves(d, all, false).Wave1()
 		planners = pm.BacklogPlanners(all, stories)
 	}
 	me := pm.Who{Actor: c.Actor, Session: who.Session, Agent: who.Agent}

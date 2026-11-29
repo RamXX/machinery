@@ -32,7 +32,7 @@ type Waves struct {
 // BuildWaves layers the stories that are not closed, not deferred, not
 // epics, not intake items, not decisions and not questions by their blocking
 // edges.
-func BuildWaves(d *design.Design, issues []backlog.Issue) *Waves {
+func BuildWaves(d *design.Design, issues []backlog.Issue, allCriteria bool) *Waves {
 	w := &Waves{Contract: ContractOf(d), Stage: report.New("waves")}
 	s := w.Stage
 	intakes := map[string]bool{}
@@ -51,7 +51,7 @@ func BuildWaves(d *design.Design, issues []backlog.Issue) *Waves {
 		}
 	}
 	sort.Strings(ids)
-	designIDs(s, ids, open, intakes)
+	designIDs(s, ids, open, intakes, allCriteria)
 	blockers := map[string][]string{}
 	edges := 0
 	for _, id := range ids {
@@ -104,10 +104,10 @@ func BuildWaves(d *design.Design, issues []backlog.Issue) *Waves {
 // designIDs holds every story in the design's name to its ids: one labelled
 // machinery or belonging to an intake names the ids it proves, unless it is a
 // capstone. The other stories without ids are only counted. A story without
-// acceptance criteria is named when it is in the design's name and counted
-// otherwise (section 15.3).
-func designIDs(s *report.Stage, ids []string, open map[string]*backlog.Issue, intakes map[string]bool) {
-	outside, outsideNoCriteria := 0, 0
+// acceptance criteria is named when it is in the design's name, the first
+// ten unless all is set, and counted otherwise (section 15.3).
+func designIDs(s *report.Stage, ids []string, open map[string]*backlog.Issue, intakes map[string]bool, all bool) {
+	outside, outsideNoCriteria, named0, left := 0, 0, 0, 0
 	for _, id := range ids {
 		is := open[id]
 		t := backlog.ParseTags(is)
@@ -116,7 +116,12 @@ func designIDs(s *report.Stage, ids []string, open map[string]*backlog.Issue, in
 		noCriteria := strings.TrimSpace(is.Acceptance) == ""
 		if named || owned {
 			if noCriteria {
-				s.Warnf("no acceptance criteria: %s: bd update %s --acceptance \"<what is observed when it is done>\"", id, id)
+				if named0 < criteriaSample || all {
+					s.Warnf("no acceptance criteria: %s: bd update %s --acceptance \"<what is observed when it is done>\"", id, id)
+					named0++
+				} else {
+					left++
+				}
 			}
 			if !named {
 				s.Errorf("no design ids: %s: a story proves ids; a requirement starts with machinery intake new", id)
@@ -134,7 +139,15 @@ func designIDs(s *report.Stage, ids []string, open map[string]*backlog.Issue, in
 	if outsideNoCriteria > 0 {
 		s.Warnf("%d open stories outside machinery without acceptance criteria", outsideNoCriteria)
 	}
+	if left > 0 { // sorts after the story lines it follows
+		s.Findings = append(s.Findings, report.Finding{Sev: report.Warn, Key: "no acceptance criteria: \uffff",
+			Msg: fmt.Sprintf("no acceptance criteria: %d more open story(ies) in the design's name: machinery waves --criteria lists every one", left)})
+	}
 }
+
+// criteriaSample is how many stories without acceptance criteria waves
+// names without --criteria (section 15.3).
+const criteriaSample = 10
 
 func waveStory(d *design.Design, is *backlog.Issue, s *report.Stage) WaveStory {
 	t := backlog.ParseTags(is)

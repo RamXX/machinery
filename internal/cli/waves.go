@@ -20,13 +20,14 @@ func runWaves(e *Env, args []string) int {
 	asJSON := fs.Bool("json", false, "print the waves as one JSON document")
 	freeze := fs.Bool("freeze", false, "freeze the contract for the first wave")
 	thaw := fs.Bool("thaw", false, "remove the frozen wave")
+	criteria := fs.Bool("criteria", false, "name every story in the design's name without acceptance criteria, not the first ten")
 	if !e.Parse(fs, args) {
 		return 2
 	}
 	switch {
 	case fs.NArg() > 0:
 		return e.Usage("machinery waves takes no arguments")
-	case *thaw && (*freeze || *asJSON):
+	case *thaw && (*freeze || *asJSON || *criteria):
 		return e.Usage("--thaw takes no other flag")
 	}
 	p, ok := e.Project()
@@ -60,7 +61,7 @@ func runWaves(e *Env, args []string) int {
 	}
 	ctx := &stages.Context{P: p}
 	d := ctx.Design()
-	w := pm.BuildWaves(d, issues)
+	w := pm.BuildWaves(d, issues, *criteria)
 	if !*freeze {
 		if *asJSON {
 			return w.JSON(e.Stdout)

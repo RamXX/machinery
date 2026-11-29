@@ -4642,10 +4642,18 @@ Findings:
   story, one labelled `machinery` or one of an intake) whose acceptance criteria, the backlog's
   own field (`acceptance_criteria`), are empty or white space. The stories `machinery plan` and
   `machinery intake plan` create always have them; a story written by hand may not, and its
-  verifier then has only the ids to read;
-- `warn   <n> open stories outside machinery without acceptance criteria`: the stories of the
-  line before whose field is empty, counted on one line after it when there is at least one.
-  A planner grooming such a backlog reads those stories in `bd`; machinery names only its own.
+  verifier then has only the ids to read. The first ten such stories, by id, are named; when
+  more are left out,
+  `warn   no acceptance criteria: <k> more open story(ies) in the design's name: machinery waves --criteria lists every one`
+  follows them. With `--criteria` every one is named and that line does not print;
+- `warn   <n> open stories outside machinery without acceptance criteria`: the stories counted
+  by the line of those without design ids whose field is empty, on one line when there is at
+  least one. A planner grooming such a backlog reads those stories in `bd`; machinery names only
+  its own.
+
+The findings print sorted by severity and then by message, as in every stage (section 3.2): the
+count lines print before the stories without acceptance criteria, and the line of those left
+out prints after them.
 
 Two scopes overlap when they are equal or when one glob's fixed directory prefix (the path
 before its first wildcard segment) contains the other's. With no open story the stage is
@@ -4653,7 +4661,8 @@ before its first wildcard segment) contains the other's. With no open story the 
 guards against a backlog edited by other means.
 
 `--json` prints the same data as one JSON document: `{contract, design_files, waves: [{wave,
-stories: [{id, tier, title, route, scope}]}], stage}`. The exit code follows section 3.3.
+stories: [{id, tier, title, route, scope}]}], stage}`. `--criteria` combines with `--json` and
+`--freeze`, not with `--thaw`. The exit code follows section 3.3.
 
 ### 15.4 Contract freeze
 
