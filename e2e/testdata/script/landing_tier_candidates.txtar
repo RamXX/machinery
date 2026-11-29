@@ -3,8 +3,10 @@
 # 12.2 and 16.9)
 fixture shop
 cp orders_test.go.in e2e/orders_test.go
-exec sh -c 'cat abuse.yaml >> design/failure-modes.yaml'
-exec sh -c 'cat owed-abuse.yaml >> design/owed.yaml'
+exec cat design/failure-modes.yaml abuse.yaml
+cp stdout design/failure-modes.yaml
+exec cat design/owed.yaml owed-abuse.yaml
+cp stdout design/owed.yaml
 exec machinery gen
 gitinit
 exec git branch base

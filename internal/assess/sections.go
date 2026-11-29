@@ -113,18 +113,27 @@ func (a *assessment) tiers(s *section) {
 		s.lines = append(s.lines, "tiers: none declared")
 	}
 	cands := tiers.Candidates(d)
-	s.lines = append(s.lines, fmt.Sprintf("tier candidates: %d", len(cands)))
+	s.lines = append(s.lines, tiers.VocabularyLine(), fmt.Sprintf("tier candidates: %d", len(cands)))
 	list := []any{}
 	for _, c := range cands {
 		s.lines = append(s.lines, "  "+c.Line())
 		list = append(list, map[string]any{"id": c.ID, "reason": c.Evidence})
 	}
-	s.facts = map[string]any{"areas": len(d.Areas), "candidates": list, "none": d.None, "risk": rel}
+	unplaced := 0 // candidates in no area of a risk file that lists one
+	if len(d.Areas) > 0 {
+		unplaced = len(cands)
+	}
+	s.facts = map[string]any{"areas": len(d.Areas), "candidates": list, "in_no_area": unplaced, "none": d.None, "risk": rel,
+		"vocabulary": append([]string{}, tiers.Vocabulary...)}
 	if !d.HasRisk && len(cands) == 0 {
 		s.own.NotApplicable(tiers.NoCandidate)
 		return
 	}
 	s.own.Count(len(cands), "tier candidates").Count(len(d.Areas), "areas")
+	if unplaced > 0 {
+		s.own.Count(unplaced, "in no area")
+		s.own.Warnf("%s", tiers.Untiered(rel, cands))
+	}
 	if !d.HasRisk {
 		s.own.Warnf("%s", tiers.Finding(cands))
 		s.own.NotDemonstrated(tiers.Reason(len(cands)))

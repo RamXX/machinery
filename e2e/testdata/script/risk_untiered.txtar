@@ -1,0 +1,75 @@
+# Stage risk keeps the tier candidates in no area in view: a risk file that lists an area and leaves
+# a candidate out says so in one warn line, and never fails on it (docs/formats.md sections 23 and
+# 23.5, rule untiered)
+fixture shop
+cp machinery-risk.yaml machinery.yaml
+exec cat design/failure-modes.yaml abuse.yaml
+cp stdout design/failure-modes.yaml
+
+# an area holds the only candidate: nothing is in no area, and there is no line
+cp holds.yaml design/risk.yaml
+exec machinery lint --stage risk
+! stdout 'in no area'
+stdout '^passed$'
+
+# an area that leaves it out: one warn line names it with its evidence, and the stage passes
+cp leaves.yaml design/risk.yaml
+exec machinery lint --stage risk
+stdout -count=1 'in no area'
+stdout '^  warn   design/risk\.yaml: 1 tier candidate\(s\) in no area: fm:ship-by-non-clerk \(failure mode of kind abuse\); place each in an area, or leave it routine \(machinery assess lists them\)$'
+stdout '^passed$'
+exec mrun 0 check --stage risk --stage formal
+stdout '^machinery check: 1 passed, 0 failed, 0 not demonstrated, 1 not applicable$'
+
+# the statement that no area is tiered leaves every candidate routine on purpose: no line
+cp none.yaml design/risk.yaml
+exec machinery lint --stage risk
+! stdout 'in no area'
+
+-- abuse.yaml --
+  - id: ship-by-non-clerk
+    kind: abuse
+    subject: act:Order.ship
+    failure: "A caller who is not a Clerk asks to ship an order."
+    required: refuse
+    behavior: "The request is refused with FORBIDDEN and the order does not change."
+-- machinery-risk.yaml --
+version: 2
+design:
+  models:
+    - design/model/shop.modelith.yaml
+  machines: design/machines
+  failure_modes: design/failure-modes.yaml
+  risk: design/risk.yaml
+contracts:
+  - kind: openapi
+    path: contracts/openapi.yaml
+trace:
+  code: ["internal/**/*.go"]
+  tests: ["e2e/**"]
+constraints:
+  layers:
+    - {name: domain, paths: ["internal/domain/**"]}
+    - {name: api, paths: ["internal/api/**"]}
+  size:
+    max_file_lines: 200
+    max_func_lines: 40
+waivers:
+  - {rule: action-event, id: "act:Order.place", reason: "creation enters the initial state Pending"}
+-- holds.yaml --
+version: 1
+areas:
+  - name: shipping-permission
+    tier: consequential
+    why: "authorization: only a Clerk ships"
+    ids: ["act:Order.ship", "fm:ship-by-non-clerk"]
+-- leaves.yaml --
+version: 1
+areas:
+  - name: shipping
+    tier: consequential
+    why: "a wrong shipment costs a return"
+    ids: ["inv:paid-before-shipped"]
+-- none.yaml --
+version: 1
+none: "an order desk for one shop"

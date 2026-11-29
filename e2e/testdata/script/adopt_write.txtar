@@ -66,12 +66,12 @@ adopt: wrote 3 file(s)
   machinery.yaml
 gate: from now on the project's own check runs this line; machinery status says when no check is recorded at HEAD:
   machinery check
-tiers: no tier declared and machinery assess finds 0 tier candidate(s); declare the areas in a risk file named by design.risk, or state in it that no area is tiered (none: "<why>")
+tiers: no tier declared and machinery assess finds 0 tier candidate(s); add design.risk: design/risk.yaml to machinery.yaml and write that file with version: 1 and the areas (docs/formats.md section 23), or with version: 1 and none: "<why no area is tiered>"
 -- want-wrote-nothing.txt --
 adopt: wrote 0 file(s)
 gate: from now on the project's own check runs this line; machinery status says when no check is recorded at HEAD:
   machinery check
-tiers: no tier declared and machinery assess finds 0 tier candidate(s); declare the areas in a risk file named by design.risk, or state in it that no area is tiered (none: "<why>")
+tiers: no tier declared and machinery assess finds 0 tier candidate(s); add design.risk: design/risk.yaml to machinery.yaml and write that file with version: 1 and the areas (docs/formats.md section 23), or with version: 1 and none: "<why no area is tiered>"
 -- want-machinery.yaml --
 version: 2
 scope:

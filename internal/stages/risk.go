@@ -3,6 +3,7 @@ package stages
 import (
 	"github.com/RamXX/machinery/v2/internal/design"
 	"github.com/RamXX/machinery/v2/internal/report"
+	"github.com/RamXX/machinery/v2/internal/tiers"
 )
 
 func init() { Bind("risk", Risk) }
@@ -77,6 +78,11 @@ func Risk(ctx *Context) *report.Stage {
 		}
 		if len(d.NotVital) > 0 {
 			s.Count(len(d.NotVital), "dismissals")
+		}
+		if len(d.Areas) > 0 { // rule untiered: candidates in no area stay in view (section 23)
+			if cands := tiers.Candidates(d); len(cands) > 0 {
+				s.Warnf("%s", tiers.Untiered(rel, cands))
+			}
 		}
 	}
 	if d.HasStatus {

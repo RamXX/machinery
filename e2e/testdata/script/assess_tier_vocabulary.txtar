@@ -1,0 +1,76 @@
+# The tier vocabulary, word by word (docs/formats.md section 23.5): one invariant per word, each a
+# candidate that names its word, one that names none, and the vocabulary printed whole, so that a
+# word added or removed fails here
+mkdir proj/design/model
+cp machinery.yaml proj/machinery.yaml
+cp words.modelith.yaml proj/design/model/words.modelith.yaml
+cd proj
+gitinit
+cd $WORK
+
+exec machinery -C proj assess --out out
+stdout '^tiers: not demonstrated: no tier declared and the design has 17 tier candidate\(s\); machinery assess lists them; checked: 17 tier candidates, 0 areas$'
+cmp out/stages/tiers.txt want-tiers.txt
+grep '"vocabulary": \[\n +"access",\n +"audit",\n +"authentic",\n +"authoriz",\n +"balance",\n +"encrypt",\n +"erasure",\n +"key",\n +"ledger",\n +"payment",\n +"permission",\n +"retention",\n +"role",\n +"secret",\n +"signature",\n +"tenant",\n +"visib"\n +\]' out/report.json
+
+-- machinery.yaml --
+version: 2
+design:
+  models:
+    - design/model/words.modelith.yaml
+-- words.modelith.yaml --
+kind: DomainModel
+version: v1
+title: Words
+description: >
+  One invariant per word of the tier vocabulary, and one that names none.
+
+entities:
+  Item:
+    definition: >
+      A thing the invariants are about.
+
+invariants:
+  - {id: access-checked, statement: "One invariant per word of the vocabulary."}
+  - {id: audit-kept, statement: "One invariant per word of the vocabulary."}
+  - {id: authenticated-first, statement: "One invariant per word of the vocabulary."}
+  - {id: authorized-only, statement: "One invariant per word of the vocabulary."}
+  - {id: balance-positive, statement: "One invariant per word of the vocabulary."}
+  - {id: encrypted-at-rest, statement: "One invariant per word of the vocabulary."}
+  - {id: erasure-complete, statement: "One invariant per word of the vocabulary."}
+  - {id: keys-rotated, statement: "One invariant per word of the vocabulary."}
+  - {id: ledger-closed, statement: "One invariant per word of the vocabulary."}
+  - {id: payments-settled, statement: "One invariant per word of the vocabulary."}
+  - {id: permissions-checked, statement: "One invariant per word of the vocabulary."}
+  - {id: retention-kept, statement: "One invariant per word of the vocabulary."}
+  - {id: roles-assigned, statement: "One invariant per word of the vocabulary."}
+  - {id: secrets-hidden, statement: "One invariant per word of the vocabulary."}
+  - {id: signatures-valid, statement: "One invariant per word of the vocabulary."}
+  - {id: tenants-apart, statement: "One invariant per word of the vocabulary."}
+  - {id: visible-to-owner, statement: "One invariant per word of the vocabulary."}
+  - {id: shipped-once, statement: "An item ships once; its audit and its payment are kept elsewhere."}
+-- want-tiers.txt --
+tiers: none declared
+tier vocabulary: access, audit, authentic, authoriz, balance, encrypt, erasure, key, ledger, payment, permission, retention, role, secret, signature, tenant, visib (17 words)
+tier candidates: 17
+  inv:access-checked  invariant access-checked matches "access"
+  inv:audit-kept  invariant audit-kept matches "audit"
+  inv:authenticated-first  invariant authenticated-first matches "authentic"
+  inv:authorized-only  invariant authorized-only matches "authoriz"
+  inv:balance-positive  invariant balance-positive matches "balance"
+  inv:encrypted-at-rest  invariant encrypted-at-rest matches "encrypt"
+  inv:erasure-complete  invariant erasure-complete matches "erasure"
+  inv:keys-rotated  invariant keys-rotated matches "key"
+  inv:ledger-closed  invariant ledger-closed matches "ledger"
+  inv:payments-settled  invariant payments-settled matches "payment"
+  inv:permissions-checked  invariant permissions-checked matches "permission"
+  inv:retention-kept  invariant retention-kept matches "retention"
+  inv:roles-assigned  invariant roles-assigned matches "role"
+  inv:secrets-hidden  invariant secrets-hidden matches "secret"
+  inv:signatures-valid  invariant signatures-valid matches "signature"
+  inv:tenants-apart  invariant tenants-apart matches "tenant"
+  inv:visible-to-owner  invariant visible-to-owner matches "visib"
+== tiers ==
+checked: 17 tier candidates, 0 areas
+  warn   no tier declared: 17 tier candidate(s): inv:access-checked (invariant access-checked matches "access"), inv:audit-kept (invariant audit-kept matches "audit"), inv:authenticated-first (invariant authenticated-first matches "authentic") and 14 more; add design.risk: design/risk.yaml to machinery.yaml and write that file with version: 1 and the areas (docs/formats.md section 23), or with version: 1 and none: "<why no area is tiered>"
+not demonstrated: no tier declared and the design has 17 tier candidate(s); machinery assess lists them

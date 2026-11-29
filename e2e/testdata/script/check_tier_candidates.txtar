@@ -10,9 +10,10 @@ exec machinery check --stage formal
 stdout '^not applicable: no formal model and no critical area$'
 
 # an abuse case is a candidate: the stage is not demonstrated, and check exits 1
-exec sh -c 'cat abuse.yaml >> design/failure-modes.yaml'
+exec cat design/failure-modes.yaml abuse.yaml
+cp stdout design/failure-modes.yaml
 exec mrun 1 check --stage formal
-stdout '^== formal ==\nchecked: 1 tier candidates\n  warn   no tier declared: 1 tier candidate\(s\): fm:ship-by-non-clerk \(failure mode of kind abuse\); declare their areas in a risk file named by design\.risk, or state in it that no area is tiered \(none: "<why>"\)\nnot demonstrated: no tier declared and the design has 1 tier candidate\(s\); machinery assess lists them$'
+stdout '^== formal ==\nchecked: 1 tier candidates\n  warn   no tier declared: 1 tier candidate\(s\): fm:ship-by-non-clerk \(failure mode of kind abuse\); add design\.risk: design/risk\.yaml to machinery\.yaml and write that file with version: 1 and the areas \(docs/formats\.md section 23\), or with version: 1 and none: "<why no area is tiered>"\nnot demonstrated: no tier declared and the design has 1 tier candidate\(s\); machinery assess lists them$'
 stdout '^machinery check: 0 passed, 0 failed, 1 not demonstrated, 0 not applicable$'
 exec machinery checks
 stdout '^formal +applicable$'
@@ -32,7 +33,7 @@ fixture vault vault
 cd vault
 exec mrun 1 check --stage formal
 stdout '^checked: 12 tier candidates$'
-stdout '^  warn   no tier declared: 12 tier candidate\(s\): act:Admin\.revoke \(entity Admin matches "role"\), act:AuditEntry\.append \(entity AuditEntry matches "audit"\), act:Document\.grantAccess \(action grantAccess matches "access"\) and 9 more; declare their areas in a risk file named by design\.risk, or state in it that no area is tiered \(none: "<why>"\)$'
+stdout '^  warn   no tier declared: 12 tier candidate\(s\): act:Admin\.revoke \(entity Admin matches "role" through its supertype Role\), act:AuditEntry\.append \(entity AuditEntry matches "audit"\), act:Document\.grantAccess \(action grantAccess matches "access"\) and 9 more; add design\.risk: design/risk\.yaml to machinery\.yaml and write that file with version: 1 and the areas \(docs/formats\.md section 23\), or with version: 1 and none: "<why no area is tiered>"$'
 stdout '^not demonstrated: no tier declared and the design has 12 tier candidate\(s\); machinery assess lists them$'
 
 -- abuse.yaml --

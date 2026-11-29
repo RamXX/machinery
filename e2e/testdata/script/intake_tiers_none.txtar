@@ -8,10 +8,13 @@ gitinit
 exec bd init --stealth --non-interactive -p shop
 
 exec machinery intake new 'Ship a paid order' --intent 'A Clerk ships a paid order; it ends Shipped and the customer is told'
-exec sh -c '. ./lib.sh; mrun 1 intake status $(sid "Ship a paid order")'
+exec sh status.sh
 stdout '^  tiers           done     design/risk\.yaml states that no area is tiered: every new id is routine$'
 ! stdout 'no design.risk configured'
 
+-- status.sh --
+. ./lib.sh
+mrun 1 intake status $(sid "Ship a paid order")
 -- lib.sh --
 # sid <title>: the id of the item with that title
 sid() {

@@ -58,14 +58,15 @@ func Candidates(d *design.Design) []Candidate {
 		}
 	}
 	for _, e := range entities { // entity
-		w := match(e.Name)
-		if w == "" && e.SubtypeOf != "" {
-			w = match(e.SubtypeOf)
+		ev := ""
+		if w := match(e.Name); w != "" {
+			ev = fmt.Sprintf("entity %s matches %q", e.Name, w)
+		} else if w := match(e.SubtypeOf); e.SubtypeOf != "" && w != "" {
+			ev = fmt.Sprintf("entity %s matches %q through its supertype %s", e.Name, w, e.SubtypeOf)
 		}
-		if w == "" {
+		if ev == "" {
 			continue
 		}
-		ev := fmt.Sprintf("entity %s matches %q", e.Name, w)
 		for _, a := range e.Actions {
 			add(design.ActID(e.Name, a.Name), ev)
 		}
@@ -130,13 +131,16 @@ func match(name string) string {
 	return ""
 }
 
-// shown is how many candidates the finding of stage formal names.
+// shown is how many candidates a finding names.
 const shown = 3
 
-// Finding is the warn line of stage formal without a tier declaration
-// (section 16.9): the count, the first candidates with their evidence and
-// the two remedies.
-func Finding(cands []Candidate) string {
+// remedy is the two ways to declare tiers, each spelled out to the smallest
+// file that satisfies it (sections 16.9 and 17.2).
+const remedy = `add design.risk: design/risk.yaml to machinery.yaml and write that file with version: 1 and the areas (docs/formats.md section 23), or with version: 1 and none: "<why no area is tiered>"`
+
+// list names the first candidates with their evidence, and how many more
+// there are.
+func list(cands []Candidate) string {
 	var parts []string
 	for i, c := range cands {
 		if i == shown {
@@ -144,11 +148,30 @@ func Finding(cands []Candidate) string {
 		}
 		parts = append(parts, c.ID+" ("+c.Evidence+")")
 	}
-	list := strings.Join(parts, ", ")
+	l := strings.Join(parts, ", ")
 	if len(cands) > shown {
-		list += fmt.Sprintf(" and %d more", len(cands)-shown)
+		l += fmt.Sprintf(" and %d more", len(cands)-shown)
 	}
-	return fmt.Sprintf("no tier declared: %d tier candidate(s): %s; declare their areas in a risk file named by design.risk, or state in it that no area is tiered (none: \"<why>\")", len(cands), list)
+	return l
+}
+
+// Finding is the warn line of stage formal without a tier declaration
+// (section 16.9): the count, the first candidates with their evidence and
+// the two remedies.
+func Finding(cands []Candidate) string {
+	return fmt.Sprintf("no tier declared: %d tier candidate(s): %s; %s", len(cands), list(cands), remedy)
+}
+
+// Untiered is the warn line of stage risk for the candidates in no area of
+// a risk file that lists an area (section 23, rule untiered).
+func Untiered(riskFile string, cands []Candidate) string {
+	return fmt.Sprintf("%s: %d tier candidate(s) in no area: %s; place each in an area, or leave it routine (machinery assess lists them)", riskFile, len(cands), list(cands))
+}
+
+// VocabularyLine is the line of the section tiers of assess that shows the
+// vocabulary (section 18.3).
+func VocabularyLine() string {
+	return fmt.Sprintf("tier vocabulary: %s (%d words)", strings.Join(Vocabulary, ", "), len(Vocabulary))
 }
 
 // Reason is why stage formal is not demonstrated without a tier
@@ -164,5 +187,5 @@ const NoCandidate = "no tier declared and no tier candidate"
 // AdoptLine is the last line of machinery adopt --write in a project
 // without design.risk (section 17.2).
 func AdoptLine(n int) string {
-	return fmt.Sprintf("tiers: no tier declared and machinery assess finds %d tier candidate(s); declare the areas in a risk file named by design.risk, or state in it that no area is tiered (none: \"<why>\")", n)
+	return fmt.Sprintf("tiers: no tier declared and machinery assess finds %d tier candidate(s); %s", n, remedy)
 }

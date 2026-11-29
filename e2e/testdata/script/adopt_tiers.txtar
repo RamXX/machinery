@@ -2,7 +2,8 @@
 # the design has and where tiers are declared (docs/formats.md section 17.2)
 fixture shop proj
 cd proj
-exec sh -c 'cat ../abuse.yaml >> design/failure-modes.yaml'
+exec cat design/failure-modes.yaml ../abuse.yaml
+cp stdout design/failure-modes.yaml
 gitinit
 
 # the dry run says nothing about tiers
@@ -11,9 +12,9 @@ exec machinery adopt
 
 # --write ends, after the gate, with the count of the candidates and the two remedies
 exec machinery adopt --write
-stdout '^gate: from now on the project''s own check runs this line; machinery status says when no check is recorded at HEAD:\n  machinery check\ntiers: no tier declared and machinery assess finds 1 tier candidate\(s\); declare the areas in a risk file named by design\.risk, or state in it that no area is tiered \(none: "<why>"\)\n\z'
+stdout '^gate: from now on the project''s own check runs this line; machinery status says when no check is recorded at HEAD:\n  machinery check\ntiers: no tier declared and machinery assess finds 1 tier candidate\(s\); add design\.risk: design/risk\.yaml to machinery\.yaml and write that file with version: 1 and the areas \(docs/formats\.md section 23\), or with version: 1 and none: "<why no area is tiered>"\n\z'
 ! exists design/risk.yaml
-! stdout 'design/risk'
+! stdout '^  design/risk'
 
 # what it points at: after adoption, stage formal is not demonstrated until the project decides
 gitcommit 'adopt'
