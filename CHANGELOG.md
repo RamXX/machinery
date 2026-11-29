@@ -169,16 +169,20 @@ Notable changes to machinery, newest first. v1, the 0.x releases, keeps its hist
 
 ### Backlog
 
-- A closed story whose latest accept verdict is void at HEAD, by the rule the story gate uses, is
-  seen without running the gate: `machinery status` prints
-  `closed, acceptance void at HEAD: <n> (<id>, <id>, <id> and <k> more)`, stage `intake` of
-  `machinery check` one warning with the same count, and `status --voided` one line per story
-  with the commit, the actor and why. Only verdicts for a commit HEAD descends from are judged,
-  so a squashed or rebased history does not report every story it ever closed; the judgment
-  reads the backlog once and git twice, whatever the number of stories. With `--no-backlog` or
-  `MACHINERY_NO_BACKLOG=1` nothing is judged and `backlog: not read` says so; `--voided` is
-  refused there. Stage `intake` is not applicable only without an open intake item and without a
-  closed story accepted in the history of HEAD.
+- A closed story whose acceptance the story gate would not count at HEAD is seen without running
+  the gate: `machinery status` prints `closed, acceptance void at HEAD: <n> (<id>, <id>, <id> and
+  <k> more)`, and `closed without acceptance: <n> (...)` for those closed with no accept verdict;
+  stage `intake` of `machinery check` warns with the same counts, and `status --voided` lists each
+  story with the commit, the actor and the gate's reason. Only stories whose tier asks for a
+  verifier are judged, by the gate's own rule, so routine stories are never reported; a verdict for
+  a commit HEAD does not descend from is passed over, so a squashed or rebased history does not
+  report every story it ever closed. The judgment reads the backlog once and runs at most three git
+  commands, whatever the number of stories. With `--no-backlog` or `MACHINERY_NO_BACKLOG=1` nothing
+  is judged and `backlog: not read` says so; `--voided` is refused there, and a git command that
+  fails stops `status` and fails stage `intake`.
+- The commit of a proof, prediction or verdict line is what git resolves its value to, a full or
+  short sha in either case or an expression such as `HEAD~1`, for the gate and for `status`
+  alike; a value that names no object, several, or no commit counts for nothing and says so.
 - The contract states a limit of the gate: the proof, prediction and verdict lines are backlog
   text, so whoever can write the backlog can write them by hand; the evidence they cannot fake
   still needs receipts made by `machinery run`.
