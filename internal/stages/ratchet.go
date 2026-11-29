@@ -155,6 +155,7 @@ func Ratchet(ctx *Context) *report.Stage {
 		}
 	}
 	tiered := ratchetTiers(s, d, base, lowered, inv)
+	ratchetDeclaration(s, d, base, ref)
 	vital := ratchetVital(s, d, base, lowered, inv)
 
 	// baseline-grew
@@ -266,10 +267,12 @@ func show(s *report.Stage, root, ref, rel string) ([]byte, bool) {
 	return data, ok
 }
 
-// baseRisk is the risk file at the base: its areas and its dismissals.
+// baseRisk is the risk file at the base: its areas, its dismissals, and
+// whether it stated that no area is tiered.
 type baseRisk struct {
 	areas    []design.Area
 	notVital []design.Dismissal
+	none     bool
 }
 
 // loadBaseRisk reads the risk file of the base; empty when it had none.
@@ -282,7 +285,8 @@ func loadBaseRisk(s *report.Stage, bp *project.Project, ref string) baseRisk {
 		return baseRisk{}
 	}
 	areas, _, _ := design.ParseRisk(bp.Cfg.Design.Risk, data)
-	return baseRisk{areas: areas, notVital: design.ParseNotVital(data)}
+	_, none := design.ParseNone(data)
+	return baseRisk{areas: areas, notVital: design.ParseNotVital(data), none: none}
 }
 
 // baseIDs lists the obligations and actions of the base, sorted.
@@ -333,6 +337,22 @@ func ratchetTiers(s *report.Stage, d *design.Design, base baseRisk, lowered []de
 		}
 	}
 	return tiered
+}
+
+// ratchetDeclaration is rule tiers-weakened (section 11.3): the base declared
+// its tiers, by areas or by the statement that no area is tiered, and the
+// project declares less now. Areas replaced by the statement are reported
+// with its reason; the ids that lose a tier are rule tier-lowered's.
+func ratchetDeclaration(s *report.Stage, d *design.Design, base baseRisk, ref string) {
+	switch {
+	case len(d.Areas) > 0:
+	case len(base.areas) > 0 && d.HasNone:
+		s.Warnf("ratchet: tiers weakened: %d area(s) declared at %s, and %s states now that no area is tiered (%s)", len(base.areas), ref, d.P.Cfg.Design.Risk, d.None)
+	case len(base.areas) > 0:
+		s.Errorf("ratchet: tiers weakened: %d area(s) declared at %s and no tier declaration now; declare the areas again, or state in the risk file that no area is tiered (none: \"<why>\")", len(base.areas), ref)
+	case base.none && !d.HasNone:
+		s.Errorf("ratchet: tiers weakened: the statement at %s that no area is tiered is gone and nothing replaces it; restore it, or declare the areas", ref)
+	}
 }
 
 // ratchetBaselines compares the arch and tests baselines with the base's and

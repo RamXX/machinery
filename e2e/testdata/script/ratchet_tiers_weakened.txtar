@@ -1,0 +1,101 @@
+# The ratchet holds a tier declaration: removing it, or replacing the areas with the statement that
+# no area is tiered, is a weakening (docs/formats.md section 11.3, rule tiers-weakened)
+fixture shop
+cp machinery.yaml machinery-plain.yaml
+cp machinery-risk.yaml machinery.yaml
+cp areas.yaml design/risk.yaml
+exec machinery gen
+gitinit
+exec git branch base
+
+# nothing changed: it passes, and the checked line counts what it counted before
+exec mrun 0 check --stage ratchet --base base
+stdout '^checked: 16 obligations, 1 scope globs, 1 tiered ids, 0 baseline entries$'
+stdout '^passed$'
+
+# the areas replaced by the statement: a warn that carries its reason, and every id that loses its
+# tier is a tier-lowered finding all the same
+cp none.yaml design/risk.yaml
+exec mrun 1 check --stage ratchet --base base
+stdout '^  ERROR  ratchet: tier lowered: inv:paid-before-shipped consequential -> routine; record it under lowered: in the risk file with a reason$'
+stdout '^  warn   ratchet: tiers weakened: 1 area\(s\) declared at base, and design/risk\.yaml states now that no area is tiered \(an order desk for one shop: a wrong order is seen at the counter and undone there\)$'
+stdout '^failed: 1 finding\(s\)$'
+
+# with the lowering recorded it passes, and both lines say why
+cp none-lowered.yaml design/risk.yaml
+exec mrun 0 check --stage ratchet --base base
+stdout '^  warn   ratchet: tier lowered: inv:paid-before-shipped consequential -> routine \(the counter undoes a wrong shipment\)$'
+stdout '^  warn   ratchet: tiers weakened: 1 area\(s\) declared at base, and design/risk\.yaml states now that no area is tiered \(an order desk for one shop: a wrong order is seen at the counter and undone there\)$'
+stdout '^passed$'
+
+# a risk file that lists no area and states nothing declares no tier
+cp empty.yaml design/risk.yaml
+exec mrun 1 check --stage ratchet --base base
+stdout '^  ERROR  ratchet: tiers weakened: 1 area\(s\) declared at base and no tier declaration now; declare the areas again, or state in the risk file that no area is tiered \(none: "<why>"\)$'
+
+# design.risk removed: the same error, beside the stage it disables
+cp machinery-plain.yaml machinery.yaml
+rm design/risk.yaml
+exec mrun 1 check --stage ratchet --base base
+stdout '^  ERROR  ratchet: tiers weakened: 1 area\(s\) declared at base and no tier declaration now; '
+stdout '^  ERROR  ratchet: stage disabled: risk applied at base and design.risk is gone now$'
+
+# a base that stated that no area is tiered: the statement kept passes, areas in its place are a
+# strengthening, and nothing in its place is an error
+cp machinery-risk.yaml machinery.yaml
+cp none.yaml design/risk.yaml
+gitcommit 'no area is tiered'
+exec git branch none-base
+exec mrun 0 check --stage ratchet --base none-base
+! stdout 'tiers weakened'
+stdout '^passed$'
+cp areas.yaml design/risk.yaml
+exec mrun 0 check --stage ratchet --base none-base
+! stdout 'tiers weakened'
+stdout '^passed$'
+cp machinery-plain.yaml machinery.yaml
+rm design/risk.yaml
+exec mrun 1 check --stage ratchet --base none-base
+stdout '^  ERROR  ratchet: tiers weakened: the statement at none-base that no area is tiered is gone and nothing replaces it; restore it, or declare the areas$'
+
+-- machinery-risk.yaml --
+version: 2
+design:
+  models:
+    - design/model/shop.modelith.yaml
+  machines: design/machines
+  failure_modes: design/failure-modes.yaml
+  risk: design/risk.yaml
+contracts:
+  - kind: openapi
+    path: contracts/openapi.yaml
+trace:
+  code: ["internal/**/*.go"]
+  tests: ["e2e/**"]
+constraints:
+  layers:
+    - {name: domain, paths: ["internal/domain/**"]}
+    - {name: api, paths: ["internal/api/**"]}
+  size:
+    max_file_lines: 200
+    max_func_lines: 40
+waivers:
+  - {rule: action-event, id: "act:Order.place", reason: "creation enters the initial state Pending"}
+-- areas.yaml --
+version: 1
+areas:
+  - name: shipping
+    tier: consequential
+    why: "a wrong shipment costs a return"
+    ids: ["inv:paid-before-shipped"]
+-- none.yaml --
+version: 1
+none: "an order desk for one shop: a wrong order is seen at the counter and undone there"
+-- none-lowered.yaml --
+version: 1
+none: "an order desk for one shop: a wrong order is seen at the counter and undone there"
+lowered:
+  - {ids: ["inv:paid-before-shipped"], from: consequential, reason: "the counter undoes a wrong shipment"}
+-- empty.yaml --
+version: 1
+areas: []
