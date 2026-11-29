@@ -1,0 +1,70 @@
+# landing: a design with a tier candidate and no tier declaration does not land. Stage formal is
+# not demonstrated, which blocks check, and the landing stops there (docs/formats.md sections 3.3,
+# 12.2 and 16.9)
+fixture shop
+cp orders_test.go.in e2e/orders_test.go
+exec sh -c 'cat abuse.yaml >> design/failure-modes.yaml'
+exec sh -c 'cat owed-abuse.yaml >> design/owed.yaml'
+exec machinery gen
+gitinit
+exec git branch base
+
+exec mrun 1 landing --base base -- sh e2e/orders.sh
+stdout '^== formal ==\nchecked: 1 tier candidates\n  warn   no tier declared: 1 tier candidate\(s\): fm:ship-by-non-clerk \(failure mode of kind abuse\); '
+stdout '^not demonstrated: no tier declared and the design has 1 tier candidate\(s\); machinery assess lists them$'
+stdout '^machinery check: 11 passed, 0 failed, 1 not demonstrated, 5 not applicable$'
+! stdout '== verify =='
+stdout '^landing: failed at [0-9a-f]{7} \(attempt 1, fix-forward 0 of 2\)$'
+grep '"stages": \[\n    "formal"\n  \]' .git/machinery/red.json
+
+# the statement that no area is tiered is the decision the stage asked for: the landing passes
+cp machinery-risk.yaml machinery.yaml
+cp none.yaml design/risk.yaml
+gitcommit 'no area is tiered'
+exec mrun 0 landing --base base --repair -- sh e2e/orders.sh
+stdout '^== formal ==\nnot applicable: design/risk\.yaml states that no area is tiered: an order desk for one shop: a wrong order is seen at the counter and undone there$'
+stdout '^landing: passed at [0-9a-f]{7} \(attempt 2, fix-forward 1 of 2\)$'
+! exists .git/machinery/red.json
+
+-- orders_test.go.in --
+package e2e
+
+import "testing"
+
+func TestOrders(t *testing.T) {}
+-- abuse.yaml --
+  - id: ship-by-non-clerk
+    kind: abuse
+    subject: act:Order.ship
+    failure: "A caller who is not a Clerk asks to ship an order."
+    required: refuse
+    behavior: "The request is refused with FORBIDDEN and the order does not change."
+-- owed-abuse.yaml --
+  - id: fm:ship-by-non-clerk
+    reason: "no test asks to ship as a customer yet"
+-- machinery-risk.yaml --
+version: 2
+design:
+  models:
+    - design/model/shop.modelith.yaml
+  machines: design/machines
+  failure_modes: design/failure-modes.yaml
+  risk: design/risk.yaml
+contracts:
+  - kind: openapi
+    path: contracts/openapi.yaml
+trace:
+  code: ["internal/**/*.go"]
+  tests: ["e2e/**"]
+constraints:
+  layers:
+    - {name: domain, paths: ["internal/domain/**"]}
+    - {name: api, paths: ["internal/api/**"]}
+  size:
+    max_file_lines: 200
+    max_func_lines: 40
+waivers:
+  - {rule: action-event, id: "act:Order.place", reason: "creation enters the initial state Pending"}
+-- none.yaml --
+version: 1
+none: "an order desk for one shop: a wrong order is seen at the counter and undone there"

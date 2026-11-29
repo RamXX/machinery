@@ -325,6 +325,8 @@ func (ds *DesignState) tiers(st *IntakeStatus) Step {
 	var s Step
 	risk := ds.stage("risk")
 	switch {
+	case ds.D.HasNone && (risk == nil || risk.Outcome() == report.NotApplicable):
+		s = stepDone(name, ds.D.P.Cfg.Design.Risk+" states that no area is tiered: every new id is routine")
 	case risk == nil || risk.Outcome() == report.NotApplicable:
 		s = stepDone(name, "no design.risk configured: every new id is routine")
 	case risk.Outcome() == report.Passed:

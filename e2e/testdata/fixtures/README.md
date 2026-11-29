@@ -148,9 +148,31 @@ without converting anything. Generated files are not part of the fixture.
   subject-less (`no_subject`). `fm:risk-4` is owed.
 - `internal/desk/desk.go` and `e2e/loans.sh` claim every id through the markers `Implements:`,
   `Checks:`, `Proves:` and `Scenario:`.
+- `design/risk.yaml` states that no area is tiered (`none:`, docs/formats.md section 23). The
+  design has 4 tier candidates (the abuse case `fm:risk-1` and the three transitions that
+  require a Librarian or a Member), so without the statement stage `formal` would not be
+  demonstrated; the scripts that use this fixture are not about tiers.
 
 Counts the scripts rely on: 19 obligations (11 cases, 2 invariants, 2 scenarios, 4 failure
 modes), 3 act ids; `machinery check` passes.
+
+## `vault`
+
+A design with no risk file whose names and declared keys carry every signal of docs/formats.md
+section 23.5, and some that only look like one. Generated files are not part of the fixture.
+
+- `design/model/vault.modelith.yaml`: entities `Member` (actions `join`, `parole`), `Document`
+  (`open`, `share`, `grantAccess`; invariants `retention-honoured`, `shared-once`), `AuditEntry`
+  (`append`; invariant `entries-never-change`), `Role` (`assignRole`) and `Admin`, a `subtypeOf`
+  `Role` (`revoke`); the model invariant `ledger-balances`. Definitions and statements mention
+  permission and audit, which no rule reads.
+- `design/machines/Document.machine.json`: machine `document` (tag `DOCU`), the lifecycle of
+  `Document`: `share` requires a `Member`, `grantAccess` an `Owner` or a `Clerk`, `open` only
+  `system/indexer`; `share_refused` is a refusal event, handled in `Shared` and ignored in `Draft`.
+- `design/failure-modes.yaml`: `share-by-stranger` (kind `abuse`) and `audit-store-down` (a fault).
+
+Counts the scripts rely on: 12 tier candidates; the first three, sorted, are
+`act:Admin.revoke`, `act:AuditEntry.append` and `act:Document.grantAccess`.
 
 ## `brownfield`
 

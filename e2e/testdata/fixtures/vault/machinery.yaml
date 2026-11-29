@@ -1,0 +1,6 @@
+version: 2
+design:
+  models:
+    - design/model/vault.modelith.yaml
+  machines: design/machines
+  failure_modes: design/failure-modes.yaml

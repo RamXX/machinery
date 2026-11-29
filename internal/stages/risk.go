@@ -83,6 +83,9 @@ func Risk(ctx *Context) *report.Stage {
 		s.Count(len(d.WithStatus(design.Proposed)), "proposed ids").Count(len(d.WithStatus(design.Retired)), "retired ids")
 	}
 	if len(d.Areas) == 0 && d.StatusList.Entries() == 0 && s.Blocking() == 0 {
+		if d.HasNone { // the risk file states that no area is tiered (section 23)
+			return s.NotApplicable(d.NoneLine())
+		}
 		s.NotDemonstrated("nothing to check")
 	}
 	return s

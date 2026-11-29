@@ -1,0 +1,77 @@
+# Stage formal in a project with no tier declaration: the tier candidates of the design make it
+# not demonstrated, so that critical areas without risk tiers do not read as needing no formal
+# model (docs/formats.md sections 16.9 and 23.5)
+fixture shop
+exec machinery gen
+gitinit
+
+# no risk file and no candidate: not applicable, as before
+exec machinery check --stage formal
+stdout '^not applicable: no formal model and no critical area$'
+
+# an abuse case is a candidate: the stage is not demonstrated, and check exits 1
+exec sh -c 'cat abuse.yaml >> design/failure-modes.yaml'
+exec mrun 1 check --stage formal
+stdout '^== formal ==\nchecked: 1 tier candidates\n  warn   no tier declared: 1 tier candidate\(s\): fm:ship-by-non-clerk \(failure mode of kind abuse\); declare their areas in a risk file named by design\.risk, or state in it that no area is tiered \(none: "<why>"\)\nnot demonstrated: no tier declared and the design has 1 tier candidate\(s\); machinery assess lists them$'
+stdout '^machinery check: 0 passed, 0 failed, 1 not demonstrated, 0 not applicable$'
+exec machinery checks
+stdout '^formal +applicable$'
+
+# a risk file is a declaration: a project that has one is judged as before, whatever its candidates
+cp machinery-risk.yaml machinery.yaml
+cp consequential.yaml design/risk.yaml
+exec machinery check --stage formal
+stdout '^not applicable: no formal model and no critical area$'
+cp none.yaml design/risk.yaml
+exec machinery check --stage formal
+stdout '^not applicable: design/risk\.yaml states that no area is tiered: an order desk for one shop$'
+
+# every rule, on a design that names its access control, its audit trail and its money; the
+# finding names the first three candidates, sorted by id, and how many more there are
+fixture vault vault
+cd vault
+exec mrun 1 check --stage formal
+stdout '^checked: 12 tier candidates$'
+stdout '^  warn   no tier declared: 12 tier candidate\(s\): act:Admin\.revoke \(entity Admin matches "role"\), act:AuditEntry\.append \(entity AuditEntry matches "audit"\), act:Document\.grantAccess \(action grantAccess matches "access"\) and 9 more; declare their areas in a risk file named by design\.risk, or state in it that no area is tiered \(none: "<why>"\)$'
+stdout '^not demonstrated: no tier declared and the design has 12 tier candidate\(s\); machinery assess lists them$'
+
+-- abuse.yaml --
+  - id: ship-by-non-clerk
+    kind: abuse
+    subject: act:Order.ship
+    failure: "A caller who is not a Clerk asks to ship an order."
+    required: refuse
+    behavior: "The request is refused with FORBIDDEN and the order does not change."
+-- machinery-risk.yaml --
+version: 2
+design:
+  models:
+    - design/model/shop.modelith.yaml
+  machines: design/machines
+  failure_modes: design/failure-modes.yaml
+  risk: design/risk.yaml
+contracts:
+  - kind: openapi
+    path: contracts/openapi.yaml
+trace:
+  code: ["internal/**/*.go"]
+  tests: ["e2e/**"]
+constraints:
+  layers:
+    - {name: domain, paths: ["internal/domain/**"]}
+    - {name: api, paths: ["internal/api/**"]}
+  size:
+    max_file_lines: 200
+    max_func_lines: 40
+waivers:
+  - {rule: action-event, id: "act:Order.place", reason: "creation enters the initial state Pending"}
+-- consequential.yaml --
+version: 1
+areas:
+  - name: shipping-permission
+    tier: consequential
+    why: "authorization: only a Clerk ships"
+    ids: ["act:Order.ship", "fm:ship-by-non-clerk"]
+-- none.yaml --
+version: 1
+none: "an order desk for one shop"

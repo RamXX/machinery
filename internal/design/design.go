@@ -58,6 +58,10 @@ type Design struct {
 	RiskProblems []string
 	HasRisk      bool
 	NotVital     []Dismissal // dismissed candidates (section 23.3)
+	// None is the reason the risk file gives when it states that no area is
+	// tiered, and HasNone whether it states it in a valid form (section 23).
+	None    string
+	HasNone bool
 
 	Owed         []OwedEntry
 	OwedProblems []string
@@ -101,6 +105,7 @@ func Load(p *project.Project) *Design {
 	if d.HasRisk {
 		if data, err := p.Read(p.Cfg.Design.Risk); err == nil {
 			d.NotVital = ParseNotVital(data)
+			d.None, d.HasNone = ParseNone(data)
 		}
 	}
 	d.Owed, d.OwedProblems = LoadOwed(p)
@@ -239,6 +244,12 @@ func (d *Design) withholdStatuses() {
 		}
 	}
 	d.Obligations, d.Served = obls, served
+}
+
+// NoneLine says that the risk file states that no area is tiered, and why:
+// the reason stages risk and formal are not applicable (sections 16.9 and 23).
+func (d *Design) NoneLine() string {
+	return d.P.Cfg.Design.Risk + " states that no area is tiered: " + d.None
 }
 
 // ScenarioIDs maps the name of every model scenario to its sc id.

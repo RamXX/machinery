@@ -1,0 +1,25 @@
+{
+  "id": "document",
+  "initial": "Draft",
+  "_refusal_events": {"share_refused": {"action": "share", "reason": "a shared document is not shared again"}},
+  "states": {
+    "Draft": {
+      "on": {
+        "open": {"target": "Draft", "_requires": ["system/indexer"]},
+        "share": {"target": "Shared", "_requires": ["Member"]},
+        "grantAccess": {"target": "Draft", "_requires": ["Owner", "Clerk"]}
+      },
+      "_ignores": {"share_refused": "nothing is refused in a draft"}
+    },
+    "Shared": {
+      "on": {
+        "share": {"actions": "recordShareRefused"},
+        "share_refused": {"target": "Shared"}
+      },
+      "_ignores": {
+        "open": "readers open a shared document outside this machine",
+        "grantAccess": "access is granted on the draft"
+      }
+    }
+  }
+}

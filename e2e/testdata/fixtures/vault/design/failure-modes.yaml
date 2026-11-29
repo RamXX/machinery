@@ -1,0 +1,13 @@
+version: 1
+failure_modes:
+  - id: share-by-stranger
+    kind: abuse
+    subject: act:Document.share
+    failure: "A caller who is not a Member asks to share a document."
+    required: refuse
+    behavior: "The request is refused and the document does not change."
+  - id: audit-store-down
+    subject: act:AuditEntry.append
+    failure: "The audit store does not answer."
+    required: fail-closed
+    behavior: "No change is made until its entry is written."

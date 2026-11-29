@@ -3,6 +3,7 @@ scope: ["internal/**"]
 design:
   models:
     - design/model/library.modelith.yaml
+  risk: design/risk.yaml
 import:
   machines:
     files: ["machines/*.json"]

@@ -1,0 +1,45 @@
+kind: DomainModel
+version: v1
+title: Vault
+description: >
+  Members keep documents and owners grant access to them. Every change is written to an audit
+  trail.
+
+entities:
+  Member:
+    definition: >
+      A person who keeps documents and asks for permission to read the documents of others.
+    actions:
+      - {name: join, actor: Member}
+      - {name: parole, actor: Clerk}
+  Document:
+    definition: >
+      A file a Member keeps; its audit trail is kept in AuditEntry records.
+    actions:
+      - {name: open, actor: Member}
+      - {name: share, actor: Member}
+      - {name: grantAccess, actor: Owner}
+    invariants:
+      - {id: retention-honoured, statement: "A document is kept for as long as its rule says."}
+      - {id: shared-once, statement: "A document is shared once; no permission or audit is checked again."}
+  AuditEntry:
+    definition: >
+      One line of the trail.
+    actions:
+      - {name: append, actor: System}
+    invariants:
+      - {id: entries-never-change, statement: "An entry is never rewritten."}
+  Role:
+    definition: >
+      What a member may do.
+    actions:
+      - {name: assignRole, actor: Owner}
+  Admin:
+    definition: >
+      The role that may do everything.
+    subtypeOf: Role
+    actions:
+      - {name: revoke, actor: Owner}
+
+invariants:
+  - {id: ledger-balances, statement: "The entries of a period sum to zero."}

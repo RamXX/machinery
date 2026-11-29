@@ -231,6 +231,29 @@ type riskFile struct {
 	Areas    []Area      `yaml:"areas"`
 	Lowered  []Lowering  `yaml:"lowered,omitempty"`
 	NotVital []Dismissal `yaml:"not_vital,omitempty"`
+	// None states that no area is tiered, with the reason (section 23). It
+	// is a node so that a key with no value is told apart from no key.
+	None yaml.Node `yaml:"none,omitempty"`
+}
+
+// ParseNone returns the statement of risk file bytes that no area is tiered:
+// its reason, and whether the file states it in a valid form (ParseRisk
+// reports the rest).
+func ParseNone(data []byte) (reason string, ok bool) {
+	var f riskFile
+	if strictYAML(data, &f) != nil {
+		return "", false
+	}
+	return noneReason(f.None)
+}
+
+// noneReason is the reason a none node gives: a string of one line that is
+// not blank.
+func noneReason(n yaml.Node) (string, bool) {
+	if n.Kind != yaml.ScalarNode || n.Tag != "!!str" || !project.OneLine(n.Value) || strings.TrimSpace(n.Value) == "" {
+		return "", false
+	}
+	return strings.TrimSpace(n.Value), true
 }
 
 // ParseNotVital returns the dismissed candidates of risk file bytes (nil when
@@ -340,6 +363,14 @@ func ParseRisk(rel string, data []byte) (areas []Area, problems []string, config
 		}
 	}
 	problems = append(problems, notVitalShape(rel, f.NotVital)...)
+	if f.None.Kind != 0 {
+		if _, ok := noneReason(f.None); !ok {
+			problems = append(problems, rel+": none: the reason no area is tiered is required, as one line of text")
+		}
+		if len(f.Areas) > 0 {
+			problems = append(problems, rel+": none: the file also lists areas; remove none, or the areas")
+		}
+	}
 	return f.Areas, problems, true
 }
 
