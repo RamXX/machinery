@@ -1,5 +1,5 @@
 # status walks from HEAD to the nearest check record reading the history once, one rev-list piped
-# into one diff-tree --stdin, whatever the number of exempt commits it crosses: 300 docs-only
+# into one diff-tree --stdin, whatever the number of commits it crosses: 300 docs-only
 # commits, commits outside a project in a subdirectory and merges give the lines of the rule of
 # section 14, and git, traced, ran diff-tree once and not once per commit
 fixture brownfield
@@ -25,7 +25,7 @@ exec git reset -q --hard
 exec git rev-list --count HEAD
 stdout '^302$'
 
-# the project at the top: the check before them, through 300 exempt commits, with one diff-tree
+# the project at the top: the check before them, through 300 docs-only commits, with one diff-tree
 env GIT_TRACE=$WORK/.home/trace.txt
 exec machinery status --no-backlog
 env GIT_TRACE=

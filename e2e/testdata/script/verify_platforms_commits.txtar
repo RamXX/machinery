@@ -19,7 +19,7 @@ exec machinery run -- sh e2e/orders.sh
 env MACHINERY_PLATFORM=
 exec machinery verify
 stdout '^checked: 16 obligations, 14 proven, 1 partial, 2 owed, 30 receipts$'
-stdout '^  warn   run: \.machinery/receipts/[^ ]+\.jsonl: made at [0-9a-f]{7}, valid at HEAD through 1 exempt commit\(s\)$'
+stdout '^  warn   run: \.machinery/receipts/[^ ]+\.jsonl: made at [0-9a-f]{7}, valid at HEAD through 1 commit\(s\)$'
 stdout '^  warn   platforms: darwin/arm64 \(1 run\(s\), 1 stated\), linux/amd64 \(1 run\(s\), 1 stated\)$'
 ! stdout 'not on every platform: [a-z]'
 stdout '^passed$'

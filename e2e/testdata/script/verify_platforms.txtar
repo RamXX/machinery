@@ -82,7 +82,7 @@ exec machinery owed sync --prune-only
 stdout '^owed: 2 kept, 0 added, 1 removed$'
 exec machinery verify
 stdout '^checked: 16 obligations, 14 proven, 1 partial, 2 owed, 33 receipts$'
-stdout '^  warn   run: \.machinery/receipts/[^ ]+\.jsonl: made at [0-9a-f]{7}, valid at HEAD through 1 exempt commit\(s\)$'
+stdout '^  warn   run: \.machinery/receipts/[^ ]+\.jsonl: made at [0-9a-f]{7}, valid at HEAD through 1 commit\(s\)$'
 stdout '^  warn   partial: tc:ORDE-8bd6e7: partial on darwin/arm64, partial on linux/amd64: observe every effect of the case on darwin/arm64, linux/amd64 at this commit$'
 ! stdout 'not on every platform'
 stdout '^passed$'

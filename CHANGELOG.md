@@ -206,7 +206,7 @@ Notable changes to machinery, newest first. v1, the 0.x releases, keeps its hist
   excused file, so, unlike a run, a check record is voided by a commit that changes one of them
   and is not written while one has an uncommitted change. In an adopted project
   `machinery status` always prints one check line, from the nearest record HEAD reaches through
-  exempt commits: `check: passed at
+  commits that change only exempt paths: `check: passed at
   <sha>`, `check: failed at <sha>: fix what machinery check finds before work lands` (each with
   `, valid at HEAD through <n> commit(s)` when it ran earlier), or
   `check: none recorded in this clone at <sha>; run machinery check`, naming the check at the
@@ -215,7 +215,7 @@ Notable changes to machinery, newest first. v1, the 0.x releases, keeps its hist
   wrote; adopt sets `tests.baseline` in every project it adopts, so the line keeps printing for a
   project adopted before any design exists and once the entries adopt owed are proven and pruned.
   The walk to the nearest record lists the records first and reads the history once, one
-  `rev-list` piped into one `diff-tree --stdin`, whatever the number of exempt commits it crosses.
+  `rev-list` piped into one `diff-tree --stdin`, whatever the number of commits it crosses.
 - The backlog section of `assess` lists every line of the project's gate files (the makefiles
   at its root, the workflows of `.github/workflows`) whose command word, in a recipe line or a
   `run` value, is `bd` or a machinery command that reads the backlog, with a count: those

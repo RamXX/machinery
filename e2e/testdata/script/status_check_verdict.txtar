@@ -30,7 +30,7 @@ stdout '^check: failed at [0-9a-f]{7}: fix what machinery check finds before wor
 exec ls .git/machinery/checks/cdb4ee2aea69cc6a
 stdout -count=1 '\.json$'
 
-# a failed check stays reported across an exempt commit
+# a failed check stays reported across a commit that changes only exempt paths
 mkdir docs
 cp .home/notes.md docs/one.md
 gitcommit 'one'
