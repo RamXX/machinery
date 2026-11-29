@@ -90,7 +90,11 @@ func Ratchet(ctx *Context) *report.Stage {
 			continue
 		}
 		if !baseOwed[o.ID] {
-			if _, owed := nowOwed[o.ID]; owed {
+			if e, owed := nowOwed[o.ID]; owed {
+				if added, ok := addedPlatforms(e.Reason, bcfg, &p.Cfg); ok { // section 10.4
+					s.Warnf("ratchet: %s was proven at %s and is owed now for a platform added since: %s", o.ID, ref, strings.Join(added, ", "))
+					continue
+				}
 				s.Errorf("ratchet: %s was proven at %s and is owed now", o.ID, ref)
 			}
 		}
@@ -120,6 +124,7 @@ func Ratchet(ctx *Context) *report.Stage {
 		s.Errorf("%v", err)
 	}
 	ratchetExempt(s, bcfg, &p.Cfg, d)
+	ratchetPlatforms(s, bcfg, &p.Cfg, d)
 
 	// scope-narrowed
 	nowScope := set(p.Cfg.Scope)
@@ -569,12 +574,7 @@ func ratchetExempt(s *report.Stage, base, now *project.Config, d *design.Design)
 			gone = append(gone, g)
 		}
 	}
-	var areas []string
-	for _, a := range d.Areas {
-		if a.Tier == design.Critical || a.Tier == design.Vital {
-			areas = append(areas, a.Name)
-		}
-	}
+	areas := tieredAreas(d)
 	for _, g := range now.EvidenceExempt() {
 		if had[g] {
 			continue
@@ -588,6 +588,55 @@ func ratchetExempt(s *report.Stage, base, now *project.Config, d *design.Design)
 			}
 		}
 		msg := "ratchet: evidence exempt " + what + ": a run stays valid across a change to the files it matches"
+		if len(areas) > 0 {
+			s.Errorf("%s; the risk file has a critical or vital area (%s)", msg, strings.Join(areas, ", "))
+		} else {
+			s.Warnf("%s", msg)
+		}
+	}
+}
+
+// tieredAreas returns the critical and vital areas of the risk file, in its
+// order.
+func tieredAreas(d *design.Design) []string {
+	var areas []string
+	for _, a := range d.Areas {
+		if a.Tier == design.Critical || a.Tier == design.Vital {
+			areas = append(areas, a.Name)
+		}
+	}
+	return areas
+}
+
+// addedPlatforms returns the platforms an owed reason of an id not on every
+// platform names (section 11.2), when evidence.platforms lists each of them
+// now and listed none of them at the base: the id lacks only a platform the
+// base did not ask for (section 11.3).
+func addedPlatforms(reason string, base, now *project.Config) ([]string, bool) {
+	names, ok := evidence.OwedPlatforms(reason)
+	if !ok {
+		return nil, false
+	}
+	had, has := set(base.EvidencePlatforms()), set(now.EvidencePlatforms())
+	for _, name := range names {
+		if had[name] || !has[name] {
+			return nil, false
+		}
+	}
+	return names, true
+}
+
+// ratchetPlatforms is rule platform-removed (section 11.3): a platform the
+// base listed in evidence.platforms that is not listed now; an ERROR while
+// the risk file has a critical or vital area, and a warn otherwise.
+func ratchetPlatforms(s *report.Stage, base, now *project.Config, d *design.Design) {
+	has := set(now.EvidencePlatforms())
+	areas := tieredAreas(d)
+	for _, name := range base.EvidencePlatforms() {
+		if has[name] {
+			continue
+		}
+		msg := "ratchet: evidence platform removed: " + name + ": an id is proven now without a pass on it"
 		if len(areas) > 0 {
 			s.Errorf("%s; the risk file has a critical or vital area (%s)", msg, strings.Join(areas, ", "))
 		} else {
