@@ -1648,7 +1648,14 @@ which matches only an unlinked row (section 6.6). The rule `unlinked` is only fo
 brought in by `machinery adopt`, using the definition of adopted in section 14. In any other
 project a waiver of it takes no effect: the row stays unlinked and counts toward `not demonstrated`
 as if the waiver were absent, and stage `xref-failure` prints one `ERROR  unlinked: fm:<id>: this rule is for a project brought in by machinery adopt; link the row or declare it with no_subject and a reason`
-per such waiver (no `stale waiver` besides), so the stage fails. Configuration loading accepts the rule.
+per such waiver (no `stale waiver` besides), so the stage fails. Configuration loading accepts the rule
+and holds the id of each of its waivers to the form `machinery check` prints: `fm:` followed by a
+failure-mode id, which matches `^[a-z][a-z0-9-]+$` (section 5.4; an imported row's id is its cell
+lower-cased, section 5.4.1). Any other id, one with a line break, a space or an upper-case letter,
+another prefix such as `inv:`, no prefix, or an empty one, is a config error (exit 2) before any
+stage runs: `config: waivers: unlinked <id>: the id of an unlinked waiver is fm:<failure mode id>, as machinery check prints it`,
+`<id>` quoted with its escapes (`"fm:RISK-4"`, a line break as `\n`), so the message is one line.
+This check is made before the one for a missing id or reason, and for the rule `unlinked` only.
 A finding prints as `<rule>: <subject>: <what is wrong>`. `reason` is
 required. A waived finding prints as `warn   waived: <message> (<reason>)`. A waiver that matches
 no finding is an ERROR `stale waiver`, so the list only shrinks. Only cross-reference rules can be

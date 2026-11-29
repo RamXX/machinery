@@ -68,6 +68,56 @@ cp owed-at-adoption.yaml design/owed.yaml
 exec mrun 0 lint --stage xref-failure
 stdout '^passed$'
 
+# The id of an unlinked waiver is fm: and a failure-mode id as check prints it. Any other id is
+# refused when the configuration loads, before any stage runs, and prints quoted on one line.
+exec sed 's/@ID@/fm:risk-4\\ncontinuation/' waive-id.yaml
+cp stdout design/adoption.yaml
+exec mrun 2 check --stage xref-failure
+! stdout .
+stderr '^config: waivers: unlinked "fm:risk-4\\ncontinuation": the id of an unlinked waiver is fm:<failure mode id>, as machinery check prints it$'
+exec sed 's/@ID@/fm:risk 4/' waive-id.yaml
+cp stdout design/adoption.yaml
+exec mrun 2 check --stage xref-failure
+! stdout .
+stderr '^config: waivers: unlinked "fm:risk 4": the id of an unlinked waiver is fm:<failure mode id>, as machinery check prints it$'
+exec sed 's/@ID@/fm:RISK-4/' waive-id.yaml
+cp stdout design/adoption.yaml
+exec mrun 2 check --stage xref-failure
+! stdout .
+stderr '^config: waivers: unlinked "fm:RISK-4": the id of an unlinked waiver is fm:<failure mode id>, as machinery check prints it$'
+exec sed 's/@ID@/inv:x/' waive-id.yaml
+cp stdout design/adoption.yaml
+exec mrun 2 check --stage xref-failure
+! stdout .
+stderr '^config: waivers: unlinked "inv:x": the id of an unlinked waiver is fm:<failure mode id>, as machinery check prints it$'
+exec sed 's/@ID@/risk-4/' waive-id.yaml
+cp stdout design/adoption.yaml
+exec mrun 2 check --stage xref-failure
+! stdout .
+stderr '^config: waivers: unlinked "risk-4": the id of an unlinked waiver is fm:<failure mode id>, as machinery check prints it$'
+exec sed 's/@ID@//' waive-id.yaml
+cp stdout design/adoption.yaml
+exec mrun 2 check --stage xref-failure
+! stdout .
+stderr '^config: waivers: unlinked "": the id of an unlinked waiver is fm:<failure mode id>, as machinery check prints it$'
+
+# Waivers of the other rules keep their ids as written.
+exec sed 's/rule: unlinked, id: "@ID@"/rule: subject-resolves, id: "fm:RISK-4"/' waive-id.yaml
+cp stdout design/adoption.yaml
+exec mrun 1 check --stage xref-failure
+stdout '^  ERROR  stale waiver: subject-resolves fm:RISK-4$'
+
+# A line break in the row's failure text or in the reason prints escaped: the warning is one line.
+cp native.yaml machinery.yaml
+cp native-modes.yaml design/failure-modes.yaml
+cp waive-native.yaml design/adoption.yaml
+exec mrun 0 check --stage xref-failure
+stdout '^checked: 2 failure modes, 1 linked, 1 unlinked, '
+stdout '^passed$'
+cp stdout gate-output.txt
+exec grep 'waived: unlinked:' gate-output.txt
+cmp stdout native-warning.txt
+
 -- links-one.yaml --
 version: 1
 links:
@@ -116,3 +166,36 @@ owed:
   warn   waived: unlinked: fm:risk-2: The notice service does not answer. (notice service review pending)
   warn   waived: unlinked: fm:risk-3: A lent copy is lost. (loss handling review pending)
   warn   waived: unlinked: fm:risk-4: The shelf list is out of date. (shelf list review pending)
+-- waive-id.yaml --
+version: 1
+tests:
+  baseline: design/tests-baseline.yaml
+waivers:
+  - {rule: unlinked, id: "@ID@", reason: "shelf list review pending"}
+-- native.yaml --
+version: 2
+scope: ["internal/**"]
+design:
+  models:
+    - design/model/library.modelith.yaml
+  failure_modes: design/failure-modes.yaml
+-- native-modes.yaml --
+version: 1
+failure_modes:
+  - id: unpaid-fines
+    subject: "act:Loan.lend"
+    failure: "A member with unpaid fines asks to borrow a copy."
+    required: refuse
+    behavior: "The loan is refused."
+  - id: copy-misfiled
+    failure: "A copy is shelved\nin the wrong place."
+    required: surface
+    behavior: "The desk reshelves it."
+-- waive-native.yaml --
+version: 1
+tests:
+  baseline: design/tests-baseline.yaml
+waivers:
+  - {rule: unlinked, id: "fm:copy-misfiled", reason: "shelf review\r\npending"}
+-- native-warning.txt --
+  warn   waived: unlinked: fm:copy-misfiled: A copy is shelved\nin the wrong place. (shelf review\r\npending)

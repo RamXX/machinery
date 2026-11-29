@@ -1050,6 +1050,9 @@ func cleanYAMLError(err error) string {
 var (
 	checkerIDRe  = regexp.MustCompile(`^[a-z][a-z0-9-]+$`)
 	systemNameRe = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
+	// FailureModeID is the form of a failure-mode id (section 5.4); an
+	// imported row's id is its cell lower-cased, held to it (section 5.4.1).
+	FailureModeID = regexp.MustCompile(`^[a-z][a-z0-9-]+$`)
 	// unwaivable are rules a waiver may name by mistake, with what to do
 	// instead (sections 6.7 and 8).
 	unwaivable = map[string]string{
@@ -1278,6 +1281,9 @@ func (c *Config) validate() error {
 		}
 		if !WaivableRules[w.Rule] {
 			return Errf("waivers: %q is not a rule that can be waived", w.Rule)
+		}
+		if fm, ok := strings.CutPrefix(w.ID, "fm:"); w.Rule == RuleUnlinked && (!ok || !FailureModeID.MatchString(fm)) {
+			return Errf("waivers: %s %q: the id of an unlinked waiver is fm:<failure mode id>, as machinery check prints it", w.Rule, w.ID)
 		}
 		if w.ID == "" || strings.TrimSpace(w.Reason) == "" {
 			return Errf("waivers: rule %s needs an id and a reason", w.Rule)

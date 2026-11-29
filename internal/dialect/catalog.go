@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+
+	"github.com/RamXX/machinery/v2/internal/project"
 )
 
 // Row is one failure-mode row of a Markdown catalog (section 5.4.1).
@@ -44,10 +46,7 @@ func ValidRequired(v string) bool {
 	return false
 }
 
-var (
-	delimCell = regexp.MustCompile(`^:?-+:?$`)
-	fmIDRe    = regexp.MustCompile(`^[a-z][a-z0-9-]+$`)
-)
+var delimCell = regexp.MustCompile(`^:?-+:?$`)
 
 // Catalog reads the failure-mode rows of a Markdown document: every table
 // row whose first cell matches id, with its columns found by the header of
@@ -104,7 +103,7 @@ func Catalog(rel string, data []byte, id *regexp.Regexp, cols Columns) (rows []R
 			r := Row{Cell: cells[0], ID: strings.ToLower(cells[0]), Line: j + 1,
 				Failure: cellAt(cells, failure), Behavior: cellAt(cells, behavior), Cells: cells}
 			where := fmt.Sprintf("%s:%d: %s", rel, r.Line, r.Cell)
-			if !fmIDRe.MatchString(r.ID) {
+			if !project.FailureModeID.MatchString(r.ID) {
 				problems = append(problems, fmt.Sprintf("%s: the id lower-cased, %s, must match ^[a-z][a-z0-9-]+$", where, r.ID))
 			}
 			if at, dup := first[r.ID]; dup {
