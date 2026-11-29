@@ -39,10 +39,11 @@ EOF
 machinery assess --config ../depot.machinery.yaml --out ../depot-assessment
 ```
 
-`assess` runs on a snapshot of `HEAD` (`git archive`): the inventory, every lint stage, `gen`,
-the trace, tests and arch stages, the formal tools, the history of the model, a census of
-decision records (`assess.decisions`) and agent instruction files, and the tracker export, read
-as a file. `report.md` is for the team, `report.json` for tools, `stages/` holds every output.
+`assess` runs on a snapshot of `HEAD` (`git archive`): the inventory, every lint stage, the tier
+candidates, `gen`, the trace, tests and arch stages, the formal tools, the history of the model, a
+census of decision records (`assess.decisions`) and agent instruction files, and the tracker
+export, read as a file. `report.md` is for the team, `report.json` for tools, `stages/` holds
+every output.
 Here the tests section fails with two `unit-test` findings: what adoption will baseline.
 
 ## 2. Say where your design already lives
@@ -179,7 +180,7 @@ that is missing or fails is never an error for them (`verify`, `trace` and `owed
 are listed in `design/tests-baseline.yaml` and print as warnings, and a new unit test or test
 double in the area fails from now on.
 
-The last two lines of `adopt --write` name what your own gate runs from now on:
+After the files it wrote, `adopt --write` names what your own gate runs from now on:
 
 ```
 gate: from now on the project's own check runs this line; machinery status says when no check is recorded at HEAD:
@@ -192,6 +193,31 @@ runs `machinery check` the configuration, the owed list and the baselines judge 
 check of a committed tree records its verdict at the commit it ran at, in the git directory of
 this clone, which every worktree shares, and `machinery status` says what the nearest one found
 (step 9). A check of a tree with uncommitted changes records nothing and says so.
+
+Without a risk file, the last line counts the tier candidates of the design:
+
+```
+tiers: no tier declared and machinery assess finds 0 tier candidate(s); declare the areas in a risk file named by design.risk, or state in it that no area is tiered (none: "<why>")
+```
+
+A tier candidate is an id that the structured design flags as access control, audit, money or
+secrets: a failure mode of kind `abuse`, an entity, action or invariant whose name matches a
+short fixed vocabulary (`role`, `permission`, `audit`, `ledger`, `payment`, `key` and a few more),
+a refusal event, a transition that requires a caller (`docs/formats.md` section 23.5). The
+section `tiers` of `assess` lists each with what matched. adopt decides nothing about them: which
+areas need more formality is your decision. While the design has one and there is no risk file,
+stage `formal` is not demonstrated and `check` fails, so that the areas that most need a formal
+model do not look as if they needed none. Declare the areas in a risk file (`design.risk`,
+section 23), or state there why none is tiered:
+
+```yaml
+version: 1
+none: "<why no area of this design needs more than routine formality>"
+```
+
+The statement is recorded and reviewed like a tier, and the ratchet reports it when it takes the
+place of areas. The depot has no candidate: the shipment lifecycle names no access control, audit
+or money, so `formal` stays not applicable.
 
 Now model the riskiest stateful resource, the shipment, from the code as it is (fixture
 `brownfield-design`), and name the ids in the end-to-end tests that check them (fixture

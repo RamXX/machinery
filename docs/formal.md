@@ -14,6 +14,15 @@ evidence. The area's `questions` pick the tool:
 | Which orders of events are legal? What if two callers act at once? What if work is lost or repeated? | TLA+ (`ordering`, `concurrency`, `recovery`) |
 | Which shapes of data may exist? Who can reach what? | Alloy (`structure`) |
 
+A project without a risk file has not said that no area is critical; it has said nothing. While
+its design has a tier candidate (section 23.5: an abuse case, an entity, action or invariant named
+for access control, audit, money or secrets, a refusal event, a transition that requires a
+caller), stage `formal` is not demonstrated, and `check` and `landing` stop there.
+`machinery assess` lists the candidates with what matched. Then decide: declare the areas in the risk file,
+critical where a model is owed, or state there, with `none: "<why>"`, that no area is tiered. The
+statement makes the stage not applicable and says why, and the ratchet reports it when it takes
+the place of areas.
+
 ## The files
 
 ```

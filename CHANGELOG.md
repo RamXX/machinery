@@ -5,6 +5,32 @@ Notable changes to machinery, newest first. v1, the 0.x releases, keeps its hist
 
 ## [Unreleased]
 
+### Tiers
+
+- Tier candidates (docs/formats.md section 23.5): the ids the structured design flags as needing
+  a tier, from fixed rules and a fixed vocabulary, and no prose: failure modes of kind `abuse`,
+  entities (by name or `subtypeOf`), actions and invariants whose names match one of `access`,
+  `audit`, `authentic`, `authoriz`, `balance`, `encrypt`, `erasure`, `key`, `ledger`,
+  `payment`, `permission`, `retention`, `role`, `secret`, `signature`, `tenant` and
+  `visib`, the cases of a machine's `_refusal_events`, and transitions whose `_requires` names
+  an actor or a role. Each prints with the id and what matched.
+- Stage `formal` in a project without `design.risk` and without a formal model is not
+  demonstrated while the design has a tier candidate, with one warning that names the count, the
+  first three candidates and the two remedies; `check` exits 1 and `landing` stops at it. It
+  was not applicable, which read as if no area needed a formal model. Without a candidate it stays
+  not applicable, and a project with a risk file is judged as before.
+- The risk file may state that no area is tiered, with the reason, on one line:
+  `none: "<why>"`. Stages `risk` and `formal` are then not applicable and say the statement is
+  why, and the intake step `tiers` says so. A statement that is empty, not a string or more than
+  one line, and one beside areas, are ERRORs of stage `risk`.
+- `machinery assess` has a section `tiers` (eleven sections now): the declaration and every
+  candidate, not demonstrated without a risk file while there is a candidate.
+- `adopt --write` without `design.risk` ends, after the gate, with one line that counts the
+  candidates and says where tiers are declared; it writes nothing about tiers.
+- The ratchet rule `tiers-weakened`: a risk file of the base that listed areas, or stated that
+  none is tiered, and is gone or empty now is an ERROR; areas replaced by the statement are a
+  warning with its reason, beside the `tier lowered` finding of each id.
+
 ### Evidence
 
 - Evidence says where it ran. Every run header records `platform`, the os/arch the machinery
