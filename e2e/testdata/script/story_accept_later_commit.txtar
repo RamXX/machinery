@@ -1,6 +1,7 @@
 # an acceptance is bound to the commit it was made at, by the rule of section 10.1 and no other:
 # a later commit that changes the code or a test voids it, and the story gate says for which
-# commit the acceptance is, which commit HEAD is, why, and what to do (sections 10.1 and 15.6)
+# commit the acceptance is, which commit HEAD is, why, and what to do; it names the latest accept
+# verdict, and one at HEAD that does not count is named with the reason (sections 10.1 and 15.6)
 fixture shop
 cp machinery-bd.yaml machinery.yaml
 cp risk.yaml design/risk.yaml
@@ -32,19 +33,36 @@ stdout '^  ERROR  unproven: tc:ORDE-e6d28f$'
 cp stdout .home/gate.txt
 exec sh has.sh .home/gate.txt '  ERROR  acceptance is for @A, HEAD is @B: internal/api/handlers.go (a file under trace.code) changed since; the builder runs the tests through machinery run and posts a proof at @B, then a fresh verifier runs machinery predict and machinery accept shop-c1'
 
-# new evidence and a new proof at B do not bring the acceptance back, and neither does an accept
-# at B without a prediction there
+# new evidence and a new proof at B do not bring the acceptance back
 exec machinery run -- sh e2e/orders.sh
 exec machinery proof --story shop-c1 --post
 exec mrun 1 story shop-c1
 ! stdout 'unproven'
 cp stdout .home/gate.txt
 exec sh has.sh .home/gate.txt '  ERROR  acceptance is for @A, HEAD is @B: internal/api/handlers.go (a file under trace.code) changed since; the builder runs the tests through machinery run and posts a proof at @B, then a fresh verifier runs machinery predict and machinery accept shop-c1'
+
+# an accept at B that does not count is the latest: the gate names it, with why, and not the
+# void one at A. The builder's own accept
+exec mrun 1 accept shop-c1 --verdict accept --observed 'works for me'
+cp stdout .home/gate.txt
+exec sh has.sh .home/gate.txt '  ERROR  acceptance at @B by builder does not count: builder is the builder; a verifier who posted no proof runs machinery predict, then machinery accept shop-c1'
+! stdout 'acceptance is for'
+
+# the verifier's accept at B without a prediction there
 env BEADS_ACTOR=verifier
 exec mrun 1 accept shop-c1 --verdict accept --observed 'still fine' --close
 ! stdout 'closed:'
 cp stdout .home/gate.txt
-exec sh has.sh .home/gate.txt '  ERROR  acceptance is for @A, HEAD is @B: internal/api/handlers.go (a file under trace.code) changed since; the builder runs the tests through machinery run and posts a proof at @B, then a fresh verifier runs machinery predict and machinery accept shop-c1'
+exec sh has.sh .home/gate.txt '  ERROR  acceptance at @B by verifier does not count: verifier made no prediction for a commit the evidence is valid for; a verifier who posted no proof runs machinery predict, then machinery accept shop-c1'
+! stdout 'acceptance is for'
+
+# a prediction after that accept: the accept came first
+exec machinery predict shop-c1 --observation 'a Customer asks to ship a paid order' --expect 'FORBIDDEN, still Paid'
+exec mrun 1 story shop-c1
+stdout '^  ERROR  verdict before prediction: verifier; the verifier predicts first, then runs machinery accept$'
+cp stdout .home/gate.txt
+exec sh has.sh .home/gate.txt '  ERROR  acceptance at @B by verifier does not count: it was recorded before the prediction of verifier; a verifier who posted no proof runs machinery predict, then machinery accept shop-c1'
+! stdout 'acceptance is for'
 
 # the verifier predicts and accepts again at B: the gate passes, and the story closes
 exec machinery predict shop-c1 --observation 'a Customer asks to ship a paid order' --expect 'FORBIDDEN, still Paid'

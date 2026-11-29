@@ -22,15 +22,15 @@ exec sh -c 'echo "more notes" >> docs/notes.md'
 gitcommit 'more notes'
 exec machinery verify
 stdout '^checked: 16 obligations, 14 proven, 1 partial, 2 owed, 15 receipts$'
-stdout '^  warn   run: \.machinery/receipts/[0-9TZ.]+-[0-9a-f]{7}\.jsonl: made at [0-9a-f]{7}, valid at HEAD through 1 exempt commit\(s\)$'
+stdout '^  warn   run: \.machinery/receipts/[0-9TZ.]+-[0-9a-f]{7}\.jsonl: made at [0-9a-f]{7}, valid at HEAD through 1 commit\(s\)$'
 # every glob in effect follows the run line, in the order written, with the paths it exempted
 # since the run, none included
-stdout 'valid at HEAD through 1 exempt commit\(s\)\n  warn   run: \.machinery/receipts/[0-9TZ.]+-([0-9a-f]{7})\.jsonl: evidence\.exempt "docs/\*\*" exempted 1 path\(s\) changed since [0-9a-f]{7}\n  warn   run: [^\n]*: evidence\.exempt "\*\.txt" exempted 0 path\(s\) changed since [0-9a-f]{7}$'
+stdout 'valid at HEAD through 1 commit\(s\)\n  warn   run: \.machinery/receipts/[0-9TZ.]+-([0-9a-f]{7})\.jsonl: evidence\.exempt "docs/\*\*" exempted 1 path\(s\) changed since [0-9a-f]{7}\n  warn   run: [^\n]*: evidence\.exempt "\*\.txt" exempted 0 path\(s\) changed since [0-9a-f]{7}$'
 stdout '^passed$'
 exec machinery status --no-backlog
 ! stdout 'evidence\.exempt'
 stdout '^evidence: [0-9a-f]{7} clean, 1 run\(s\), 15 receipt\(s\)$'
-stdout '^run: \.machinery/receipts/[0-9TZ.]+-[0-9a-f]{7}\.jsonl: made at [0-9a-f]{7}, valid at HEAD through 1 exempt commit\(s\)$'
+stdout '^run: \.machinery/receipts/[0-9TZ.]+-[0-9a-f]{7}\.jsonl: made at [0-9a-f]{7}, valid at HEAD through 1 commit\(s\)$'
 
 # the tool's own files: the owed list, the adoption file and the excused file
 cp owed-reasons.yaml design/owed.yaml
@@ -40,7 +40,7 @@ gitcommit 'an adoption file'
 cp excused.yaml design/excused.yaml
 gitcommit 'an excused file'
 exec machinery verify
-stdout 'valid at HEAD through 4 exempt commit\(s\)$'
+stdout 'valid at HEAD through 4 commit\(s\)$'
 # the tool's files are exempt by no glob, and counted by none
 stdout ': evidence\.exempt "docs/\*\*" exempted 1 path\(s\) changed since [0-9a-f]{7}$'
 stdout '^passed$'
@@ -50,7 +50,18 @@ exec machinery run -- sh e2e/orders.sh
 exec sh -c 'ls .machinery/receipts | wc -l'
 stdout '^ *2$'
 exec machinery verify
-stdout -count=1 'valid at HEAD through 4 exempt commit\(s\)$'
+stdout -count=1 'valid at HEAD through 4 commit\(s\)$'
+stdout '^passed$'
+
+# a commit that changes the code and the commit that reverts it leave no path changed between
+# the runs and HEAD: both runs stay valid, and their lines count every commit since
+cp extra.go.txt internal/domain/extra.go
+gitcommit 'add a helper'
+exec mrun 1 verify
+exec git revert --no-edit HEAD
+exec machinery verify
+stdout -count=1 'valid at HEAD through 6 commit\(s\)$'
+stdout -count=1 'valid at HEAD through 2 commit\(s\)$'
 stdout '^passed$'
 
 # a rename counts on both sides: a file moved from where nothing is exempt into an exempt
@@ -144,6 +155,11 @@ gitcommit 'a new pointer in the receipts directory'
 exec mrun 1 verify
 stdout '^not demonstrated: no evidence at [0-9a-f]{7}$'
 
+-- extra.go.txt --
+package domain
+
+// extra is added by one commit and removed by the next.
+func extra() {}
 -- lib.mod --
 module example.test/lib
 

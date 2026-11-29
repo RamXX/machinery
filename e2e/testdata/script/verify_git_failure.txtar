@@ -12,7 +12,7 @@ exec machinery run -- sh e2e/orders.sh
 exec sh -c 'echo "more notes" >> docs/notes.md'
 gitcommit 'more notes'
 exec machinery verify
-stdout 'valid at HEAD through 1 exempt commit\(s\)$'
+stdout 'valid at HEAD through 1 commit\(s\)$'
 stdout '^passed$'
 exec sh -c 'tree=$(git rev-parse HEAD~1^{tree}) && rm .git/objects/$(echo $tree | cut -c1-2)/$(echo $tree | cut -c3-)'
 exec mrun 1 verify

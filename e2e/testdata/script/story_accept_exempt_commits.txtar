@@ -1,7 +1,9 @@
 # a commit after the acceptance that changes only paths section 10.1 exempts (a file of the tool,
 # or a path a glob of evidence.exempt matches that can change no verdict) keeps the acceptance,
-# and the story gate says through how many such commits it reaches HEAD. The first path that is
-# not exempt voids it (sections 10.1 and 15.6)
+# and the story gate says through how many commits it reaches HEAD. A commit that changes the
+# code and the commit that reverts it change no path between the two, so they keep it too, and the
+# line counts them without calling them exempt. The first path that is not exempt voids it
+# (sections 10.1 and 15.6)
 fixture shop
 cp machinery-bd.yaml machinery.yaml
 cp risk.yaml design/risk.yaml
@@ -30,7 +32,7 @@ gitcommit 'more notes'
 exec machinery story shop-c1
 stdout '^passed$'
 cp stdout .home/gate.txt
-exec sh has.sh .home/gate.txt '  warn   acceptance: made at @A by verifier, valid at HEAD through 1 exempt commit(s)'
+exec sh has.sh .home/gate.txt '  warn   acceptance: made at @A by verifier, valid at HEAD through 1 commit(s)'
 
 # a file of the tool: the owed file
 cp owed-reworded.yaml design/owed.yaml
@@ -38,7 +40,7 @@ gitcommit 'reword the owed list'
 exec machinery story shop-c1
 stdout '^passed$'
 cp stdout .home/gate.txt
-exec sh has.sh .home/gate.txt '  warn   acceptance: made at @A by verifier, valid at HEAD through 2 exempt commit(s)'
+exec sh has.sh .home/gate.txt '  warn   acceptance: made at @A by verifier, valid at HEAD through 2 commit(s)'
 
 # a merge of a branch that changes only exempt paths: the branch's commit and the merge commit
 exec git switch -q -c notes
@@ -49,7 +51,17 @@ exec git merge -q --no-ff --no-edit notes
 exec machinery story shop-c1
 stdout '^passed$'
 cp stdout .home/gate.txt
-exec sh has.sh .home/gate.txt '  warn   acceptance: made at @A by verifier, valid at HEAD through 4 exempt commit(s)'
+exec sh has.sh .home/gate.txt '  warn   acceptance: made at @A by verifier, valid at HEAD through 4 commit(s)'
+
+# a commit that changes the code, then the commit that reverts it: nothing differs from A
+exec sh append.sh internal/api/handlers.go '// shipping'
+gitcommit 'tighten shipping'
+exec mrun 1 story shop-c1
+exec git revert --no-edit HEAD
+exec machinery story shop-c1
+stdout '^passed$'
+cp stdout .home/gate.txt
+exec sh has.sh .home/gate.txt '  warn   acceptance: made at @A by verifier, valid at HEAD through 6 commit(s)'
 
 # a path no glob matches is not exempt, whatever it holds
 cp notes.md README.md

@@ -294,7 +294,7 @@ func Line(f *Found, head string) string {
 	}
 	line := fmt.Sprintf("check: %s at %s", f.Verdict, gitx.Short(f.Commit))
 	if f.Through > 0 {
-		line += fmt.Sprintf(", valid at HEAD through %d exempt commit(s)", f.Through)
+		line += fmt.Sprintf(", valid at HEAD through %d commit(s)", f.Through)
 	}
 	if f.Verdict == Failed {
 		line += ": fix what machinery check finds before work lands"

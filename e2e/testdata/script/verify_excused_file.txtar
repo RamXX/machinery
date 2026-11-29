@@ -25,7 +25,7 @@ stdout '^  warn   adapter excused: design/excused\.yaml: entry 1 \(tests e2e/ext
 cp excused-reworded.yaml design/excused.yaml
 gitcommit 'reword a reason in the excused file'
 exec mrun 1 verify
-stdout 'valid at HEAD through 1 exempt commit\(s\)$'
+stdout 'valid at HEAD through 1 commit\(s\)$'
 stdout '^  warn   adapter excused: design/excused\.yaml: entry 2: 1 claimant\(s\) of 1 id\(s\), 1 glob\(s\): the provider sandbox answers only inside the office network$'
 ! stdout 'unreachable from CI'
 

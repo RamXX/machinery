@@ -49,7 +49,7 @@ gitcommit 'notes'
 cp .home/notes.md docs/more.md
 gitcommit 'more notes'
 exec machinery status --no-backlog
-stdout '^check: passed at [0-9a-f]{7}, valid at HEAD through 2 exempt commit\(s\)$'
+stdout '^check: passed at [0-9a-f]{7}, valid at HEAD through 2 commit\(s\)$'
 cp stdout .home/status.txt
 exec grep -F -f .home/short.txt .home/status.txt
 stdout '^check: passed at '

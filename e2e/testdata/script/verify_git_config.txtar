@@ -87,7 +87,7 @@ exec git checkout -q e2e/orders.sh
 exec sh -c 'echo "more notes" >> docs/nötes.md'
 gitcommit 'more notes'
 exec machinery verify
-stdout 'valid at HEAD through 1 exempt commit\(s\)\n  warn   run: [^\n]*: evidence\.exempt "docs/\*\*" exempted 1 path\(s\) changed since [0-9a-f]{7}$'
+stdout 'valid at HEAD through 1 commit\(s\)\n  warn   run: [^\n]*: evidence\.exempt "docs/\*\*" exempted 1 path\(s\) changed since [0-9a-f]{7}$'
 stdout '^passed$'
 exec git mv notes/plän.txt docs/plän.txt
 gitcommit 'the plan moves into the docs'
@@ -102,7 +102,7 @@ exec machinery run -- sh e2e/orders.sh
 cp e2e/orders.sh docs/orders-copy.sh
 gitcommit 'a copy of a test into the docs'
 exec machinery verify
-stdout 'valid at HEAD through 1 exempt commit\(s\)\n  warn   run: [^\n]*: evidence\.exempt "docs/\*\*" exempted 1 path\(s\) changed since [0-9a-f]{7}$'
+stdout 'valid at HEAD through 1 commit\(s\)\n  warn   run: [^\n]*: evidence\.exempt "docs/\*\*" exempted 1 path\(s\) changed since [0-9a-f]{7}$'
 stdout '^passed$'
 rm docs/orders-copy.sh
 gitcommit 'the copy is gone'
@@ -149,7 +149,7 @@ exec git checkout -q e2e/orders.sh
 exec sh -c 'echo "more notes" >> docs/nötes.md'
 gitcommit 'more notes'
 exec machinery verify
-stdout 'valid at HEAD through 1 exempt commit\(s\)\n  warn   run: [^\n]*: evidence\.exempt "docs/\*\*" exempted 1 path\(s\) changed since [0-9a-f]{7}$'
+stdout 'valid at HEAD through 1 commit\(s\)\n  warn   run: [^\n]*: evidence\.exempt "docs/\*\*" exempted 1 path\(s\) changed since [0-9a-f]{7}$'
 stdout '^passed$'
 exec git mv notes/plän.txt docs/plän.txt
 gitcommit 'the plan moves into the docs'
@@ -174,7 +174,7 @@ exec git checkout -q e2e/orders.sh
 exec sh -c 'echo "more notes" >> docs/nötes.md'
 gitcommit 'more notes'
 exec machinery verify
-stdout 'valid at HEAD through 1 exempt commit\(s\)\n  warn   run: [^\n]*: evidence\.exempt "docs/\*\*" exempted 1 path\(s\) changed since [0-9a-f]{7}$'
+stdout 'valid at HEAD through 1 commit\(s\)\n  warn   run: [^\n]*: evidence\.exempt "docs/\*\*" exempted 1 path\(s\) changed since [0-9a-f]{7}$'
 stdout '^passed$'
 exec git mv notes/plän.txt docs/plän.txt
 gitcommit 'the plan moves into the docs'
@@ -199,7 +199,7 @@ exec git checkout -q e2e/orders.sh
 exec sh -c 'echo "more notes" >> docs/nötes.md'
 gitcommit 'more notes'
 exec machinery verify
-stdout 'valid at HEAD through 1 exempt commit\(s\)\n  warn   run: [^\n]*: evidence\.exempt "docs/\*\*" exempted 1 path\(s\) changed since [0-9a-f]{7}$'
+stdout 'valid at HEAD through 1 commit\(s\)\n  warn   run: [^\n]*: evidence\.exempt "docs/\*\*" exempted 1 path\(s\) changed since [0-9a-f]{7}$'
 stdout '^passed$'
 exec git mv notes/plän.txt docs/plän.txt
 gitcommit 'the plan moves into the docs'
@@ -224,7 +224,7 @@ exec git checkout -q e2e/orders.sh
 exec sh -c 'echo "more notes" >> docs/nötes.md'
 gitcommit 'more notes'
 exec machinery verify
-stdout 'valid at HEAD through 1 exempt commit\(s\)\n  warn   run: [^\n]*: evidence\.exempt "docs/\*\*" exempted 1 path\(s\) changed since [0-9a-f]{7}$'
+stdout 'valid at HEAD through 1 commit\(s\)\n  warn   run: [^\n]*: evidence\.exempt "docs/\*\*" exempted 1 path\(s\) changed since [0-9a-f]{7}$'
 stdout '^passed$'
 exec git mv notes/plän.txt docs/plän.txt
 gitcommit 'the plan moves into the docs'

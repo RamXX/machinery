@@ -35,14 +35,14 @@ mkdir docs
 cp .home/notes.md docs/one.md
 gitcommit 'one'
 exec machinery status --no-backlog
-stdout '^check: failed at [0-9a-f]{7}, valid at HEAD through 1 exempt commit\(s\): fix what machinery check finds before work lands$'
+stdout '^check: failed at [0-9a-f]{7}, valid at HEAD through 1 commit\(s\): fix what machinery check finds before work lands$'
 
 # the nearest record wins: a pass after the failure is the one reported
 exec mrun 0 check --no-backlog
 cp .home/notes.md docs/two.md
 gitcommit 'two'
 exec machinery status --no-backlog
-stdout '^check: passed at [0-9a-f]{7}, valid at HEAD through 1 exempt commit\(s\)$'
+stdout '^check: passed at [0-9a-f]{7}, valid at HEAD through 1 commit\(s\)$'
 
 # and so is a failure after the pass, named by the commit it ran at
 exec mrun 1 check --no-backlog --base wide
@@ -51,7 +51,7 @@ gitcommit 'three'
 cp .home/notes.md docs/four.md
 gitcommit 'four'
 exec machinery status --no-backlog
-stdout '^check: failed at [0-9a-f]{7}, valid at HEAD through 2 exempt commit\(s\): fix what machinery check finds before work lands$'
+stdout '^check: failed at [0-9a-f]{7}, valid at HEAD through 2 commit\(s\): fix what machinery check finds before work lands$'
 cp stdout .home/status.txt
 exec git rev-parse HEAD~2
 cp stdout .home/two.txt

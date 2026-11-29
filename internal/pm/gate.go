@@ -119,7 +119,7 @@ func StoryGate(d *design.Design, is *backlog.Issue, issues []backlog.Issue) (*re
 	}
 	judgeSessions(s, proofs, fresh)
 	if len(fresh) == 0 || !judgeVerdict(s, t, fresh, reach, short, is.ID) {
-		judgeVoided(s, t, reach, short, is.ID)
+		judgeVoided(s, t, reach, builders, fresh, short, is.ID)
 	}
 	if !design.Modeled(tier) {
 		return s, nil
@@ -335,20 +335,42 @@ func judgeID(s *report.Stage, d *design.Design, ev *evidence.Evaluation, owed ma
 }
 
 // judgeVoided names the latest accept verdict when no verdict counts at the
-// current commit (section 15.6): the commit it is for, the commit HEAD is,
-// what voids it, and what to do.
-func judgeVoided(s *report.Stage, t backlog.Tags, reach map[string]evidence.Reach, short, story string) {
+// current commit (section 15.6), whatever commit it is for. Void at HEAD: the
+// commit it is for, the commit HEAD is, what voids it, and what to do. Valid
+// at HEAD: why it does not count, and what to do. builders are the actors of
+// the proofs the evidence is valid for, fresh the predictions that count.
+func judgeVoided(s *report.Stage, t backlog.Tags, reach map[string]evidence.Reach, builders map[string]bool, fresh []backlog.Stamp, short, story string) {
 	var last *backlog.Stamp
 	for i, v := range t.Verdicts {
-		if v.Verdict == "accept" && v.Commit != "" && !reach[v.Commit].Valid && (last == nil || v.Seq > last.Seq) {
+		if v.Verdict == "accept" && v.Commit != "" && (last == nil || v.Seq > last.Seq) {
 			last = &t.Verdicts[i]
 		}
 	}
 	if last == nil {
 		return
 	}
-	s.Errorf("acceptance is for %s, HEAD is %s: %s; the builder runs the tests through machinery run and posts a proof at %s, then a fresh verifier runs machinery predict and machinery accept %s",
-		gitx.Short(last.Commit), short, reach[last.Commit].Why, short, story)
+	if r := reach[last.Commit]; !r.Valid {
+		s.Errorf("acceptance is for %s, HEAD is %s: %s; the builder runs the tests through machinery run and posts a proof at %s, then a fresh verifier runs machinery predict and machinery accept %s",
+			gitx.Short(last.Commit), short, r.Why, short, story)
+		return
+	}
+	s.Errorf("acceptance at %s by %s does not count: %s; a verifier who posted no proof runs machinery predict, then machinery accept %s",
+		gitx.Short(last.Commit), last.Actor, notCounted(*last, builders, fresh), story)
+}
+
+// notCounted says why an accept verdict for a commit the evidence is valid
+// for does not count (section 15.6): its actor built the change, made no
+// prediction that counts, or predicted only after it.
+func notCounted(v backlog.Stamp, builders map[string]bool, fresh []backlog.Stamp) string {
+	if builders[v.Actor] {
+		return v.Actor + " is the builder"
+	}
+	for _, pr := range fresh {
+		if pr.Actor == v.Actor {
+			return "it was recorded before the prediction of " + v.Actor
+		}
+	}
+	return v.Actor + " made no prediction for a commit the evidence is valid for"
 }
 
 // judgeVerdict requires an accept by a predicting actor, recorded after that
@@ -386,7 +408,7 @@ func judgeVerdict(s *report.Stage, t backlog.Tags, fresh []backlog.Stamp, reach 
 	for _, a := range actors {
 		if v := last[a]; v.Verdict == "accept" {
 			if n := reach[v.Commit].Through; n > 0 {
-				s.Warnf("acceptance: made at %s by %s, valid at HEAD through %d exempt commit(s)", gitx.Short(v.Commit), a, n)
+				s.Warnf("acceptance: made at %s by %s, valid at HEAD through %d commit(s)", gitx.Short(v.Commit), a, n)
 			}
 			return true
 		}

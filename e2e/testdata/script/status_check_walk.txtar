@@ -29,7 +29,7 @@ stdout '^302$'
 env GIT_TRACE=$WORK/.home/trace.txt
 exec machinery status --no-backlog
 env GIT_TRACE=
-stdout '^check: passed at [0-9a-f]{7}, valid at HEAD through 300 exempt commit\(s\)$'
+stdout '^check: passed at [0-9a-f]{7}, valid at HEAD through 300 commit\(s\)$'
 cp stdout .home/status.txt
 exec grep -F -f .home/base-short.txt .home/status.txt
 stdout '^check: passed at '
@@ -40,7 +40,7 @@ grep -count=1 'trace: built-in: git diff-tree --stdin ' .home/trace.txt
 env GIT_TRACE=$WORK/.home/trace-sub.txt
 exec machinery -C sub status --no-backlog
 env GIT_TRACE=
-stdout '^check: failed at [0-9a-f]{7}, valid at HEAD through 300 exempt commit\(s\): fix what machinery check finds before work lands$'
+stdout '^check: failed at [0-9a-f]{7}, valid at HEAD through 300 commit\(s\): fix what machinery check finds before work lands$'
 grep -count=1 'trace: built-in: git diff-tree ' .home/trace-sub.txt
 
 # a merge of a branch that changed only docs: each parent is compared on its own, and both reach
@@ -52,7 +52,7 @@ cp .home/notes.md docs/main.md
 gitcommit 'main notes'
 exec git merge -q --no-ff --no-edit side
 exec machinery status --no-backlog
-stdout '^check: passed at [0-9a-f]{7}, valid at HEAD through 303 exempt commit\(s\)$'
+stdout '^check: passed at [0-9a-f]{7}, valid at HEAD through 303 commit\(s\)$'
 
 # a merge that brings a code change: the check at the commit both sides left from is void, named
 # with the code path, through the parent that reaches HEAD
@@ -2503,7 +2503,7 @@ cp .home/notes.md docs/main.md
 gitcommit 'main notes'
 exec git merge -q --no-ff --no-edit side
 exec machinery status --no-backlog
-stdout '^check: passed at [0-9a-f]{7}, valid at HEAD through 303 exempt commit\(s\)$'
+stdout '^check: passed at [0-9a-f]{7}, valid at HEAD through 303 commit\(s\)$'
 
 # a merge that brings a code change: the check at the commit both sides left from is void, named
 # with the code path, through the parent that reaches HEAD

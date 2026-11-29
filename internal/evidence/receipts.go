@@ -47,7 +47,7 @@ type Receipt struct {
 // ValidLine says of a run of an earlier commit how it is valid at the current
 // one (sections 10.1, 12 and 14).
 func (r RunInfo) ValidLine() string {
-	return fmt.Sprintf("run: %s: made at %s, valid at HEAD through %d exempt commit(s)", r.File, gitx.Short(r.Commit), r.Through)
+	return fmt.Sprintf("run: %s: made at %s, valid at HEAD through %d commit(s)", r.File, gitx.Short(r.Commit), r.Through)
 }
 
 // ExemptLine says of a run of an earlier commit how many of the paths changed
@@ -507,6 +507,9 @@ func (v *validity) valid(commit string) bool {
 	if ok, seen := v.cache[commit]; seen {
 		return ok
 	}
+	if commit == "" { // a line that names no commit: its evidence is valid for none
+		return false
+	}
 	why, err := v.across(commit)
 	if err != nil {
 		v.fail(err)
@@ -524,9 +527,6 @@ func (v *validity) valid(commit string) bool {
 // never valid, whatever its tree, and one that is is valid when every path
 // changed since is exempt (section 10.1).
 func (v *validity) across(commit string) (string, error) {
-	if commit == "" {
-		return "no commit is recorded", nil
-	}
 	if ok, err := gitx.Exists(v.p.Root, commit); !ok || err != nil {
 		return gitx.Short(commit) + " is not in this repository", err
 	}
