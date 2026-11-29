@@ -551,7 +551,7 @@ excused:                        # the entries, exactly as in evidence.adapter.ex
 | `machinery owed list` | Prints the owed list. |
 | `machinery owed sync` | Rewrites `owed.yaml` from the current evidence (section 11.2). `--prune-only` never adds; `--allow-dirty` syncs against uncommitted changes in files that can change a verdict. |
 | `machinery proof` | Prints a proof block (section 13). `--limit`, `--learning`, `--observation`; `--story <id> --post` writes it to the story. |
-| `machinery status` | Prints a summary (section 14). A report, never a gate. `--no-backlog` (section 15.1); `--voided` lists the closed stories whose acceptance is void at HEAD (section 14). |
+| `machinery status` | Prints a summary (section 14). A report, never a gate. `--no-backlog` (section 15.1); `--voided` lists the closed stories whose acceptance the story gate would not count at HEAD (section 14). |
 | `machinery probe -- <command...>` | Stage `probe`: mutates the generated tables and expects the tests to notice (section 20). Never part of `check`. |
 | `machinery formal new <spec>` | Scaffolds a spec manifest and a property module (section 16.2). |
 | `machinery formal gen` | Writes the generated skeletons of the formal models (section 16.2). `--check` reports drift. |
@@ -675,7 +675,7 @@ configuration file is the versioned declaration; this command renders it.
 | `tests` | Evidence comes from the real system: no unit tests, no test doubles. |
 | `trace` | Every action is served by code and every obligation is claimed by a test or owed. |
 | `contract` | Stories running in parallel build against the same design. |
-| `intake` | A requirement reaches the backlog only through the design it changed, and is closed once delivered; a closed story whose acceptance no longer reaches HEAD is seen. |
+| `intake` | A requirement reaches the backlog only through the design it changed, and is closed once delivered; a closed story whose acceptance the story gate would not count at HEAD is seen. |
 | `ratchet` | What was proven, covered or modeled stays so. |
 | `scope` | A story writes only inside its declared scope, and leaves the design to an intake. |
 | `verify` | Each obligation is observed on the running system at this commit. |
@@ -4283,37 +4283,59 @@ id: the summary line of `machinery intake status` (section 15.7),
 `review <design|intake> <intake id>: <verdict> at <12 hex> by <actor>[, <n> issue(s)]` for the latest
 review of that kind on each open intake item, by intake id, the 12 hex being the contract hash
 the review was for; then, when a question is open (section 15.9),
-`questions: <n> open, <k> held`; and last, when a closed story's acceptance is void at HEAD
-(below), `closed, acceptance void at HEAD: <n> (<id>, <id>, <id> and <k> more)`, the ids sorted,
-the first three and then how many more. With `--no-backlog` or `MACHINERY_NO_BACKLOG=1` the
-backlog is not read and, when `backlog.tool` is set, the one line `backlog: not read` stands in
-their place (section 15.1): nothing is judged, and the line says so. Exit 0 unless the config is
-invalid (2) or the owed file does not parse (1, section 11.1).
+`questions: <n> open, <k> held`; and last the lines of the closed stories whose acceptance the
+story gate would not count at HEAD (below), `closed, acceptance void at HEAD: <n> (...)` and
+`closed without acceptance: <n> (...)`, each only when it counts a story, its ids sorted, the first
+three and then how many more. With `--no-backlog` or `MACHINERY_NO_BACKLOG=1` the backlog is not
+read and, when `backlog.tool` is set, the one line `backlog: not read` stands in their place
+(section 15.1): nothing is judged, and the line says so. Exit 0, unless a usage or config error
+stops `status` before it prints (2: an invalid configuration, and `--voided` under the switch,
+without `backlog.tool` or with a `bd` that cannot be run), or a failure stops it after (1): the owed
+file does not parse (section 11.1), a git command fails (section 10.1), or `--voided` cannot list
+the backlog.
 
 **Closed stories whose acceptance is void.** A story is closed once accepted (section 15.6), and
 its acceptance is bound to the commit it was made at: a later commit can void it, and nothing but
-`machinery story` would say so. `status` and stage `intake` (section 15.7) judge every closed
-story of the backlog that carries an accept verdict, by the rule the story gate applies to one
-(sections 10.1 and 15.6): its latest `machinery:verdict accept` line, by its place in the story,
-is void at HEAD when its commit is an ancestor of HEAD and a path changed since is not exempt. A
-story whose latest accept verdict is for a commit HEAD does not descend from (amended, rebased,
-squashed, made on another branch, or not in this clone) is not judged: no commit of the history
-of HEAD voided it, and a project that squashes its branches would see every story it ever closed.
-A story voided before this version cannot be told from one the last commit voided, so the backlog
-line and the finding of stage `intake` are one count, not one line per story. `status --voided`
-prints, in place of that line, one line per such story, sorted by id:
+`machinery story` would say so. `status` and stage `intake` (section 15.7) judge the closed
+stories whose acceptance the story gate judges: every closed story of the backlog, but an intake
+item and a design story, whose tier asks for a verifier (consequential, critical or vital, and
+every capstone) and that names ids of its own or is a capstone (section 15.6). A routine story and
+a design story have no acceptance the gate judges, so neither is reported, however many a project
+has closed. The judgment is that of the gate on the proof, prediction and verdict lines of the
+story (section 15.6), and only that part of the gate:
+
+- an accept verdict counts at HEAD: nothing is reported;
+- the story has an accept verdict and none counts: it is counted in
+  `closed, acceptance void at HEAD: <n> (<id>, <id>, <id> and <k> more)`, with the reason the gate
+  gives for its latest accept verdict, or, when a reject counts,
+  `verdict reject by <actor> at <short sha of HEAD>`;
+- the story has no accept verdict (a verdict line without a commit is none): it is counted in
+  `closed without acceptance: <n> (<id>, <id>, <id> and <k> more)`.
+
+A story whose latest accept verdict resolves to a commit HEAD does not descend from (amended,
+rebased, squashed, made on another branch) and none of whose verdicts counts is not judged: no
+commit of the history of HEAD voided it, and a project that squashes its branches would see every
+story it ever closed. A value that resolves to no commit (section 15.6) is judged, and reported
+with that reason. A story voided before this version cannot be told from one the last commit
+voided, so each line, like each finding of stage `intake`, is one count, not one line per story.
+`status --voided` prints, in place of the two lines, one line per such story, the void ones first,
+each kind sorted by id:
 
 ```
 closed, acceptance void at HEAD: <id>: accepted at <short sha> by <actor>: <why>
+closed without acceptance: <id>: <tier>, no accept verdict
 ```
 
-`<why>` is what section 10.1 finds first, as the story gate words it (section 15.6). The judgment
-reads the backlog once, in the list the other backlog lines are read from, and git twice whatever
-the number of stories: one `rev-list` from HEAD, which stops once it has met every commit an
-accept verdict names, and one `diff-tree --stdin` that compares each of those commits with HEAD.
-A git command that fails stops `status`, as section 10.1 says. `--voided` needs the backlog:
-without `backlog.tool` or with a `bd` that cannot be run it is a config error (section 15.1), a
-`bd list` that fails stops it, and under `--no-backlog` or `MACHINERY_NO_BACKLOG=1` it is refused before anything runs:
+`<short sha>` and `<why>` are as the story gate words them (section 15.6). The judgment reads the
+backlog once, in the list the other backlog lines are read from, and git at most three times
+besides reading HEAD, whatever the number of stories: one `cat-file --batch-check` that resolves
+every commit the lines of those stories name, one `rev-list` from HEAD, which stops once it has
+met every commit they resolve to, and one `diff-tree --stdin` that compares with HEAD each of
+those HEAD descends from; a command with nothing to read is not run. A git command that fails
+stops `status`, as section 10.1 says, so that no line reads as nothing found. `--voided` needs
+the backlog: without `backlog.tool` or with a `bd` that cannot be run it is a config error
+(section 15.1), a `bd list` that fails stops it, and under `--no-backlog` or
+`MACHINERY_NO_BACKLOG=1` it is refused before anything runs:
 `usage: --voided reads the backlog, which --no-backlog or MACHINERY_NO_BACKLOG=1 says not to read`.
 
 **Checks recorded.** A check of the tool leaves a record, so that `status` can say what the tool
@@ -4812,7 +4834,12 @@ The verifier must differ from every actor who posted a proof the evidence is val
 **An acceptance is bound to its commit.** A proof, a prediction and a verdict each record the
 commit they were made at, and each counts at the current commit only when evidence of that commit
 is valid for it, by the rule of section 10.1 and no other: the commit is HEAD, or an ancestor of
-HEAD from which every path changed since is exempt. So a commit after the acceptance that changes
+HEAD from which every path changed since is exempt. The commit of a line is what git resolves its
+value to, read by `git cat-file --batch-check` and peeled to a commit: a full sha (the form the
+commands write), a short one, either in capitals, or an expression such as `HEAD~1`, which names a
+commit relative to the HEAD of the moment it is read. A value that names no object, several, or one
+that is no commit counts for nothing. A message names a commit by the short sha of the commit it
+resolves to, and a value that resolves to none as it is written, a run of hex digits cut to seven. So a commit after the acceptance that changes
 the code, a test, a design source, `machinery.yaml`, a build manifest, a submodule pointer or a
 path no glob of `evidence.exempt` matches voids it. So does amending or rebasing the accepted
 commit, which makes another commit whatever its tree, and a merge that brings such a change in:
@@ -4824,6 +4851,7 @@ verdict line without a commit is no accept verdict here. When the evidence is no
 commit:
 `ERROR  acceptance is for <short sha>, HEAD is <short sha>: <why>; the builder runs the tests through machinery run and posts a proof at <short sha of HEAD>, then a fresh verifier runs machinery predict and machinery accept <story>`,
 where `<why>` is what section 10.1 finds first: `<short sha> is not in this repository`,
+`<short sha> is ambiguous in this repository`, `<short sha> is not a commit`,
 `<short sha> is not an ancestor of HEAD`, `<path> is a submodule pointer: a change of it voids
 earlier runs`, or `<path> (<kind>) changed since` for the first path in git's order that is not
 exempt, `<kind>` being `a file under trace.tests`, `a file under trace.code`, `a design
@@ -5140,8 +5168,7 @@ printed when `<n>` is 0.
 `backlog.tool` is set and `bd` is runnable. It is `not applicable: no backlog configured`,
 `not applicable: backlog: not read` (with `check --no-backlog` or `MACHINERY_NO_BACKLOG=1`,
 section 15.1), `not applicable: bd not runnable`, `not applicable: the backlog cannot be read` or
-`not applicable: no open intake item and no closed story accepted in the history of HEAD`
-otherwise. For each open intake item:
+`not applicable: no open intake item and no closed story to judge` (section 14) otherwise. For each open intake item:
 
 - `warn   intake <id>: the design changed and no stories were planned from it; run machinery intake plan <id>`
   when the contract hash differs from its base and no `machinery:intake-planned` line carries the
@@ -5149,16 +5176,18 @@ otherwise. For each open intake item:
 - `warn   intake <id> is delivered and still open; close it` when its capstone and every other
   story of the intake are closed.
 
-And one finding, whatever their number, for the closed stories whose acceptance is void at HEAD,
-judged as `status` judges them (section 14), from the same `bd list`:
+And for the closed stories, judged as `status` judges them (section 14) from the same `bd list`,
+one finding for each of its two lines, whatever their number:
 
-- `warn   closed, acceptance void at HEAD: <n> (<id>, <id>, <id> and <k> more); machinery status --voided says what voids each`.
+- `warn   closed, acceptance void at HEAD: <n> (<id>, <id>, <id> and <k> more); machinery status --voided says what voids each`;
+- `warn   closed without acceptance: <n> (<id>, <id>, <id> and <k> more); their tier asks for a verifier: machinery status --voided lists each`.
 
 Warnings only: the stage passes. A void acceptance is a record that no longer covers HEAD, not a
 behavior that broke: what the ids of a story show at HEAD is for stage `verify` and the story gate
 to judge (sections 12 and 15.6), and a blocking check protects a named product behavior (section
 1). `checked:` counts the open intake items and the closed stories judged. A git command that
-fails while they are judged is an ERROR, the line of section 10.1.
+fails while they are judged is an ERROR, the line of section 10.1, and the stage fails: it does not
+read as nothing found.
 
 ### 15.8 Decisions, observations and learnings
 
