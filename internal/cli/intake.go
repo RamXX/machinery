@@ -223,23 +223,31 @@ func intakeState(p *project.Project, c *backlog.Client) (*pm.DesignState, []back
 	return ds, issues, nil
 }
 
-// statusIntakes prints the summary line of every open intake item, and the
-// count of open questions, when the backlog can be read (sections 14 and 15.9).
-func statusIntakes(e *Env, p *project.Project, skip bool) {
+// statusIntakes prints the summary line of every open intake item, the
+// latest reviews, the count of open questions and the closed stories whose
+// acceptance is void at HEAD, when the backlog can be read (sections 14 and
+// 15.9); with listVoided one line per such story. c is the client, nil to
+// make one.
+func statusIntakes(e *Env, p *project.Project, skip bool, c *backlog.Client, listVoided bool) int {
 	if p.Cfg.Backlog == nil {
-		return
+		return 0
 	}
 	if skip { // section 15.1: the backlog is not read at all
 		fmt.Fprintln(e.Stdout, notRead)
-		return
+		return 0
 	}
-	c, err := backlog.New(p, "")
-	if err != nil {
-		return
+	if c == nil {
+		var err error
+		if c, err = backlog.New(p, ""); err != nil {
+			return 0
+		}
 	}
 	issues, err := c.List()
 	if err != nil {
-		return
+		if listVoided { // --voided needs the backlog
+			return e.Fail(err)
+		}
+		return 0
 	}
 	if open := pm.OpenIntakes(issues); len(open) > 0 {
 		if ds, _, err := intakeState(p, c); err == nil {
@@ -254,4 +262,19 @@ func statusIntakes(e *Env, p *project.Project, skip bool) {
 	if line := questionCount(issues); line != "" {
 		fmt.Fprintln(e.Stdout, line)
 	}
+	// section 14: the closed stories whose acceptance is void at HEAD, judged
+	// from the same list; a git failure stops status
+	voided, _, err := pm.VoidedStories(p, issues)
+	if err != nil {
+		return e.Fail(err)
+	}
+	switch {
+	case listVoided:
+		for _, v := range voided {
+			fmt.Fprintln(e.Stdout, v.Line())
+		}
+	case len(voided) > 0:
+		fmt.Fprintln(e.Stdout, pm.VoidedPrefix+pm.VoidedSummary(voided))
+	}
+	return 0
 }

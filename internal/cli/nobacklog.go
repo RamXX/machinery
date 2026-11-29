@@ -13,5 +13,9 @@ const notRead = "backlog: not read"
 // backlog holds.
 const storyNeedsBacklog = "--story reads its story from the backlog, which --no-backlog or " + NoBacklogEnv + "=1 says not to read"
 
+// voidedNeedsBacklog refuses status --voided under the switch: it lists
+// stories the backlog holds (section 14).
+const voidedNeedsBacklog = "--voided reads the backlog, which --no-backlog or " + NoBacklogEnv + "=1 says not to read"
+
 // noBacklog reports the switch: the flag, or the environment variable set to 1.
 func noBacklog(flag bool) bool { return flag || os.Getenv(NoBacklogEnv) == "1" }

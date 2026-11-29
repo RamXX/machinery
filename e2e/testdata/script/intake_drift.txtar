@@ -14,14 +14,14 @@ exec machinery check --stage intake
 stdout '^not applicable: the backlog cannot be read$'
 exec bd init --stealth --non-interactive -p shop
 exec machinery check --stage intake
-stdout '^not applicable: no open intake item$'
+stdout '^not applicable: no open intake item and no closed story accepted in the history of HEAD$'
 exec machinery checks
-stdout '^intake +not applicable: no open intake item$'
+stdout '^intake +not applicable: no open intake item and no closed story accepted in the history of HEAD$'
 
 # an intake whose design changed and that planned nothing is a warning
 exec machinery intake new 'Refund a paid order' --intent 'A Clerk refunds a paid order'
 exec machinery check --stage intake
-stdout '^checked: 1 intake items$'
+stdout '^checked: 1 intake items, 0 closed stories$'
 ! stdout 'warn'
 stdout '^passed$'
 cp refund/shop.modelith.yaml design/model/shop.modelith.yaml

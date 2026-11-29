@@ -6,6 +6,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/RamXX/machinery/v2/internal/backlog"
 	"github.com/RamXX/machinery/v2/internal/checkrecord"
 	"github.com/RamXX/machinery/v2/internal/design"
 	"github.com/RamXX/machinery/v2/internal/evidence"
@@ -23,15 +24,27 @@ var statusKinds = []string{"tc", "sc", "inv", "fm", "fv", "cx", "ck"}
 func runStatus(e *Env, args []string) int {
 	fs := e.Flags("status")
 	skip := fs.Bool("no-backlog", false, "do not run the backlog tool; print "+notRead)
+	listVoided := fs.Bool("voided", false, "list each closed story whose acceptance is void at HEAD")
 	if !e.Parse(fs, args) {
 		return 2
 	}
 	if fs.NArg() > 0 {
 		return e.Usage("machinery status takes no arguments")
 	}
+	off := noBacklog(*skip)
+	if *listVoided && off {
+		return e.Usage("%s", voidedNeedsBacklog)
+	}
 	p, ok := e.Project()
 	if !ok {
 		return 2
+	}
+	var c *backlog.Client // --voided needs the backlog: a config error without it (section 14)
+	if *listVoided {
+		var err error
+		if c, err = backlog.New(p, ""); err != nil {
+			return e.Fail(err)
+		}
 	}
 	d := design.Load(p)
 	w := e.Stdout
@@ -195,6 +208,5 @@ func runStatus(e *Env, args []string) int {
 			fmt.Fprintln(w, checkrecord.Line(found, head))
 		}
 	}
-	statusIntakes(e, p, noBacklog(*skip))
-	return 0
+	return statusIntakes(e, p, off, c, *listVoided)
 }

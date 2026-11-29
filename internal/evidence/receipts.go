@@ -430,6 +430,20 @@ func judged(p *project.Project, rel string) string {
 	return ""
 }
 
+// Voids says why evidence of an earlier commit is void across the given
+// changes, the changes from that commit to the head (section 10.1): the first
+// path, in their order, that is not exempt; "" when every one is. It is the
+// rule the story gate applies to a proof, a prediction and a verdict
+// (section 15.6).
+func Voids(p *project.Project, changes []gitx.Change) string {
+	for _, c := range changes {
+		if why := voids(p, c, false); why != "" {
+			return why
+		}
+	}
+	return ""
+}
+
 // CheckVoids says why a check record does not reach a commit across the
 // given changes (section 14), "" when it does: the rule of section 10.1, under
 // which the owed list, the adoption file and the excused file void it too.

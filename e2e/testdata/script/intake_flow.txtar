@@ -154,7 +154,7 @@ stdout '^intake shop-[a-z0-9]+: every new id has a story; nothing to create$'
 
 # the intake is planned, not built: waves leaves it out, the capstone waits for the others
 exec machinery check --stage intake
-stdout '^checked: 1 intake items$'
+stdout '^checked: 1 intake items, 0 closed stories$'
 ! stdout 'warn'
 stdout '^passed$'
 exec machinery waves
@@ -221,8 +221,11 @@ exec machinery check --stage intake
 stdout '^  warn   intake shop-[a-z0-9]+ is delivered and still open; close it$'
 stdout '^passed$'
 exec sh -c '. ./lib.sh; bd close $(iid) --reason delivered'
+# closed: no intake item is open, and the capstone, accepted at HEAD, is the closed story judged
 exec machinery check --stage intake
-stdout '^not applicable: no open intake item$'
+stdout '^checked: 0 intake items, 1 closed stories$'
+! stdout 'warn'
+stdout '^passed$'
 exec machinery status
 ! stdout '^intake '
 

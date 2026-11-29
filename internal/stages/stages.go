@@ -55,7 +55,7 @@ var Defs = []Def{
 	{"tests", "Evidence comes from the real system: no unit tests, no test doubles."},
 	{"trace", "Every action is served by code and every obligation is claimed by a test or owed."},
 	{"contract", "Stories running in parallel build against the same design."},
-	{"intake", "A requirement reaches the backlog only through the design it changed, and is closed once delivered."},
+	{"intake", "A requirement reaches the backlog only through the design it changed, and is closed once delivered; a closed story whose acceptance no longer reaches HEAD is seen."},
 	{"ratchet", "What was proven, covered or modeled stays so."},
 	{"scope", "A story writes only inside its declared scope, and leaves the design to an intake."},
 	{"verify", "Each obligation is observed on the running system at this commit."},

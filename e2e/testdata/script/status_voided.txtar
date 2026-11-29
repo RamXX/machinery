@@ -1,0 +1,350 @@
+# a closed story whose latest accept verdict is void at HEAD, by the rule the story gate uses, is
+# seen without running the gate: status prints one line, the count and the first three ids, and
+# stage intake one warning; status --voided lists each with why. Only stories whose verdict is for
+# a commit HEAD descends from are judged. With the backlog switched off nothing is judged and the
+# output says so. Twenty more stories cost one rev-list and one diff-tree (sections 14 and 15.7)
+fixture shop
+cp machinery-bd.yaml machinery.yaml
+cp risk.yaml design/risk.yaml
+mkdir docs
+cp notes.md docs/notes.md
+exec machinery gen
+gitinit
+exec bd init --stealth --non-interactive -p shop
+exec bd create --id shop-c1 --title 'Only a clerk ships, 1' --body-file c1.txt --silent
+exec bd create --id shop-c2 --title 'Only a clerk ships, 2' --body-file c1.txt --silent
+exec bd create --id shop-c3 --title 'Only a clerk ships, 3' --body-file c1.txt --silent
+exec bd create --id shop-c4 --title 'Only a clerk ships, 4' --body-file c1.txt --silent
+exec bd create --id shop-c5 --title 'Only a clerk ships, 5' --body-file c1.txt --silent
+exec bd create --id shop-o1 --title 'Only a clerk ships, open' --body-file c1.txt --silent
+exec bd create --id shop-r1 --title 'Closed without a verdict' --body-file c1.txt --silent
+exec bd close shop-r1 --reason 'closed by hand'
+
+# accepted and closed at A; shop-o1 accepted and left open
+exec machinery run -- sh e2e/orders.sh
+exec sh accept.sh shop-c1 shop-c2 shop-c3 shop-c4 shop-o1
+exec bd close shop-c1 shop-c2 shop-c3 shop-c4 --reason accepted
+exec git rev-parse --short=7 HEAD
+cp stdout .home/A.sha
+exec machinery status
+! stdout 'acceptance void'
+exec machinery check --stage intake
+stdout '^checked: 0 intake items, 4 closed stories$'
+! stdout 'warn'
+stdout '^passed$'
+
+# B changes the code: four closed stories are void, one line names the first three
+exec sh append.sh internal/api/handlers.go '// shipping'
+gitcommit 'tighten shipping'
+exec git rev-parse --short=7 HEAD
+cp stdout .home/B.sha
+exec machinery status
+stdout -count=1 'acceptance void'
+stdout '^closed, acceptance void at HEAD: 4 \(shop-c1, shop-c2, shop-c3 and 1 more\)$'
+exec machinery status --voided
+! stdout '^closed, acceptance void at HEAD: [0-9]'
+! stdout 'shop-o1|shop-r1|shop-c5'
+stdout -count=4 '^closed, acceptance void at HEAD: shop-c'
+cp stdout .home/status.txt
+exec sh has.sh .home/status.txt 'closed, acceptance void at HEAD: shop-c1: accepted at @A by verifier: internal/api/handlers.go (a file under trace.code) changed since'
+exec sh has.sh .home/status.txt 'closed, acceptance void at HEAD: shop-c4: accepted at @A by verifier: internal/api/handlers.go (a file under trace.code) changed since'
+exec machinery check --stage intake
+stdout -count=1 'acceptance void'
+stdout '^  warn   closed, acceptance void at HEAD: 4 \(shop-c1, shop-c2, shop-c3 and 1 more\); machinery status --voided says what voids each$'
+stdout '^checked: 0 intake items, 4 closed stories$'
+stdout '^passed$'
+# the gate says the same of each
+exec mrun 1 story shop-c1
+cp stdout .home/gate.txt
+exec sh has.sh .home/gate.txt '  ERROR  acceptance is for @A, HEAD is @B: internal/api/handlers.go (a file under trace.code) changed since; the builder runs the tests through machinery run and posts a proof at @B, then a fresh verifier runs machinery predict and machinery accept shop-c1'
+
+# shop-c4 accepted again at B, then C changes only an exempt path: shop-c4 is kept
+exec machinery run -- sh e2e/orders.sh
+exec sh accept.sh shop-c4
+exec sh append.sh docs/notes.md 'More notes.'
+gitcommit 'more notes'
+exec machinery status --voided
+! stdout 'shop-c4'
+stdout -count=3 '^closed, acceptance void at HEAD: shop-c'
+exec machinery status
+stdout '^closed, acceptance void at HEAD: 3 \(shop-c1, shop-c2, shop-c3\)$'
+
+# shop-c5 accepted at C, then C amended: its verdict is for a commit HEAD does not descend from,
+# which the gate refuses and nothing here judges
+exec sh accept.sh shop-c5
+exec bd close shop-c5 --reason accepted
+exec git rev-parse --short=7 HEAD
+cp stdout .home/C.sha
+exec git commit -q --amend -m 'more notes, reworded'
+exec mrun 1 story shop-c5
+stdout 'acceptance is for [0-9a-f]{7}, HEAD is [0-9a-f]{7}: [0-9a-f]{7} is not an ancestor of HEAD'
+exec machinery status --voided
+! stdout 'shop-c5'
+exec machinery check --stage intake
+stdout '^  warn   closed, acceptance void at HEAD: 3 \(shop-c1, shop-c2, shop-c3\); machinery status --voided says what voids each$'
+stdout '^checked: 0 intake items, 4 closed stories$'
+
+# the backlog switched off: nothing is judged, and the output says so; --voided is refused
+exec machinery status --no-backlog
+stdout '^backlog: not read$'
+! stdout 'acceptance void'
+exec mrun 2 status --voided --no-backlog
+stderr '^usage: --voided reads the backlog, which --no-backlog or MACHINERY_NO_BACKLOG=1 says not to read$'
+! stdout .
+exec machinery check --stage intake --no-backlog
+stdout '^not applicable: backlog: not read$'
+env MACHINERY_NO_BACKLOG=1
+exec machinery status
+stdout '^backlog: not read$'
+! stdout 'acceptance void'
+exec mrun 2 status --voided
+stderr '^usage: --voided reads the backlog, which --no-backlog or MACHINERY_NO_BACKLOG=1 says not to read$'
+exec machinery check --stage intake
+stdout '^not applicable: backlog: not read$'
+env MACHINERY_NO_BACKLOG=
+
+# twenty more stories, each accepted by hand at a commit of its own, then a change of the code:
+# one line and one finding, from one rev-list and one diff-tree --stdin
+exec sh many.sh 20
+exec sh append.sh internal/api/handlers.go '// shipping, again'
+gitcommit 'tighten shipping again'
+env GIT_TRACE=$WORK/.home/trace.txt
+exec machinery status
+env GIT_TRACE=
+stdout '^closed, acceptance void at HEAD: 24 \(shop-c1, shop-c2, shop-c3 and 21 more\)$'
+grep -count=1 'trace: built-in: git diff-tree --stdin ' .home/trace.txt
+grep -count=1 'trace: built-in: git rev-list [0-9a-f]{40}$' .home/trace.txt
+exec machinery status --voided
+stdout -count=24 '^closed, acceptance void at HEAD: shop-'
+stdout '^closed, acceptance void at HEAD: shop-h7: accepted at [0-9a-f]{7} by verifier: internal/api/handlers\.go \(a file under trace\.code\) changed since$'
+exec machinery check --stage intake
+stdout -count=1 'acceptance void'
+stdout '^  warn   closed, acceptance void at HEAD: 24 \(shop-c1, shop-c2, shop-c3 and 21 more\); machinery status --voided says what voids each$'
+stdout '^checked: 0 intake items, 24 closed stories$'
+
+# --voided needs the backlog
+cp machinery-nobd.yaml machinery.yaml
+exec mrun 2 status --voided
+stderr '^config: no backlog configured: set backlog.tool: bd in machinery.yaml$'
+! stdout .
+
+-- machinery-bd.yaml --
+version: 2
+design:
+  models:
+    - design/model/shop.modelith.yaml
+  machines: design/machines
+  failure_modes: design/failure-modes.yaml
+  risk: design/risk.yaml
+contracts:
+  - kind: openapi
+    path: contracts/openapi.yaml
+trace:
+  code: ["internal/**/*.go"]
+  tests: ["e2e/**"]
+evidence:
+  exempt: ["docs/**"]
+constraints:
+  layers:
+    - {name: domain, paths: ["internal/domain/**"]}
+    - {name: api, paths: ["internal/api/**"]}
+  size:
+    max_file_lines: 200
+    max_func_lines: 40
+waivers:
+  - {rule: action-event, id: "act:Order.place", reason: "creation enters the initial state Pending"}
+backlog:
+  tool: bd
+-- machinery-nobd.yaml --
+version: 2
+design:
+  models:
+    - design/model/shop.modelith.yaml
+  machines: design/machines
+  failure_modes: design/failure-modes.yaml
+  risk: design/risk.yaml
+contracts:
+  - kind: openapi
+    path: contracts/openapi.yaml
+trace:
+  code: ["internal/**/*.go"]
+  tests: ["e2e/**"]
+evidence:
+  exempt: ["docs/**"]
+constraints:
+  layers:
+    - {name: domain, paths: ["internal/domain/**"]}
+    - {name: api, paths: ["internal/api/**"]}
+  size:
+    max_file_lines: 200
+    max_func_lines: 40
+waivers:
+  - {rule: action-event, id: "act:Order.place", reason: "creation enters the initial state Pending"}
+-- risk.yaml --
+version: 1
+areas:
+  - name: order-payment
+    tier: critical
+    why: "money moves; a double charge cannot be undone"
+    ids: ["tc:ORDE-2e883d"]
+    questions: [concurrency]
+  - name: shipping-permission
+    tier: consequential
+    why: "authorization: only a Clerk ships"
+    ids: ["act:Order.ship", "tc:ORDE-e6d28f"]
+-- c1.txt --
+machinery:ids tc:ORDE-e6d28f
+machinery:scope internal/api/**
+-- notes.md --
+# Notes
+
+Nothing here changes what the tests check.
+-- accept.sh --
+# accept.sh <story>...: the builder posts the proof, then a fresh verifier predicts and accepts,
+# at HEAD; the gate must pass
+set -eu
+for s in "$@"; do
+  BEADS_ACTOR=builder machinery proof --story "$s" --post >/dev/null
+  BEADS_ACTOR=verifier machinery predict "$s" --observation 'a Customer asks to ship a paid order' --expect 'FORBIDDEN, still Paid' >/dev/null
+  BEADS_ACTOR=verifier machinery accept "$s" --verdict accept --observed 'FORBIDDEN, the order stayed Paid' >/dev/null
+done
+-- many.sh --
+# many.sh <n>: n commits that change only docs/notes.md, each followed by a closed story whose
+# accept verdict, written by hand, is for that commit
+set -eu
+i=1
+while [ "$i" -le "$1" ]; do
+  printf 'note %s\n' "$i" >> docs/notes.md
+  git add docs/notes.md
+  git commit -q -m "note $i"
+  bd create --id "shop-h$i" --title "By hand $i" --body-file c1.txt --status closed --silent \
+    --notes "machinery:verdict accept commit=$(git rev-parse HEAD) actor=verifier observed=\"by hand\"" >/dev/null
+  i=$((i + 1))
+done
+-- append.sh --
+# append.sh <file> <line>: appends the line to the file
+printf '%s\n' "$2" >> "$1"
+-- has.sh --
+# has.sh <file> <line>: the file holds the line exactly, each @<name> in it replaced by the
+# short sha recorded in .home/<name>.sha (git ignores .home)
+set -eu
+want=$2
+for f in .home/*.sha; do
+  [ -e "$f" ] || continue
+  want=$(printf '%s\n' "$want" | sed "s/@$(basename "$f" .sha)/$(cat "$f")/g")
+done
+grep -qxF -- "$want" "$1" || { printf 'no line: %s\nin:\n' "$want"; cat "$1"; exit 1; }
+
+
+# --voided needs the backlog
+cp machinery-nobd.yaml machinery.yaml
+exec mrun 2 status --voided
+stderr '^config: no backlog configured: set backlog.tool: bd in machinery.yaml$'
+! stdout .
+
+-- machinery-bd.yaml --
+version: 2
+design:
+  models:
+    - design/model/shop.modelith.yaml
+  machines: design/machines
+  failure_modes: design/failure-modes.yaml
+  risk: design/risk.yaml
+contracts:
+  - kind: openapi
+    path: contracts/openapi.yaml
+trace:
+  code: ["internal/**/*.go"]
+  tests: ["e2e/**"]
+evidence:
+  exempt: ["docs/**"]
+constraints:
+  layers:
+    - {name: domain, paths: ["internal/domain/**"]}
+    - {name: api, paths: ["internal/api/**"]}
+  size:
+    max_file_lines: 200
+    max_func_lines: 40
+waivers:
+  - {rule: action-event, id: "act:Order.place", reason: "creation enters the initial state Pending"}
+backlog:
+  tool: bd
+-- machinery-nobd.yaml --
+version: 2
+design:
+  models:
+    - design/model/shop.modelith.yaml
+  machines: design/machines
+  failure_modes: design/failure-modes.yaml
+  risk: design/risk.yaml
+contracts:
+  - kind: openapi
+    path: contracts/openapi.yaml
+trace:
+  code: ["internal/**/*.go"]
+  tests: ["e2e/**"]
+evidence:
+  exempt: ["docs/**"]
+constraints:
+  layers:
+    - {name: domain, paths: ["internal/domain/**"]}
+    - {name: api, paths: ["internal/api/**"]}
+  size:
+    max_file_lines: 200
+    max_func_lines: 40
+waivers:
+  - {rule: action-event, id: "act:Order.place", reason: "creation enters the initial state Pending"}
+-- risk.yaml --
+version: 1
+areas:
+  - name: order-payment
+    tier: critical
+    why: "money moves; a double charge cannot be undone"
+    ids: ["tc:ORDE-2e883d"]
+    questions: [concurrency]
+  - name: shipping-permission
+    tier: consequential
+    why: "authorization: only a Clerk ships"
+    ids: ["act:Order.ship", "tc:ORDE-e6d28f"]
+-- c1.txt --
+machinery:ids tc:ORDE-e6d28f
+machinery:scope internal/api/**
+-- notes.md --
+# Notes
+
+Nothing here changes what the tests check.
+-- accept.sh --
+# accept.sh <story>...: the builder posts the proof, then a fresh verifier predicts and accepts,
+# at HEAD; the gate must pass
+set -eu
+for s in "$@"; do
+  BEADS_ACTOR=builder machinery proof --story "$s" --post >/dev/null
+  BEADS_ACTOR=verifier machinery predict "$s" --observation 'a Customer asks to ship a paid order' --expect 'FORBIDDEN, still Paid' >/dev/null
+  BEADS_ACTOR=verifier machinery accept "$s" --verdict accept --observed 'FORBIDDEN, the order stayed Paid' >/dev/null
+done
+-- many.sh --
+# many.sh <n>: n commits that change only docs/notes.md, each followed by a closed story whose
+# accept verdict, written by hand, is for that commit
+set -eu
+i=1
+while [ "$i" -le "$1" ]; do
+  printf 'note %s\n' "$i" >> docs/notes.md
+  git add docs/notes.md
+  git commit -q -m "note $i"
+  bd create --id "shop-h$i" --title "By hand $i" --body-file c1.txt --status closed --silent \
+    --notes "machinery:verdict accept commit=$(git rev-parse HEAD) actor=verifier observed=\"by hand\"" >/dev/null
+  i=$((i + 1))
+done
+-- append.sh --
+# append.sh <file> <line>: appends the line to the file
+printf '%s\n' "$2" >> "$1"
+-- has.sh --
+# has.sh <file> <line>: the file holds the line exactly, each @<name> in it replaced by the
+# short sha recorded in .home/<name>.sha (git ignores .home)
+set -eu
+want=$2
+for f in .home/*.sha; do
+  [ -e "$f" ] || continue
+  want=$(printf '%s\n' "$want" | sed "s/@$(basename "$f" .sha)/$(cat "$f")/g")
+done
+grep -qxF -- "$want" "$1" || { printf 'no line: %s\nin:\n' "$want"; cat "$1"; exit 1; }

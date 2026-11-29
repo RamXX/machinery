@@ -550,6 +550,118 @@ func DiffChanges(root, a, b string) ([]Change, error) {
 	return diffRaw(root, "diff-tree", a, b)
 }
 
+// Reachable returns which of the given commits head reaches, itself
+// included: one rev-list from head, read as a stream and stopped once every
+// one of them was met, so that it reads no further back than the oldest. A
+// sha it never meets (not an ancestor, not in this clone, or not written as
+// rev-list writes a full sha) is not in the result.
+func Reachable(root, head string, shas []string) (map[string]bool, error) {
+	res := map[string]bool{}
+	want := map[string]bool{}
+	for _, s := range shas {
+		want[s] = true
+	}
+	if len(want) == 0 {
+		return res, nil
+	}
+	if err := revs(head); err != nil {
+		return nil, err
+	}
+	args := []string{"rev-list", head}
+	cmd := command(root, nil, args)
+	var errb bytes.Buffer
+	cmd.Stderr = &errb
+	out, err := cmd.StdoutPipe()
+	if err != nil {
+		return nil, err
+	}
+	if err := cmd.Start(); err != nil {
+		return nil, failure(root, args, err, "")
+	}
+	sc := bufio.NewScanner(out)
+	for sc.Scan() {
+		if sha := sc.Text(); want[sha] {
+			res[sha] = true
+			if len(res) == len(want) {
+				cmd.Process.Kill()
+				cmd.Wait()
+				return res, nil
+			}
+		}
+	}
+	if err := sc.Err(); err != nil {
+		cmd.Process.Kill()
+		cmd.Wait()
+		return nil, err
+	}
+	if err := cmd.Wait(); err != nil {
+		return nil, failure(root, args, err, errb.String())
+	}
+	return res, nil
+}
+
+// DiffEach lists, for each of the commits, the project-relative paths that
+// differ between it and head, as DiffChanges does for one: one diff-tree
+// --stdin that reads a line "<head> <commit>" per commit, whatever their
+// number.
+func DiffEach(root, head string, commits []string) (map[string][]Change, error) {
+	res := map[string][]Change{}
+	if len(commits) == 0 {
+		return res, nil
+	}
+	if err := revs(append([]string{head}, commits...)...); err != nil {
+		return nil, err
+	}
+	var in strings.Builder
+	for _, c := range commits {
+		in.WriteString(head + " " + c + "\n")
+	}
+	args := append(append([]string{"diff-tree", "--stdin", "--always", "--format=%x01%H%x02%P"}, diffFlags...), "--", ".")
+	out, err := git(root, options{stdin: strings.NewReader(in.String())}, args...)
+	if err != nil {
+		return nil, err
+	}
+	// each comparison is a header, the head and the commit, then its entries;
+	// the first entry after a header starts with a newline
+	cur, have, first := "", false, false
+	var raw []string
+	flush := func() error {
+		if !have {
+			return nil
+		}
+		changes, err := parseRaw("diff-tree", raw)
+		if err != nil {
+			return err
+		}
+		res[cur], raw = changes, nil
+		return nil
+	}
+	for _, tok := range fields(string(out)) {
+		if first {
+			tok, first = strings.TrimPrefix(tok, "\n"), false
+		}
+		if strings.HasPrefix(tok, "\x01") {
+			if err := flush(); err != nil {
+				return nil, err
+			}
+			_, commit, ok := strings.Cut(strings.TrimPrefix(tok, "\x01"), "\x02")
+			if !ok {
+				return nil, fmt.Errorf("git diff-tree: a header machinery cannot read: %q", tok)
+			}
+			cur, have, first = strings.TrimSpace(commit), true, true
+			continue
+		}
+		if !have {
+			return nil, fmt.Errorf("git diff-tree: an entry before any commit: %q", tok)
+		}
+		raw = append(raw, tok)
+	}
+	if err := flush(); err != nil {
+		return nil, err
+	}
+	return res, nil
+}
+
 // StagedSince lists, sorted and each once, the project-relative paths that
 // differ between a commit and the index: what is committed since it and
 // what is staged, both paths of a rename, the new path of a copy.
