@@ -4,7 +4,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/RamXX/machinery/v2/internal/arch"
@@ -130,6 +132,7 @@ func Ratchet(ctx *Context) *report.Stage {
 	}
 	ratchetExempt(s, bcfg, &p.Cfg, d)
 	ratchetPlatforms(s, bcfg, &p.Cfg, d)
+	ratchetSettle(s, bcfg, &p.Cfg, d)
 
 	// scope-narrowed
 	nowScope := set(p.Cfg.Scope)
@@ -672,6 +675,42 @@ func ratchetPlatforms(s *report.Stage, base, now *project.Config, d *design.Desi
 			s.Warnf("%s", msg)
 		}
 	}
+}
+
+// ratchetSettle is rule settle-changed (section 11.3): evidence.settle lower
+// than at the base, or set where the base had none, is a weakening: a warn,
+// and an ERROR while the risk file has a critical or vital area and the change
+// lowers what an id of such an area needs (the larger of the value and
+// evidence.SettleFloor). Higher, or removed, warns that ids may be owed again.
+func ratchetSettle(s *report.Stage, base, now *project.Config, d *design.Design) {
+	old, cur := base.EvidenceSettle(), now.EvidenceSettle()
+	if old == cur {
+		return
+	}
+	// a missing key is a fail that stands: more than any number
+	rank := func(n int) int {
+		if n == 0 {
+			return math.MaxInt
+		}
+		return n
+	}
+	name := func(n int) string {
+		if n == 0 {
+			return "unset"
+		}
+		return strconv.Itoa(n)
+	}
+	if rank(cur) > rank(old) {
+		s.Warnf("ratchet: evidence settle raised: %s -> %s: ids may be owed again: more passing runs must follow a fail at a commit", name(old), name(cur))
+		return
+	}
+	msg := fmt.Sprintf("ratchet: evidence settle weakened: %s -> %s: fewer passing runs outweigh a fail at a commit", name(old), name(cur))
+	areas := tieredAreas(d)
+	if len(areas) > 0 && max(rank(cur), evidence.SettleFloor) < max(rank(old), evidence.SettleFloor) {
+		s.Errorf("%s; the risk file has a critical or vital area (%s)", msg, strings.Join(areas, ", "))
+		return
+	}
+	s.Warnf("%s", msg)
 }
 
 // tieredCover returns the first id, sorted, of a critical or vital area a
