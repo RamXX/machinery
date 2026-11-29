@@ -675,7 +675,7 @@ configuration file is the versioned declaration; this command renders it.
 | `tests` | Evidence comes from the real system: no unit tests, no test doubles. |
 | `trace` | Every action is served by code and every obligation is claimed by a test or owed. |
 | `contract` | Stories running in parallel build against the same design. |
-| `intake` | A requirement reaches the backlog only through the design it changed, and is closed once delivered; a closed story whose acceptance the story gate would not count at HEAD is seen. |
+| `intake` | A requirement reaches the backlog only through the design it changed, and is closed once delivered; a closed story the story gate would not accept at HEAD is seen. |
 | `ratchet` | What was proven, covered or modeled stays so. |
 | `scope` | A story writes only inside its declared scope, and leaves the design to an intake. |
 | `verify` | Each obligation is observed on the running system at this commit. |
@@ -4288,7 +4288,10 @@ story gate would not count at HEAD (below), `closed, acceptance void at HEAD: <n
 `closed without acceptance: <n> (...)`, each only when it counts a story, its ids sorted, the first
 three and then how many more. With `--no-backlog` or `MACHINERY_NO_BACKLOG=1` the backlog is not
 read and, when `backlog.tool` is set, the one line `backlog: not read` stands in their place
-(section 15.1): nothing is judged, and the line says so. Exit 0, unless a usage or config error
+(section 15.1): nothing is judged, and the line says so. When `bd` cannot be run or cannot list
+the backlog, nothing is judged either, and one line says so in their place:
+`closed stories: not judged: bd not runnable` or `closed stories: not judged: the backlog cannot be read`.
+Exit 0, unless a usage or config error
 stops `status` before it prints (2: an invalid configuration, and `--voided` under the switch,
 without `backlog.tool` or with a `bd` that cannot be run), or a failure stops it after (1): the owed
 file does not parse (section 11.1), a git command fails (section 10.1), or `--voided` cannot list
@@ -4307,8 +4310,8 @@ story (section 15.6), and only that part of the gate:
 - an accept verdict counts at HEAD: nothing is reported;
 - the story has an accept verdict and none counts: it is counted in
   `closed, acceptance void at HEAD: <n> (<id>, <id>, <id> and <k> more)`, with the reason the gate
-  gives for its latest accept verdict, or, when a reject counts,
-  `verdict reject by <actor> at <short sha of HEAD>`;
+  gives for its latest accept verdict, or, when another verdict counts, as the gate names it,
+  `verdict <verdict> by <actor> at <short sha of HEAD>`;
 - the story has no accept verdict (a verdict line without a commit is none): it is counted in
   `closed without acceptance: <n> (<id>, <id>, <id> and <k> more)`.
 
@@ -4449,8 +4452,10 @@ the backlog, and with the flag `--no-backlog`, or with the environment variable
 `backlog: not read` when a `.beads` directory exists (`backlog: none found` otherwise), status
 prints `backlog: not read` in place of its backlog lines when `backlog.tool` is set, and stage
 `intake` is `not applicable: backlog: not read`. A `bd` that is missing or fails is never an
-error for these commands: adopt's line is `backlog: bd not runnable`, status prints none of its
-backlog lines, and stage `intake` is not applicable (section 15.7). `--story` of `verify` and of
+error for these commands: adopt's line is `backlog: bd not runnable`, status prints in place of its
+backlog lines the one line `closed stories: not judged: bd not runnable` or
+`closed stories: not judged: the backlog cannot be read` (section 14), and stage `intake` is not
+applicable (section 15.7). `--story` of `verify` and of
 `check --base` names a story of the backlog and reads it, so with the switch it is refused
 before anything runs:
 `usage: --story reads its story from the backlog, which --no-backlog or MACHINERY_NO_BACKLOG=1 says not to read`.
@@ -4834,12 +4839,16 @@ The verifier must differ from every actor who posted a proof the evidence is val
 **An acceptance is bound to its commit.** A proof, a prediction and a verdict each record the
 commit they were made at, and each counts at the current commit only when evidence of that commit
 is valid for it, by the rule of section 10.1 and no other: the commit is HEAD, or an ancestor of
-HEAD from which every path changed since is exempt. The commit of a line is what git resolves its
-value to, read by `git cat-file --batch-check` and peeled to a commit: a full sha (the form the
-commands write), a short one, either in capitals, or an expression such as `HEAD~1`, which names a
-commit relative to the HEAD of the moment it is read. A value that names no object, several, or one
-that is no commit counts for nothing. A message names a commit by the short sha of the commit it
-resolves to, and a value that resolves to none as it is written, a run of hex digits cut to seven. So a commit after the acceptance that changes
+HEAD from which every path changed since is exempt. The commit of a line is a commit id:
+its full sha, the form `proof --post`, `predict` and `accept` write, or a prefix of at least 4 hex
+digits, in either case, read by `git cat-file --batch-check` and peeled to a commit, so that a
+prefix one commit and other objects begin with is that commit. Any other value, a branch, a tag,
+`HEAD` or an expression such as `HEAD~1`, is a name that moves with the history, so that
+`commit=HEAD` would never be void and a moved branch would carry a verdict to a commit nobody
+verified: it counts for nothing, and so does a commit id that names no object, an object that is no
+commit, or, as a prefix, several commits or several objects none of which is a commit. A message
+names a commit by the short sha of the commit it resolves to, and a value that resolves to none as
+it is written, a run of hex digits cut to seven. So a commit after the acceptance that changes
 the code, a test, a design source, `machinery.yaml`, a build manifest, a submodule pointer or a
 path no glob of `evidence.exempt` matches voids it. So does amending or rebasing the accepted
 commit, which makes another commit whatever its tree, and a merge that brings such a change in:
@@ -4850,8 +4859,9 @@ gate names the latest accept verdict, by its place in the story, whatever commit
 verdict line without a commit is no accept verdict here. When the evidence is not valid for its
 commit:
 `ERROR  acceptance is for <short sha>, HEAD is <short sha>: <why>; the builder runs the tests through machinery run and posts a proof at <short sha of HEAD>, then a fresh verifier runs machinery predict and machinery accept <story>`,
-where `<why>` is what section 10.1 finds first: `<short sha> is not in this repository`,
-`<short sha> is ambiguous in this repository`, `<short sha> is not a commit`,
+where `<why>` is what section 10.1 finds first: `<value> is not a commit id: write the sha of the
+commit`, `<short sha> is not in this repository`, `<short sha> is ambiguous in this repository`,
+`<short sha> is not a commit`,
 `<short sha> is not an ancestor of HEAD`, `<path> is a submodule pointer: a change of it voids
 earlier runs`, or `<path> (<kind>) changed since` for the first path in git's order that is not
 exempt, `<kind>` being `a file under trace.tests`, `a file under trace.code`, `a design
