@@ -33,8 +33,7 @@ what waits for the owner. Follow their output: it is current, and this file is n
   approved `machinery review backlog` for this contract and wave 1. While frozen, a design change
   fails stage `contract`: it lands alone, as its own intake. `machinery waves --thaw` once landed.
 - `machinery accept` holds the tier gate: a verifier who is not the builder, prediction before
-  verdict. A later commit, amend or merge changing more than exempt paths voids the acceptance.
-- Proof, prediction and verdict lines are backlog text a writer can forge; receipts need `machinery run`.
+  verdict; a commit beyond exempt paths voids it. Backlog lines can be forged; a receipt needs a run.
 - `machinery landing --base <base>` is the one full run, with at most two fix-forwards. A failed one
   marks the branch red: nothing closes until `--repair`, or a revert and `--clear-red --reason`.
 - The ratchet shows a lowered tier, a grown baseline and a weakened property. None is a way to land.
