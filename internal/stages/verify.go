@@ -38,6 +38,9 @@ func VerifyStage(ev *evidence.Evaluation, only map[string]bool, partly bool) *re
 	if ev.NPartlyRun > 0 {
 		s.Count(ev.NPartlyRun, "partly run")
 	}
+	if ev.NNotEveryPlatform > 0 { // section 10.4
+		s.Count(ev.NNotEveryPlatform, evidence.NotOnEveryPlatform)
+	}
 	s.Count(ev.NOwed, "owed").Count(ev.NReceipts, "receipts")
 	return s
 }

@@ -1,0 +1,42 @@
+# a run of the adapter records its platform like any run, and under evidence.platforms its passes
+# count for the platform of their run (sections 10, 10.3 and 10.4)
+fixture shop
+fixture shop-gotests
+exec sh -c 'printf "evidence:\n  platforms: [%s, wasip1/wasm]\n" "$HOSTPLATFORM" >> machinery.yaml'
+exec machinery gen
+gitinit
+
+# direct mode, no platform stated: the platform of this binary
+exec machinery run --adapter go-test-json -- go test -count=1 ./e2e/suite
+exec sh -c 'head -n 1 .machinery/receipts/*.jsonl'
+stdout '"platform":"'$HOSTPLATFORM'","dirty":false,'
+! stdout 'platform_stated'
+exec mrun 1 verify
+stdout '^checked: 16 obligations, 0 proven, 0 partial, 5 not on every platform, 2 owed, 5 receipts$'
+stdout '^  ERROR  not on every platform: inv:paid-before-shipped: passed on '$HOSTPLATFORM'; no pass on wasip1/wasm: run its tests on wasip1/wasm at this commit through machinery run$'
+stdout '^  ERROR  not on every platform: sc:cancelled-order-refuses-payment: passed on '$HOSTPLATFORM'; no pass on wasip1/wasm: '
+! stdout 'adapter: .* not counted'
+! stdout 'unproven: inv:'
+exec machinery status
+stdout '^proven: 0  partial: 0  failed: 0  owed: 2  unproven and not owed: 14$'
+stdout '^not on every platform: 5 \(sc 2, inv 3\): no pass on wasip1/wasm \(5\)$'
+
+# the same suite with its platform stated, as a wrapper that runs it there states it
+env MACHINERY_PLATFORM=wasip1/wasm
+exec machinery run --adapter go-test-json -- go test -count=1 ./e2e/suite
+exec sh -c 'head -n 1 "$(ls .machinery/receipts/*.jsonl | tail -n 1)"'
+stdout '"platform":"wasip1/wasm","platform_stated":true,"dirty":false,'
+exec mrun 1 verify
+stdout '^checked: 16 obligations, 5 proven, 3 by adapter at function granularity, 2 by adapter at file granularity, 0 partial, 2 owed, 10 receipts$'
+! stdout 'not on every platform'
+stdout '^  warn   platforms: '$HOSTPLATFORM' \(1 run\(s\)\), wasip1/wasm \(1 run\(s\), 1 stated\)$'
+
+# a fail on one platform fails the id, whatever the other said
+env SHOP_EMAIL=fail
+exec mrun 1 run --adapter go-test-json -- go test -count=1 ./e2e/suite
+env SHOP_EMAIL=
+env MACHINERY_PLATFORM=
+exec mrun 1 verify
+stdout '^  ERROR  failed: inv:customer-email-unique \('
+! stdout 'not on every platform: inv:customer-email-unique'
+stdout '^  warn   platforms: '$HOSTPLATFORM' \(1 run\(s\)\), wasip1/wasm \(2 run\(s\), 2 stated\)$'

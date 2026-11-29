@@ -39,7 +39,11 @@ func Sync(p *project.Project, d *design.Design, ev *Evaluation, pruneOnly bool) 
 		reason := "unproven at " + gitx.Short(ev.Head)
 		for _, o := range d.Obligations {
 			if !listed[o.ID] && ev.State(o.ID) != Proven {
-				out = append(out, design.OwedEntry{ID: o.ID, Reason: reason})
+				why := reason
+				if g, ok := ev.PlatformGap(o.ID); ok { // section 10.4
+					why = g.OwedReason(ev.Head)
+				}
+				out = append(out, design.OwedEntry{ID: o.ID, Reason: why})
 				res.Added++
 			}
 		}

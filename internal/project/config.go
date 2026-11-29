@@ -419,8 +419,11 @@ type Receipts struct {
 type Evidence struct {
 	// Exempt are globs of paths whose change leaves a run of an earlier
 	// commit valid; they never match a path that can change a verdict
-	Exempt  []string `yaml:"exempt,omitempty"`
-	Adapter *Adapter `yaml:"adapter,omitempty"`
+	Exempt []string `yaml:"exempt,omitempty"`
+	// Platforms are the platforms on which an id needs a pass (section
+	// 10.4); nil when the key is absent, an empty list is a config error
+	Platforms *[]string `yaml:"platforms,omitempty"`
+	Adapter   *Adapter  `yaml:"adapter,omitempty"`
 }
 
 // Adapter is the policy for adapter evidence (section 10.3). A list that is
@@ -674,6 +677,9 @@ func (c *Config) validateEvidence() error {
 		if strings.TrimSpace(g) == "" || !ValidGlob(g) {
 			return Errf("evidence.exempt: %q is not a valid glob", g)
 		}
+	}
+	if err := c.validatePlatforms(); err != nil {
+		return err
 	}
 	if c.Evidence.Adapter == nil {
 		return nil

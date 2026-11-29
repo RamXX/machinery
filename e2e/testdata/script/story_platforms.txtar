@@ -1,0 +1,76 @@
+# the story gate, verify --story and verify --affected read the one judgment of evidence.platforms
+# (sections 10.4, 12.1 and 15.6): an id not on every platform fails the story that names it
+fixture shop
+cp platforms.yaml machinery.yaml
+cp ship.sh e2e/ship.sh
+exec machinery gen
+gitinit
+exec bd init --stealth --non-interactive -p shop
+exec bd create --id shop-p1 --title 'Prove shipping after payment' --body-file p1.txt --silent
+
+# a run on darwin/arm64 only: the story's id lacks linux/amd64
+env MACHINERY_PLATFORM=darwin/arm64
+exec machinery run -- sh e2e/orders.sh
+exec mrun 1 proof --story shop-p1 --post
+exec mrun 1 story shop-p1
+stdout '^  ERROR  not on every platform: inv:paid-before-shipped: passed on darwin/arm64; no pass on linux/amd64: run its tests on linux/amd64 at this commit through machinery run$'
+! stdout 'unproven'
+stdout '^failed: 1 finding\(s\)$'
+
+# verify --story names the ids of the story only, and counts them
+exec mrun 1 verify --story shop-p1
+stdout '^checked: 1 obligations, 0 proven, 0 partial, 1 not on every platform, 0 owed, 1 receipts$'
+stdout -count=1 'not on every platform: '
+stdout '^  ERROR  not on every platform: inv:paid-before-shipped: '
+stdout '^  warn   platforms: darwin/arm64 \(1 run\(s\), 1 stated\)$'
+
+# verify --affected keeps the line for the ids a change touches only
+exec machinery verify --affected --base HEAD
+! stdout 'ERROR'
+stdout '^  warn   platforms: darwin/arm64 \(1 run\(s\), 1 stated\)$'
+exec sh -c 'echo "# a note" >> e2e/ship.sh'
+exec mrun 1 verify --affected --base HEAD --allow-dirty
+stdout '^  ERROR  not on every platform: inv:paid-before-shipped: '
+stdout -count=1 'ERROR  not on every platform: '
+exec git checkout -- e2e/ship.sh
+
+# the linux run proves it, and with a proof at this commit the gate passes
+env MACHINERY_PLATFORM=linux/amd64
+exec machinery run -- sh e2e/orders.sh
+exec machinery story shop-p1
+stdout '^passed$'
+! stdout 'not on every platform'
+
+-- ship.sh --
+#!/bin/sh
+# machinery:verifies inv:paid-before-shipped
+# A second claimant that emits nothing: a receipt from orders.sh proves the id.
+exit 0
+-- p1.txt --
+machinery:ids inv:paid-before-shipped
+-- platforms.yaml --
+version: 2
+design:
+  models:
+    - design/model/shop.modelith.yaml
+  machines: design/machines
+  failure_modes: design/failure-modes.yaml
+contracts:
+  - kind: openapi
+    path: contracts/openapi.yaml
+trace:
+  code: ["internal/**/*.go"]
+  tests: ["e2e/**"]
+constraints:
+  layers:
+    - {name: domain, paths: ["internal/domain/**"]}
+    - {name: api, paths: ["internal/api/**"]}
+  size:
+    max_file_lines: 200
+    max_func_lines: 40
+waivers:
+  - {rule: action-event, id: "act:Order.place", reason: "creation enters the initial state Pending"}
+evidence:
+  platforms: [linux/amd64, darwin/arm64]
+backlog:
+  tool: bd

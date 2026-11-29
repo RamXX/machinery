@@ -55,3 +55,34 @@ func PlatformProblem(v string) string {
 	}
 	return ""
 }
+
+// EvidencePlatforms returns evidence.platforms: the platforms on which an id
+// needs a pass (section 10.4); nil when the key is absent.
+func (c *Config) EvidencePlatforms() []string {
+	if c.Evidence == nil || c.Evidence.Platforms == nil {
+		return nil
+	}
+	return *c.Evidence.Platforms
+}
+
+// validatePlatforms holds evidence.platforms to section 2.
+func (c *Config) validatePlatforms() error {
+	if c.Evidence == nil || c.Evidence.Platforms == nil {
+		return nil
+	}
+	ps := *c.Evidence.Platforms
+	if len(ps) == 0 {
+		return Errf("evidence.platforms: the list is empty: list the platforms on which an id needs a pass, or leave the key out")
+	}
+	seen := map[string]bool{}
+	for _, p := range ps {
+		if why := PlatformProblem(p); why != "" {
+			return Errf("evidence.platforms: %s; %s", why, PlatformRemedy)
+		}
+		if seen[p] {
+			return Errf("evidence.platforms: %q is listed twice: list each platform once", p)
+		}
+		seen[p] = true
+	}
+	return nil
+}

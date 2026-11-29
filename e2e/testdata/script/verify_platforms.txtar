@@ -1,0 +1,119 @@
+# evidence.platforms: an id is proven only with a pass from a run on every listed platform; a pass on
+# the others alone is not on every platform, never proven and never failed; a fail on any platform
+# fails (section 10.4). Two platforms on one machine: each run really runs the tests, and
+# MACHINERY_PLATFORM states the platform of the second, as a wrapper that runs them elsewhere does
+fixture shop
+cp email.sh e2e/email.sh
+exec machinery gen
+gitinit
+
+# without the key a pass on any platform proves, and verify says where the runs were made
+env MACHINERY_PLATFORM=darwin/arm64
+exec machinery run -- sh -c 'sh e2e/orders.sh && sh e2e/email.sh'
+exec machinery verify
+stdout '^checked: 16 obligations, 14 proven, 1 partial, 2 owed, 16 receipts$'
+stdout '^  warn   platforms: darwin/arm64 \(1 run\(s\), 1 stated\)$'
+stdout '^passed$'
+
+# the project lists its platforms: the darwin pass alone proves nothing, and fails nothing
+cp platforms.yaml machinery.yaml
+gitcommit 'list the platforms'
+exec machinery run -- sh -c 'sh e2e/orders.sh && sh e2e/email.sh'
+exec mrun 1 verify
+stdout '^checked: 16 obligations, 0 proven, 1 partial, 14 not on every platform, 2 owed, 16 receipts$'
+stdout '^  ERROR  not on every platform: inv:customer-email-unique: passed on darwin/arm64; no pass on linux/amd64: run its tests on linux/amd64 at this commit through machinery run$'
+stdout '^  ERROR  not on every platform: tc:ORDE-2e883d: passed on darwin/arm64; no pass on linux/amd64: '
+stdout -count=14 '^  ERROR  not on every platform: '
+! stdout 'unproven: '
+! stdout 'failed: inv'
+stdout '^failed: 14 finding\(s\)$'
+# a partial id stays partial: the platforms judge only what would be proven
+! stdout 'not on every platform: tc:ORDE-8bd6e7'
+
+# status, proof and owed sync read the same judgment
+exec machinery status
+stdout '^proven: 0  partial: 1  failed: 0  owed: 2  unproven and not owed: 14$'
+stdout '^not on every platform: 14 \(tc 9, sc 2, inv 3\): no pass on linux/amd64 \(14\)$'
+stdout '^platforms: darwin/arm64 \(1 run\(s\), 1 stated\)$'
+exec mrun 1 proof --ids inv:customer-email-unique
+stdout '^  inv:customer-email-unique -> orders\.sh -> pass: '
+stdout '^not proven:\n  inv:customer-email-unique \(not on every platform: no pass on linux/amd64\)$'
+exec machinery owed sync
+stdout '^owed: 2 kept, 14 added, 0 removed$'
+exec machinery owed list
+stdout '^inv:customer-email-unique  no pass on linux/amd64 at [0-9a-f]{7}$'
+exec mrun 1 proof --ids inv:customer-email-unique
+stdout '^  inv:customer-email-unique \(not on every platform: no pass on linux/amd64, owed\)$'
+# owed, the same line is a warning, and verify passes
+exec machinery verify
+stdout '^  warn   not on every platform: inv:customer-email-unique: passed on darwin/arm64; no pass on linux/amd64: '
+stdout '^checked: 16 obligations, 0 proven, 1 partial, 14 not on every platform, 16 owed, 16 receipts$'
+stdout '^passed$'
+gitcommit 'owe the linux passes'
+
+# a run on a platform the list does not name is evidence like any other, and no pass on a listed one
+env MACHINERY_PLATFORM=freebsd/amd64
+exec machinery run -- sh e2e/email.sh
+exec machinery verify
+stdout '^  warn   not on every platform: inv:customer-email-unique: passed on darwin/arm64, freebsd/amd64; no pass on linux/amd64: '
+
+# the linux run: a step that breaks only there fails the id, whatever the other platforms said
+env MACHINERY_PLATFORM=linux/amd64
+env BREAK_ON=linux/amd64
+exec mrun 1 run -- sh -c 'sh e2e/orders.sh && sh e2e/email.sh'
+env BREAK_ON=
+exec mrun 1 verify
+stdout '^  ERROR  failed: inv:customer-email-unique \(email\.sh\)$'
+! stdout 'not on every platform: inv:customer-email-unique'
+stdout '^  ERROR  stale owed entry: inv:paid-before-shipped is proven$'
+stdout '^  warn   platforms: darwin/arm64 \(1 run\(s\), 1 stated\), freebsd/amd64 \(1 run\(s\), 1 stated\), linux/amd64 \(1 run\(s\), 1 stated\)$'
+exec machinery status
+stdout '^proven: 13  partial: 1  failed: 1  '
+! stdout '^not on every platform'
+exec machinery owed sync --prune-only
+stdout '^owed: 3 kept, 0 added, 13 removed$'
+
+# once the linux run passes too, every id that passed on both platforms is proven
+exec sh -c 'rm "$(ls .machinery/receipts/*.jsonl | tail -n 1)"'
+exec machinery run -- sh -c 'sh e2e/orders.sh && sh e2e/email.sh'
+exec machinery owed sync --prune-only
+stdout '^owed: 2 kept, 0 added, 1 removed$'
+exec machinery verify
+stdout '^checked: 16 obligations, 14 proven, 1 partial, 2 owed, 33 receipts$'
+! stdout 'not on every platform'
+stdout '^passed$'
+
+-- email.sh --
+#!/bin/sh
+# machinery:verifies inv:customer-email-unique
+# A check that breaks on one platform only: the platform named in BREAK_ON.
+set -eu
+[ -n "${MACHINERY_RECEIPTS:-}" ] || exit 0
+outcome=pass
+if [ "${MACHINERY_PLATFORM:-}" = "${BREAK_ON:-none}" ]; then outcome=fail; fi
+printf '{"v":1,"type":"receipt","id":"inv:customer-email-unique","outcome":"%s","test":"email.sh","observed":"a second customer with the same email refused"}\n' "$outcome" >> "$MACHINERY_RECEIPTS"
+[ "$outcome" = pass ]
+-- platforms.yaml --
+version: 2
+design:
+  models:
+    - design/model/shop.modelith.yaml
+  machines: design/machines
+  failure_modes: design/failure-modes.yaml
+contracts:
+  - kind: openapi
+    path: contracts/openapi.yaml
+trace:
+  code: ["internal/**/*.go"]
+  tests: ["e2e/**"]
+constraints:
+  layers:
+    - {name: domain, paths: ["internal/domain/**"]}
+    - {name: api, paths: ["internal/api/**"]}
+  size:
+    max_file_lines: 200
+    max_func_lines: 40
+waivers:
+  - {rule: action-event, id: "act:Order.place", reason: "creation enters the initial state Pending"}
+evidence:
+  platforms: [linux/amd64, darwin/arm64]

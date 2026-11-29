@@ -3,6 +3,7 @@ package cli
 import (
 	"fmt"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"github.com/RamXX/machinery/v2/internal/checkrecord"
@@ -97,6 +98,25 @@ func runStatus(e *Env, args []string) int {
 			parts = append(parts, fmt.Sprintf("%d id(s) with no claimant that can run here", none))
 		}
 		fmt.Fprintf(w, "excused: %s\n", strings.Join(parts, ", "))
+	}
+	if ids := ev.PlatformGapIDs(); len(ids) > 0 { // section 10.4
+		lack := map[string]int{}
+		var names []string
+		for _, id := range ids {
+			g, _ := ev.PlatformGap(id)
+			for _, name := range g.Lacks {
+				if lack[name] == 0 {
+					names = append(names, name)
+				}
+				lack[name]++
+			}
+		}
+		sort.Strings(names)
+		parts := make([]string, len(names))
+		for i, name := range names {
+			parts[i] = fmt.Sprintf("%s (%d)", name, lack[name])
+		}
+		fmt.Fprintf(w, "%s: %s: no pass on %s\n", evidence.NotOnEveryPlatform, tags.TallyOf(ids), strings.Join(parts, ", "))
 	}
 	if len(vas) > 0 {
 		for _, l := range evidence.VitalOf(ev, vas, nil).Lines() { // section 23.2

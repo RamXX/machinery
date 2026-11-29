@@ -169,10 +169,13 @@ func ProofFor(w io.Writer, d *design.Design, ev *Evaluation, ids, tierIDs, extra
 		if line := criterion(d, ev, id, st); line != "" {
 			fmt.Fprintf(w, "  %s\n", line)
 		}
-		if st == Partial || st == Unproven || st == PartlyRun || isOwed {
+		if st == Partial || st == Unproven || st == PartlyRun || st == NotOnEveryPlatform || isOwed {
 			label := st
 			if pr, ok := ev.Partly(id); ok {
 				label += ": " + pr.Text()
+			}
+			if g, ok := ev.PlatformGap(id); ok { // section 10.4
+				label += ": no pass on " + strings.Join(g.Lacks, ", ")
 			}
 			if isOwed {
 				label += ", owed"

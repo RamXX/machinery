@@ -7,12 +7,12 @@ import (
 
 // idFindings are the findings of stage verify that a targeted verify keeps
 // only for the given ids (section 12.1).
-var idFindings = []string{"unproven: ", "partly run: ", "no claimant can run here: "}
+var idFindings = []string{"unproven: ", "partly run: ", "no claimant can run here: ", evidence.NotOnEveryPlatform + ": "}
 
 // Restrict narrows an evaluation to a targeted verify (section 12.1): an
-// unproven finding, a partly run one and one of an id no claimant of which
-// can run here survive only for the given ids. Failures and every other
-// finding always stay.
+// unproven finding, a partly run one, one of an id no claimant of which can
+// run here and one of an id not on every platform survive only for the
+// given ids. Failures and every other finding always stay.
 func Restrict(ev *evidence.Evaluation, ids []string) *evidence.Evaluation {
 	keep := map[string]bool{}
 	for _, id := range ids {

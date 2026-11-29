@@ -59,6 +59,8 @@ type Evaluation struct {
 	NByFile     int
 	// NPartlyRun counts the ids that are partly run (section 10.3).
 	NPartlyRun int
+	// NNotEveryPlatform counts the ids not on every platform (section 10.4).
+	NNotEveryPlatform int
 
 	d        *design.Design
 	states   map[string]string
@@ -75,6 +77,9 @@ type Evaluation struct {
 	noClaimant map[string]int
 	// excused: what each entry of evidence.adapter.excused in effect covers
 	excused []excusedUse
+	// gaps: an id not on every platform -> the platforms it has a pass on and
+	// those it lacks (section 10.4)
+	gaps map[string]PlatformGap
 	// seen: the ids a receipt of a usable run names; passes: the adapter
 	// passes of those runs
 	seen   map[string]bool
@@ -261,11 +266,12 @@ func Evaluate(p *project.Project, d *design.Design, allowDirty bool) (*Evaluatio
 	if err := ev.everyClaimant(p, d, cl, add); err != nil {
 		return nil, err
 	}
+	ev.everyPlatform(p, d) // section 10.4
 	ev.adapter, ev.notCounted = map[string]string{}, map[string]NotCounted{}
 	for id, n := range held {
 		_, partly := ev.partly[id]
 		_, none := ev.noClaimant[id]
-		if ev.states[id] != Proven && !partly && !none {
+		if ev.states[id] != Proven && !partly && !none && ev.states[id] != NotOnEveryPlatform {
 			ev.notCounted[id] = n
 			add(report.Warn, "adapter: %s not counted: a test that names it passed (%s granularity); %s", id, n.Granularity, n.Why)
 		}
@@ -296,6 +302,8 @@ func Evaluate(p *project.Project, d *design.Design, allowDirty bool) (*Evaluatio
 			ev.NPartial++
 		case PartlyRun:
 			ev.NPartlyRun++
+		case NotOnEveryPlatform:
+			ev.NNotEveryPlatform++
 		case Failed:
 			ev.NFailed++
 		}
@@ -307,13 +315,15 @@ func Evaluate(p *project.Project, d *design.Design, allowDirty bool) (*Evaluatio
 		if !isOwed {
 			sev = report.Error
 		}
-		if (st == Unproven || st == Partial || st == PartlyRun) && !isOwed {
+		if (st == Unproven || st == Partial || st == PartlyRun || st == NotOnEveryPlatform) && !isOwed {
 			ev.NUnowed++
 		}
 		switch {
 		case !ev.HasEvidence:
 		case st == PartlyRun:
 			add(sev, "partly run: %s: %s: %s", o.ID, ev.partly[o.ID].Text(), PartlyRemedy(&p.Cfg))
+		case st == NotOnEveryPlatform:
+			add(sev, "%s", ev.gaps[o.ID].Finding(o.ID))
 		case noneOK:
 			add(sev, "no claimant can run here: %s: %d claimant(s) excused: %s", o.ID, none, NoClaimantRemedy(&p.Cfg))
 		case (st == Unproven || st == Partial) && !isOwed:

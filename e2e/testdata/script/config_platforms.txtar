@@ -1,0 +1,45 @@
+# evidence.platforms: os/arch pairs exactly as go tool dist list prints them, each once (section 2)
+fixture shop
+exec machinery gen
+gitinit
+cp machinery.yaml base.yaml
+
+# a valid list loads, in the order written
+exec sh -c 'cat base.yaml list.yaml > machinery.yaml'
+exec machinery config
+stdout '^evidence:\n  platforms:\n    - linux/amd64\n    - windows/arm64\n'
+exec machinery status
+stdout '^obligations: 16 '
+
+# an unknown os, an unknown arch, no os/arch, a pair Go does not build for: each says what to write
+exec sh -c 'cp base.yaml machinery.yaml && printf "evidence:\n  platforms: [macos/arm64]\n" >> machinery.yaml'
+exec mrun 2 status
+stderr '^config: evidence\.platforms: "macos/arm64": unknown os "macos"; write os/arch as go tool dist list prints it, such as linux/amd64 or darwin/arm64$'
+! stdout .
+exec sh -c 'cp base.yaml machinery.yaml && printf "evidence:\n  platforms: [Linux/amd64]\n" >> machinery.yaml'
+exec mrun 2 status
+stderr '^config: evidence\.platforms: "Linux/amd64": unknown os "Linux"; write os/arch as go tool dist list prints it, such as linux/amd64 or darwin/arm64$'
+exec sh -c 'cp base.yaml machinery.yaml && printf "evidence:\n  platforms: [linux/x86_64]\n" >> machinery.yaml'
+exec mrun 2 status
+stderr '^config: evidence\.platforms: "linux/x86_64": unknown arch "x86_64"; write os/arch as go tool dist list prints it, such as linux/amd64 or darwin/arm64$'
+exec sh -c 'cp base.yaml machinery.yaml && printf "evidence:\n  platforms: [linux]\n" >> machinery.yaml'
+exec mrun 2 status
+stderr '^config: evidence\.platforms: "linux" is not os/arch; write os/arch as go tool dist list prints it, such as linux/amd64 or darwin/arm64$'
+exec sh -c 'cp base.yaml machinery.yaml && printf "evidence:\n  platforms: [linux/amd64/v3]\n" >> machinery.yaml'
+exec mrun 2 status
+stderr '^config: evidence\.platforms: "linux/amd64/v3" is not os/arch; write os/arch'
+exec sh -c 'cp base.yaml machinery.yaml && printf "evidence:\n  platforms: [darwin/386]\n" >> machinery.yaml'
+exec mrun 2 status
+stderr '^config: evidence\.platforms: "darwin/386": Go does not build for darwin/386; write os/arch as go tool dist list prints it, such as linux/amd64 or darwin/arm64$'
+
+# a platform listed twice, and a list with nothing in it
+exec sh -c 'cp base.yaml machinery.yaml && printf "evidence:\n  platforms: [linux/amd64, darwin/arm64, linux/amd64]\n" >> machinery.yaml'
+exec mrun 2 status
+stderr '^config: evidence\.platforms: "linux/amd64" is listed twice: list each platform once$'
+exec sh -c 'cp base.yaml machinery.yaml && printf "evidence:\n  platforms: []\n" >> machinery.yaml'
+exec mrun 2 status
+stderr '^config: evidence\.platforms: the list is empty: list the platforms on which an id needs a pass, or leave the key out$'
+
+-- list.yaml --
+evidence:
+  platforms: [linux/amd64, windows/arm64]

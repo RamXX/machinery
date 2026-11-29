@@ -302,6 +302,9 @@ func judgeID(s *report.Stage, d *design.Design, ev *evidence.Evaluation, owed ma
 	case evidence.PartlyRun: // section 10.3: a claimant has no pass
 		pr, _ := ev.Partly(id)
 		s.Errorf("partly run: %s: %s: %s", id, pr.Text(), evidence.PartlyRemedy(&d.P.Cfg))
+	case evidence.NotOnEveryPlatform: // section 10.4: a listed platform has no pass
+		g, _ := ev.PlatformGap(id)
+		s.Errorf("%s", g.Finding(id))
 	default:
 		if n, none := ev.NoClaimant(id); none {
 			s.Errorf("unproven: %s; no claimant can run here: %d claimant(s) excused: %s", id, n, evidence.NoClaimantRemedy(&d.P.Cfg))
@@ -415,7 +418,7 @@ func StoryVerify(d *design.Design, ev *evidence.Evaluation, ids []string, partly
 		return s.NotDemonstrated(ev.NoEvidence())
 	}
 	owed := d.OwedSet()
-	var n, proven, partial, partlyRun, nOwed, receipts int
+	var n, proven, partial, partlyRun, notEvery, nOwed, receipts int
 	byFunction, byFile := ev.AdapterCounts(ObligationIDs(d, ids))
 	for _, id := range ObligationIDs(d, ids) {
 		n++
@@ -426,6 +429,8 @@ func StoryVerify(d *design.Design, ev *evidence.Evaluation, ids []string, partly
 			partial++
 		case evidence.PartlyRun:
 			partlyRun++
+		case evidence.NotOnEveryPlatform:
+			notEvery++
 		}
 		if _, ok := owed[id]; ok {
 			nOwed++
@@ -438,6 +443,9 @@ func StoryVerify(d *design.Design, ev *evidence.Evaluation, ids []string, partly
 	if partlyRun > 0 {
 		s.Count(partlyRun, "partly run")
 	}
+	if notEvery > 0 { // section 10.4
+		s.Count(notEvery, evidence.NotOnEveryPlatform)
+	}
 	s.Count(nOwed, "owed").Count(receipts, "receipts")
 	if areas := d.VitalAreasOf(ids); len(areas) > 0 {
 		evidence.VitalOf(ev, areas, sel).Warn(s, true) // section 12
@@ -449,7 +457,7 @@ func StoryVerify(d *design.Design, ev *evidence.Evaluation, ids []string, partly
 }
 
 // per-id findings of stage verify; failed ones always print
-var idFindings = []string{"unproven: ", "stale owed entry: ", "unexpected effect: ", "adapter: ", "partly run: ", "no claimant can run here: ", "excused: ", "by its set: "}
+var idFindings = []string{"unproven: ", "stale owed entry: ", "unexpected effect: ", "adapter: ", "partly run: ", "no claimant can run here: ", "excused: ", "by its set: ", evidence.NotOnEveryPlatform + ": "}
 
 func keepFinding(msg string, sel map[string]bool) bool {
 	if id, ok := evidence.FindingID(msg, idFindings); ok {
