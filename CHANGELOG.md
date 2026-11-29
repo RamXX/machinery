@@ -7,6 +7,8 @@ Notable changes to machinery, newest first. v1, the 0.x releases, keeps its hist
 
 - Adopted projects can waive inherited unlinked failure modes. Waived rows still count as
   unlinked and cover no subject. The ratchet rejects waivers for failure modes added since the base.
+  The id of such a waiver is `fm:<failure mode id>`; any other id is a config error. In a project
+  that was not adopted the waiver takes no effect and stage `xref-failure` reports it as an ERROR.
   In any other project the waiver takes no effect and stage `xref-failure` reports it as an ERROR.
 
 - `machinery check --base` warns about each cross-reference waiver added since the base, with
