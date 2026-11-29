@@ -6214,7 +6214,7 @@ timestamp or an absolute path:
 
 | Part | What |
 |---|---|
-| `backlog` | The backlog line of the adopt report (section 17.2): `backlog: none found`, or `backlog: bd, not read in a rehearsal`. |
+| `backlog` | The backlog line of the adopt report (section 17.2): `backlog: none found`, or `backlog: bd, not read in a rehearsal`; then the lines of the gates that need the backlog, read from the snapshot as section 18.8 reads them, each gate after `  - `. |
 | `files` | The files adopt wrote in the snapshot, each with its size in bytes: `design/adoption.yaml` among them when the snapshot has a `machinery.yaml` and adoption adds to the configuration, and never that `machinery.yaml`. |
 | `waivers` | The waivers adopt added to the configuration, by rule, with counts. |
 | `baselines` | The tests and architecture baselines, each with its number of entries. |
@@ -6236,7 +6236,7 @@ finding of `blocks`: `adopt --write` does not stop on it, and the project's own
 `machinery gen` writes the file. Stage `model` then blocks only when it has another ERROR or
 DRIFT or is not demonstrated, and the summary line of the check still counts it as failed. With
 no block, `rehearsal.md` says
-`Nothing: stage model failed only on the renderings of the notes below, and every other stage passed or was not applicable.` `rehearsal.json` is `{version, project, head, config, backlog, dirty, outside_links, files:
+`Nothing: stage model failed only on the renderings of the notes below, and every other stage passed or was not applicable.` `rehearsal.json` is `{version, project, head, config, backlog, backlog_gates: {files, lines: [{command, file, line}]}, dirty, outside_links, files:
 [{path, bytes}], waivers: [{rule, count}], baselines: [{path, entries}], owed: {by_kind, total,
 claimed: {by_kind, total}, unnamed: {by_kind, total}, planned: {by_kind, total}, proven: {by_kind, total},
 actions: {served, unserved}},
@@ -6253,6 +6253,7 @@ dirty: <n> changed, <n> untracked file(s) are not rehearsed
 outside links: ...
 adopt: wrote <n> file(s), <n> waiver(s), <n> owed
 adopt: blocked: machinery gen refuses while <n> finding(s) stand; nothing is owed
+gates needing the backlog: <n> line(s) in <k> of <m> gate file(s): they cannot run in a clone without bd and its database
 check: machinery check: <p> passed, <f> failed, <d> not demonstrated, <n> not applicable
 plan: <n> stories, <n> edge(s)
 plan: up to <n> stories, <n> edge(s); <m> may exist already: a rehearsal never reads the backlog
@@ -6264,7 +6265,7 @@ rehearse: rehearsal.md, rehearsal.json
 ```
 
 One of the two `adopt:` lines and one of the two `plan:` lines print (the second when a story's
-ids all carry a story already); the `wire evidence` line only when the plan has such a
+ids all carry a story already); the `gates needing the backlog` line only when a gate needs it; the `wire evidence` line only when the plan has such a
 story (`1 story`); `blocks adoption: nothing` when every stage passed or was
 not applicable, or failed only on a rendering adopt left; one `note:` line per such rendering,
 the line of `notes` (`missing rendering, the project generates it` for one that is missing);
@@ -6470,6 +6471,34 @@ than the current one (`git for-each-ref refs/heads`). A line that is not a JSON 
 `ERROR  .beads/issues.jsonl:<n>: not a JSON object`. Without the file the section is
 `not applicable: none found (no .beads/issues.jsonl)`, and the branches line still prints.
 
+Two more lines say what of the project's own work and gates needs the tracker. After the line of
+the open issues that name an obligation id, `open issues without acceptance criteria: <n> of <m>`
+counts the open issues whose `acceptance_criteria` is empty or white space. After the branches
+line, with the export or without it, the **gate files** of the snapshot are read: every
+`Makefile`, `makefile`, `GNUmakefile` and `*.mk` file, the `.git` directory left out and no
+symbolic link followed, and every `*.yml` and `*.yaml` file directly under `.github/workflows/`.
+A line of one of them **needs the backlog** when a command it runs is `bd`, or a `machinery`
+command that reads the backlog (section 15.1): `accept`, `answer`, `ask`, `brief`, `decide`,
+`decisions` (`decisions import` only with `--apply`), `intake`, `learnings`, `observations`,
+`plan` with `--apply` or `--link`, `predict`, `questions`, `review`, `story`, `waves`, and
+`verify`, `check` or `proof` with `--story`, a leading `-C <dir>` skipped. The commands of a line
+are its parts between `;`, `&&`, `||`, `|`, `(`, `$(` and a backquote. Of each, what a recipe or
+a workflow step puts before the command (`@`, `-`, `+`, `- `, `run:`), leading variable
+assignments and the words `env`, `exec` and `command` are left out, and the first word, without
+its directory, is the command. A comment line runs nothing. Then:
+
+```
+gates needing the backlog: <n> line(s) in <k> of <m> gate file(s): they cannot run in a clone without bd and its database
+  <file>:<line>: <the line, white space at either end removed>
+```
+
+one line per such line, sorted by file and line, or `gates needing the backlog: none in <m> gate file(s)`.
+`status`, `adopt` and `check` without `--story` are not listed: they run without the tracker and
+say so (section 15.1). The evidence these lines produce (a story gate, a verdict) is out of reach
+in a clone that has no backlog. What is not read is not listed: a script a recipe calls, a
+command named through a variable (`$(BD)`), a gate defined elsewhere. The list is a floor, not
+the whole; it is no finding and changes no result.
+
 ### 18.9 Output and exit codes
 
 `<out>/report.md` (for people) and `<out>/report.json` hold the same content: the project
@@ -6525,7 +6554,7 @@ A stage entry has `checked`, `findings`, `name`, `output`, `reason` and `result`
 | `formal` | `machines`: `{deadlock, distinct, machine, reason, result, states, unreachable}`; `models`: `{model, reason, result}`; `result` is `passed`, `failed` or `incomplete` (`instance found`, `no instance` or `incomplete` for a model), and `reason` says why a run did not complete, else is empty |
 | `history` | `comparisons`: `{commit, kinds, since}`, `kinds` mapping `inv`, `sc`, `entity`, `act` to `{added, removed, reworded}` |
 | `decisions` | `files`: `{lines, path, records, words}`; `instructions`: `{linked, lines, path, words}`; `backlog`: `{current, decisions}` when the export can be read |
-| `backlog` | `branches`, `by_status`, `by_type`, `export`, `in_progress` (`{id, title}`), `issues`, `open`, `open_naming_obligations` |
+| `backlog` | `branches`, `by_status`, `by_type`, `export`, `gates` (`{files, lines}`, each line `{command, file, line}`), `in_progress` (`{id, title}`), `issues`, `open`, `open_naming_obligations`, `open_without_acceptance` |
 
 stdout:
 

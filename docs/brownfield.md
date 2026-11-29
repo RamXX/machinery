@@ -46,6 +46,12 @@ arch stages, the formal tools, the history of the model, a census of decision re
 `report.md` is for the team, `report.json` for tools, `stages/` holds every output. Here the
 tests section fails with two `unit-test` findings: what adoption will baseline.
 
+The backlog section also counts the open issues without acceptance criteria, and lists each line
+of your Makefiles, make includes and workflows that runs `bd` or a machinery command that reads
+the backlog (`story`, `waves`, `verify --story` and the like): a clone without the tracker and
+its database cannot run those checks, so the evidence they make is out of reach there. The
+rehearsal lists the same lines. A check called through a script of its own is not read.
+
 ## 2. Say where your design already lives
 
 A design you keep in formats of your own is read as it is, never converted and never written:

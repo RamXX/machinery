@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/RamXX/machinery/v2/internal/assess"
 	"github.com/RamXX/machinery/v2/internal/pm"
 )
 
@@ -29,6 +30,13 @@ func (r *rehearsal) markdown() string {
 	}
 	p("- %s", r.adoptLine)
 	p("- %s", r.backlogLine)
+	for i, l := range assess.GateLines(r.gates, r.gateFiles) {
+		if i == 0 {
+			p("- %s", l)
+		} else {
+			p("  - %s", strings.TrimSpace(l))
+		}
+	}
 	p("")
 	p("## Files adopt writes")
 	p("")
@@ -223,6 +231,7 @@ func (r *rehearsal) doc() map[string]any {
 	notes := append([]string{}, r.notes...)
 	return map[string]any{
 		"version": 1, "project": r.name, "head": r.head, "config": r.cfgLabel, "backlog": r.backlogLine,
+		"backlog_gates": map[string]any{"files": r.gateFiles, "lines": assess.GateFacts(r.gates)},
 		"dirty":         map[string]any{"changed": r.changed, "untracked": r.untracked},
 		"outside_links": outside, "files": files, "waivers": waivers, "baselines": baselines,
 		"owed":    owed,

@@ -101,6 +101,8 @@ type rehearsal struct {
 	fixFirst             [][2]string
 	adoptLine            string
 	backlogLine          string
+	gates                []assess.Gate // lines of the gate files that need the backlog (section 18.8)
+	gateFiles            int
 	// notes: the renderings adopt left to the project (section 17.2), and
 	// leftDrift the DRIFT of stage model that each is; it blocks nothing
 	notes     []string
@@ -178,6 +180,9 @@ func Run(o Options) error {
 		fmt.Fprintf(w, "outside links: %d symbolic link(s) leave the project and are not in the snapshot: %s\n", len(r.outside), strings.Join(r.outside, ", "))
 	}
 	fmt.Fprintln(w, r.adoptLine)
+	if len(r.gates) > 0 {
+		fmt.Fprintln(w, assess.GateLines(r.gates, r.gateFiles)[0])
+	}
 	fmt.Fprintf(w, "check: %s\n", r.checkLine)
 	if r.planError != "" {
 		fmt.Fprintf(w, "plan: %s\n", r.planError)
@@ -219,6 +224,11 @@ func shortErr(err error) string {
 
 // rehearse adopts the snapshot, checks it and builds the plan.
 func (r *rehearsal) rehearse(o Options, root, out, snap string) error {
+	gates, files, err := assess.BacklogGates(snap)
+	if err != nil {
+		return err
+	}
+	r.gates, r.gateFiles = gates, files
 	before := waiverCounts(snap)
 	res, err := adopt.Run(adopt.Options{Root: snap, Paths: o.Paths, E2E: o.E2E, Write: true, Gen: o.Gen, NoBacklog: true, Commit: r.head})
 	if err != nil {

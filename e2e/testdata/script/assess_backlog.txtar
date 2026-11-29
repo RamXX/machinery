@@ -18,7 +18,9 @@ grep '^  lib-2  Notify members when a hold is ready$' out1/report.md
 grep '^  lib-5  Recount the shelves$' out1/report.md
 grep '^open issues naming an obligation id: 2 of 4$' out1/report.md
 grep '^branches: 2 other local branch\(es\): notices, spike/recount$' out1/report.md
-grep '"open_naming_obligations": 2$' out1/report.json
+grep '"open_naming_obligations": 2,$' out1/report.json
+grep '"open_without_acceptance": 4$' out1/report.json
+grep '^open issues without acceptance criteria: 4 of 4$' out1/report.md
 grep '"export": ".beads/issues.jsonl",' out1/report.json
 
 # nothing in the project changed: the tracker did not run

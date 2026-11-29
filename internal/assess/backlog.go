@@ -72,11 +72,18 @@ func (a *assessment) backlog(s *section) {
 	if len(branches) > 0 {
 		branchLine = fmt.Sprintf("branches: %d other local branch(es): %s", len(branches), strings.Join(branches, ", "))
 	}
+	// the gates of the snapshot that cannot run without the tracker
+	gates, gateFiles, err := BacklogGates(a.snap)
+	if err != nil {
+		s.own.Errorf("gate files: %v", err)
+	}
+	gateLines := GateLines(gates, gateFiles)
+	gateFacts := map[string]any{"files": gateFiles, "lines": GateFacts(gates)}
 	data, err := os.ReadFile(filepath.Join(a.root, filepath.FromSlash(exportFile)))
 	if err != nil {
 		s.own.NotApplicable("none found (no " + exportFile + ")")
-		s.lines = []string{"backlog: none found", branchLine}
-		s.facts = map[string]any{"export": "", "branches": branches}
+		s.lines = append([]string{"backlog: none found", branchLine}, gateLines...)
+		s.facts = map[string]any{"export": "", "branches": branches, "gates": gateFacts}
 		return
 	}
 	d := a.ctx.Design()
@@ -102,7 +109,7 @@ func (a *assessment) backlog(s *section) {
 	}
 	byStatus, byType := map[string]int{}, map[string]int{}
 	var inProgress []exportIssue
-	issues, open, naming := 0, 0, 0
+	issues, open, naming, noCriteria := 0, 0, 0, 0
 	for n, line := range strings.Split(string(data), "\n") {
 		if strings.TrimSpace(line) == "" {
 			continue
@@ -130,6 +137,9 @@ func (a *assessment) backlog(s *section) {
 			if names(is.Title, is.Desc, is.Design, is.Notes, is.Accept) {
 				naming++
 			}
+			if strings.TrimSpace(is.Accept) == "" {
+				noCriteria++
+			}
 		}
 	}
 	sort.Slice(inProgress, func(i, j int) bool { return inProgress[i].ID < inProgress[j].ID })
@@ -143,8 +153,37 @@ func (a *assessment) backlog(s *section) {
 		s.lines = append(s.lines, fmt.Sprintf("  %s  %s", is.ID, is.Title))
 		progress = append(progress, map[string]any{"id": is.ID, "title": is.Title})
 	}
-	s.lines = append(s.lines, fmt.Sprintf("open issues naming an obligation id: %d of %d", naming, open), branchLine)
+	s.lines = append(s.lines, fmt.Sprintf("open issues naming an obligation id: %d of %d", naming, open),
+		fmt.Sprintf("open issues without acceptance criteria: %d of %d", noCriteria, open), branchLine)
+	s.lines = append(s.lines, gateLines...)
 	s.own.Count(issues, "issues").Count(open, "open").Count(naming, "naming an obligation")
 	s.facts = map[string]any{"export": exportFile, "issues": issues, "by_status": byStatus, "by_type": byType,
-		"in_progress": progress, "open": open, "open_naming_obligations": naming, "branches": branches}
+		"in_progress": progress, "open": open, "open_naming_obligations": naming, "open_without_acceptance": noCriteria,
+		"branches": branches, "gates": gateFacts}
+}
+
+// GateFacts gives the gates as JSON objects, keys sorted.
+func GateFacts(gates []Gate) []any {
+	res := []any{}
+	for _, g := range gates {
+		res = append(res, map[string]any{"command": g.Command, "file": g.File, "line": g.Line})
+	}
+	return res
+}
+
+// GateLines are the lines of section 18.8 about the gates that need the
+// backlog: a count, then one line per gate.
+func GateLines(gates []Gate, files int) []string {
+	if len(gates) == 0 {
+		return []string{fmt.Sprintf("gates needing the backlog: none in %d gate file(s)", files)}
+	}
+	seen := map[string]bool{}
+	for _, g := range gates {
+		seen[g.File] = true
+	}
+	lines := []string{fmt.Sprintf("gates needing the backlog: %d line(s) in %d of %d gate file(s): they cannot run in a clone without bd and its database", len(gates), len(seen), files)}
+	for _, g := range gates {
+		lines = append(lines, fmt.Sprintf("  %s:%d: %s", g.File, g.Line, g.Command))
+	}
+	return lines
 }
