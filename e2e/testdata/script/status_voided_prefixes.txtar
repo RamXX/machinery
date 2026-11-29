@@ -1,0 +1,208 @@
+# a prefix of a commit id counts when one commit begins with it, whatever other objects do, and
+# not when several commits do, when only other objects do, or when a ref of that name shadows it;
+# the story gate, status and stage intake say the same of each. Another verdict that counts, a
+# reject or a hand-written ACCEPT, is named as the gate names it. A git command that fails while
+# the stories are judged stops status and fails stage intake. The lines are written by hand and the
+# stories imported in one bd call per batch (sections 14, 15.6 and 15.7)
+fixture shop
+cp machinery-bd.yaml machinery.yaml
+cp risk.yaml design/risk.yaml
+exec machinery gen
+gitinit
+exec git rev-parse --short=7 HEAD
+cp stdout .home/A.sha
+exec git rev-parse HEAD
+cp stdout .home/A.full
+exec bd init --stealth --non-interactive -p shop
+
+# B changes the code
+exec sh append.sh internal/api/handlers.go '// shipping'
+gitcommit 'tighten shipping'
+exec git rev-parse --short=7 HEAD
+cp stdout .home/B.sha
+
+# a branch named by the first six digits of A points at B; blobs and commits outside the history of
+# HEAD give prefixes several objects share
+exec sh branch.sh
+exec cut -c1-6 .home/A.full
+cp stdout .home/S.sha
+exec sh objects.sh
+
+# batch 1: the prefixes; the shadowed prefix after a proof and a prediction at B; two accepts of A
+exec sh mk.sh 1
+cp stdout .home/b1.jsonl
+exec bd import .home/b1.jsonl
+exec mrun 1 story shop-amb
+cp stdout .home/gate.txt
+exec sh has.sh .home/gate.txt '  ERROR  acceptance is for @P, HEAD is @B: @P is ambiguous in this repository; the builder runs the tests through machinery run and posts a proof at @B, then a fresh verifier runs machinery predict and machinery accept shop-amb'
+exec mrun 1 story shop-ambc
+cp stdout .home/gate.txt
+exec sh has.sh .home/gate.txt '  ERROR  acceptance is for @Q, HEAD is @B: @Q is ambiguous in this repository; the builder runs the tests through machinery run and posts a proof at @B, then a fresh verifier runs machinery predict and machinery accept shop-ambc'
+exec mrun 1 story shop-one
+cp stdout .home/gate.txt
+exec sh has.sh .home/gate.txt '  ERROR  acceptance is for @O, HEAD is @B: @O is not an ancestor of HEAD; the builder runs the tests through machinery run and posts a proof at @B, then a fresh verifier runs machinery predict and machinery accept shop-one'
+exec mrun 1 story shop-sha
+cp stdout .home/gate.txt
+exec sh has.sh .home/gate.txt '  ERROR  acceptance is for @S, HEAD is @B: @S is ambiguous in this repository; the builder runs the tests through machinery run and posts a proof at @B, then a fresh verifier runs machinery predict and machinery accept shop-sha'
+exec machinery status --voided
+! stdout 'shop-one'
+cp stdout .home/status.txt
+exec sh has.sh .home/status.txt 'closed, acceptance void at HEAD: shop-amb: accepted at @P by verifier: @P is ambiguous in this repository'
+exec sh has.sh .home/status.txt 'closed, acceptance void at HEAD: shop-ambc: accepted at @Q by verifier: @Q is ambiguous in this repository'
+exec sh has.sh .home/status.txt 'closed, acceptance void at HEAD: shop-sha: accepted at @S by verifier: @S is ambiguous in this repository'
+exec sh has.sh .home/status.txt 'closed, acceptance void at HEAD: shop-rej: accepted at @A by verifier: internal/api/handlers.go (a file under trace.code) changed since'
+exec sh has.sh .home/status.txt 'closed, acceptance void at HEAD: shop-up2: accepted at @A by verifier: internal/api/handlers.go (a file under trace.code) changed since'
+exec machinery check --stage intake
+stdout '^  warn   closed, acceptance void at HEAD: 5 \(shop-amb, shop-ambc, shop-rej and 2 more\); machinery status --voided says what voids each$'
+stdout '^checked: 0 intake items, 5 closed stories$'
+
+# batch 2, after a proof and a prediction at B: a reject counts, and so does an ACCEPT, which is no
+# accept; status names each as the gate does
+exec sh mk.sh 2
+cp stdout .home/b2.jsonl
+exec bd import .home/b2.jsonl
+exec mrun 1 story shop-rej
+stdout '^  ERROR  verdict reject by verifier at [0-9a-f]{7}: shipped$'
+! stdout 'acceptance is for'
+exec mrun 1 story shop-up2
+stdout '^  ERROR  verdict ACCEPT by verifier at [0-9a-f]{7}: byhand$'
+! stdout 'acceptance is for'
+exec machinery status --voided
+cp stdout .home/status.txt
+exec sh has.sh .home/status.txt 'closed, acceptance void at HEAD: shop-rej: accepted at @A by verifier: verdict reject by verifier at @B'
+exec sh has.sh .home/status.txt 'closed, acceptance void at HEAD: shop-up2: accepted at @A by verifier: verdict ACCEPT by verifier at @B'
+
+# a git command that fails while the stories are judged: the tree of A is gone, so diff-tree
+# cannot compare A with HEAD; status stops, and stage intake fails, neither as nothing found
+exec sh rmtree.sh
+exec mrun 1 status
+stderr '^machinery: git diff-tree --stdin .* failed in /.*: .*; the repository may be shallow or damaged: run git fsck there, and git fetch --unshallow if it is a shallow clone$'
+! stdout 'closed, acceptance'
+exec mrun 1 check --stage intake
+stdout '^  ERROR  git diff-tree --stdin .* failed in /.*: .*; the repository may be shallow or damaged: run git fsck there, and git fetch --unshallow if it is a shallow clone$'
+! stdout 'closed, acceptance'
+stdout '^failed: 1 finding\(s\)$'
+
+-- machinery-bd.yaml --
+version: 2
+design:
+  models:
+    - design/model/shop.modelith.yaml
+  machines: design/machines
+  failure_modes: design/failure-modes.yaml
+  risk: design/risk.yaml
+contracts:
+  - kind: openapi
+    path: contracts/openapi.yaml
+trace:
+  code: ["internal/**/*.go"]
+  tests: ["e2e/**"]
+evidence:
+  exempt: ["docs/**"]
+constraints:
+  layers:
+    - {name: domain, paths: ["internal/domain/**"]}
+    - {name: api, paths: ["internal/api/**"]}
+  size:
+    max_file_lines: 200
+    max_func_lines: 40
+waivers:
+  - {rule: action-event, id: "act:Order.place", reason: "creation enters the initial state Pending"}
+backlog:
+  tool: bd
+-- risk.yaml --
+version: 1
+areas:
+  - name: order-payment
+    tier: critical
+    why: "money moves; a double charge cannot be undone"
+    ids: ["tc:ORDE-2e883d"]
+    questions: [concurrency]
+  - name: shipping-permission
+    tier: consequential
+    why: "authorization: only a Clerk ships"
+    ids: ["act:Order.ship", "tc:ORDE-e6d28f"]
+-- mk.sh --
+# mk.sh <batch>: stories as JSONL for bd import, closed, each with its proof, prediction and
+# verdict lines written by hand, A and B being the commits of the history
+set -eu
+A=$(cat .home/A.full)
+B=$(git rev-parse HEAD)
+ids='machinery:ids tc:ORDE-e6d28f\nmachinery:scope internal/api/**'
+lines() { printf 'machinery:proof %s builder\\nmachinery:prediction commit=%s actor=verifier observation=x expect=y' "$1" "$1"; }
+v() { printf 'machinery:verdict %s commit=%s actor=verifier observed=%s' "${3:-accept}" "$1" "${2:-byhand}"; }
+story() {
+  printf '{"id":"%s","title":"Story %s","issue_type":"task","status":"closed","description":"%s","notes":"%s"}\n' "$1" "$1" "$2" "$3"
+}
+up() { printf %s "$1" | tr a-f A-F; }
+case "$1" in
+1)
+  story shop-amb "$ids" "$(lines "$A")\n$(v "$(cat .home/amb.txt)")"
+  story shop-ambc "$ids" "$(lines "$A")\n$(v "$(cat .home/ambc.txt)")"
+  story shop-one "$ids" "$(lines "$A")\n$(v "$(cat .home/one.txt)")"
+  story shop-sha "$ids" "$(lines "$B")\n$(v "$(cut -c1-6 .home/A.full)")"
+  story shop-rej "$ids" "$(lines "$A")\n$(v "$A")"
+  story shop-up2 "$ids" "$(lines "$A")\n$(v "$A")"
+  ;;
+2)
+  story shop-rej "$ids" "$(lines "$A")\n$(v "$A")\n$(lines "$B")\n$(v "$B" shipped reject)"
+  story shop-up2 "$ids" "$(lines "$A")\n$(v "$A")\n$(lines "$B")\n$(v "$B" byhand ACCEPT)"
+  ;;
+esac
+-- branch.sh --
+# branch.sh: a branch named by the first six hex digits of A, pointing at HEAD (B)
+set -eu
+git branch "$(cut -c1-6 .home/A.full)" HEAD
+-- objects.sh --
+# objects.sh: writes 2000 blobs and 1000 commits outside the history of HEAD in one fast-import,
+# then records 4-digit prefixes: in .home/amb.txt one that two blobs and no commit begin with, in
+# .home/ambc.txt one two commits begin with, in .home/one.txt one that a single commit outside the
+# history of HEAD and at least one other object begin with (its commit's short sha in .home/O.sha)
+set -eu
+{
+  i=0
+  while [ "$i" -lt 2000 ]; do
+    printf 'blob\ndata <<EOF\nblob %s\nEOF\n\n' "$i"
+    i=$((i + 1))
+  done
+  i=1
+  while [ "$i" -le 1000 ]; do
+    printf 'commit refs/heads/many\ncommitter Test Author <author@example.test> %s +0000\ndata <<EOF\ncommit %s\nEOF\n\n' $((1700000000 + i)) "$i"
+    i=$((i + 1))
+  done
+} | git fast-import --quiet
+git update-ref -d refs/heads/many
+git rev-list HEAD > .home/reach.txt
+git cat-file --batch-all-objects --batch-check='%(objectname) %(objecttype)' > .home/objects.txt
+awk 'NR == FNR { reach[$1] = 1; next }
+     { p = substr($1, 1, 4); if ($2 == "commit") { c[p]++; sha[p] = $1 } else o[p]++ }
+     END {
+       for (p in o) if (o[p] > 1 && !(p in c)) print p > ".home/amb.all"
+       for (p in c) if (c[p] > 1) print p > ".home/ambc.all"
+       for (p in c) if (c[p] == 1 && o[p] > 0 && !(sha[p] in reach)) print p, sha[p] > ".home/one.all"
+     }' .home/reach.txt .home/objects.txt
+sort .home/amb.all | head -n 1 > .home/amb.txt
+sort .home/ambc.all | head -n 1 > .home/ambc.txt
+sort .home/one.all | head -n 1 | cut -d' ' -f1 > .home/one.txt
+sort .home/one.all | head -n 1 | cut -d' ' -f2 | cut -c1-7 > .home/O.sha
+cp .home/amb.txt .home/P.sha
+cp .home/ambc.txt .home/Q.sha
+test -s .home/amb.txt && test -s .home/ambc.txt && test -s .home/one.txt
+-- rmtree.sh --
+# rmtree.sh: removes the tree of commit A, a loose object, from the repository
+set -eu
+tree=$(git rev-parse "$(cat .home/A.full)^{tree}")
+rm ".git/objects/$(printf %s "$tree" | cut -c1-2)/$(printf %s "$tree" | cut -c3-)"
+-- append.sh --
+# append.sh <file> <line>: appends the line to the file
+printf '%s\n' "$2" >> "$1"
+-- has.sh --
+# has.sh <file> <line>: the file holds the line exactly, each @<name> in it replaced by the
+# short sha recorded in .home/<name>.sha (git ignores .home)
+set -eu
+want=$2
+for f in .home/*.sha; do
+  [ -e "$f" ] || continue
+  want=$(printf '%s\n' "$want" | sed "s/@$(basename "$f" .sha)/$(cat "$f")/g")
+done
+grep -qxF -- "$want" "$1" || { printf 'no line: %s\nin:\n' "$want"; cat "$1"; exit 1; }

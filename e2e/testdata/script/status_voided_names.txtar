@@ -1,0 +1,127 @@
+# a name that moves with the history, HEAD~1, a tag, HEAD or a branch, is not a commit id, so a
+# verdict naming one counts for nothing even where it names the commit verified, for the story
+# gate and for status alike; the same verdict naming B by its sha in capitals counts. The lines are
+# written by hand and the stories imported in one bd call (sections 14, 15.6 and 15.7)
+fixture shop
+cp machinery-bd.yaml machinery.yaml
+cp risk.yaml design/risk.yaml
+exec machinery gen
+gitinit
+exec git tag v1
+exec git rev-parse --short=7 HEAD
+cp stdout .home/A.sha
+exec git rev-parse HEAD
+cp stdout .home/A.full
+exec bd init --stealth --non-interactive -p shop
+
+# B changes the code
+exec sh append.sh internal/api/handlers.go '// shipping'
+gitcommit 'tighten shipping'
+exec git rev-parse --short=7 HEAD
+cp stdout .home/B.sha
+exec machinery run -- sh e2e/orders.sh
+
+# HEAD~1 (A from here) and the tag after lines at A; HEAD, the branch and B in capitals after a
+# proof and a prediction at B
+exec sh mk.sh 1
+cp stdout .home/b1.jsonl
+exec bd import .home/b1.jsonl
+exec mrun 1 story shop-rel
+cp stdout .home/gate.txt
+exec sh has.sh .home/gate.txt '  ERROR  acceptance is for HEAD~1, HEAD is @B: HEAD~1 is not a commit id: write the sha of the commit; the builder runs the tests through machinery run and posts a proof at @B, then a fresh verifier runs machinery predict and machinery accept shop-rel'
+exec mrun 1 story shop-tg
+cp stdout .home/gate.txt
+exec sh has.sh .home/gate.txt '  ERROR  acceptance is for v1, HEAD is @B: v1 is not a commit id: write the sha of the commit; the builder runs the tests through machinery run and posts a proof at @B, then a fresh verifier runs machinery predict and machinery accept shop-tg'
+exec mrun 1 story shop-hd
+cp stdout .home/gate.txt
+exec sh has.sh .home/gate.txt '  ERROR  acceptance is for HEAD, HEAD is @B: HEAD is not a commit id: write the sha of the commit; the builder runs the tests through machinery run and posts a proof at @B, then a fresh verifier runs machinery predict and machinery accept shop-hd'
+exec mrun 1 story shop-br
+cp stdout .home/gate.txt
+exec sh has.sh .home/gate.txt '  ERROR  acceptance is for main, HEAD is @B: main is not a commit id: write the sha of the commit; the builder runs the tests through machinery run and posts a proof at @B, then a fresh verifier runs machinery predict and machinery accept shop-br'
+exec machinery story shop-head
+stdout '^passed$'
+exec machinery status --voided
+! stdout 'shop-head'
+cp stdout .home/status.txt
+exec sh has.sh .home/status.txt 'closed, acceptance void at HEAD: shop-rel: accepted at HEAD~1 by verifier: HEAD~1 is not a commit id: write the sha of the commit'
+exec sh has.sh .home/status.txt 'closed, acceptance void at HEAD: shop-tg: accepted at v1 by verifier: v1 is not a commit id: write the sha of the commit'
+exec sh has.sh .home/status.txt 'closed, acceptance void at HEAD: shop-hd: accepted at HEAD by verifier: HEAD is not a commit id: write the sha of the commit'
+exec sh has.sh .home/status.txt 'closed, acceptance void at HEAD: shop-br: accepted at main by verifier: main is not a commit id: write the sha of the commit'
+exec machinery check --stage intake
+stdout '^  warn   closed, acceptance void at HEAD: 4 \(shop-br, shop-hd, shop-rel and 1 more\); machinery status --voided says what voids each$'
+stdout '^checked: 0 intake items, 5 closed stories$'
+
+-- machinery-bd.yaml --
+version: 2
+design:
+  models:
+    - design/model/shop.modelith.yaml
+  machines: design/machines
+  failure_modes: design/failure-modes.yaml
+  risk: design/risk.yaml
+contracts:
+  - kind: openapi
+    path: contracts/openapi.yaml
+trace:
+  code: ["internal/**/*.go"]
+  tests: ["e2e/**"]
+evidence:
+  exempt: ["docs/**"]
+constraints:
+  layers:
+    - {name: domain, paths: ["internal/domain/**"]}
+    - {name: api, paths: ["internal/api/**"]}
+  size:
+    max_file_lines: 200
+    max_func_lines: 40
+waivers:
+  - {rule: action-event, id: "act:Order.place", reason: "creation enters the initial state Pending"}
+backlog:
+  tool: bd
+-- risk.yaml --
+version: 1
+areas:
+  - name: order-payment
+    tier: critical
+    why: "money moves; a double charge cannot be undone"
+    ids: ["tc:ORDE-2e883d"]
+    questions: [concurrency]
+  - name: shipping-permission
+    tier: consequential
+    why: "authorization: only a Clerk ships"
+    ids: ["act:Order.ship", "tc:ORDE-e6d28f"]
+-- mk.sh --
+# mk.sh <batch>: stories as JSONL for bd import, closed, each with its proof, prediction and
+# verdict lines written by hand, A and B being the commits of the history
+set -eu
+A=$(cat .home/A.full)
+B=$(git rev-parse HEAD)
+ids='machinery:ids tc:ORDE-e6d28f\nmachinery:scope internal/api/**'
+lines() { printf 'machinery:proof %s builder\\nmachinery:prediction commit=%s actor=verifier observation=x expect=y' "$1" "$1"; }
+v() { printf 'machinery:verdict %s commit=%s actor=verifier observed=%s' "${3:-accept}" "$1" "${2:-byhand}"; }
+story() {
+  printf '{"id":"%s","title":"Story %s","issue_type":"task","status":"closed","description":"%s","notes":"%s"}\n' "$1" "$1" "$2" "$3"
+}
+up() { printf %s "$1" | tr a-f A-F; }
+case "$1" in
+1)
+  story shop-rel "$ids" "$(lines "$A")\n$(v 'HEAD~1')"
+  story shop-tg "$ids" "$(lines "$A")\n$(v v1)"
+  story shop-hd "$ids" "$(lines "$B")\n$(v HEAD)"
+  story shop-br "$ids" "$(lines "$B")\n$(v main)"
+  story shop-head "$ids" "$(lines "$B")\n$(v "$(up "$B")")"
+  ;;
+esac
+-- append.sh --
+# append.sh <file> <line>: appends the line to the file
+printf '%s\n' "$2" >> "$1"
+-- has.sh --
+# has.sh <file> <line>: the file holds the line exactly, each @<name> in it replaced by the
+# short sha recorded in .home/<name>.sha (git ignores .home)
+set -eu
+want=$2
+for f in .home/*.sha; do
+  [ -e "$f" ] || continue
+  want=$(printf '%s\n' "$want" | sed "s/@$(basename "$f" .sha)/$(cat "$f")/g")
+done
+grep -qxF -- "$want" "$1" || { printf 'no line: %s\nin:\n' "$want"; cat "$1"; exit 1; }
