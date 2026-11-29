@@ -6,34 +6,53 @@ import (
 	"strings"
 
 	"github.com/RamXX/machinery/v2/internal/backlog"
+	"github.com/RamXX/machinery/v2/internal/design"
 	"github.com/RamXX/machinery/v2/internal/evidence"
 	"github.com/RamXX/machinery/v2/internal/gitx"
-	"github.com/RamXX/machinery/v2/internal/project"
 )
 
-// Voided is a closed story whose latest accept verdict is void at HEAD
-// (section 14): the commit the verdict is for, its actor, and what section
-// 10.1 finds first.
+// The lines of status and the findings of stage intake about closed stories
+// (sections 14 and 15.7).
+const (
+	VoidedPrefix     = "closed, acceptance void at HEAD: "
+	UnacceptedPrefix = "closed without acceptance: "
+)
+
+// Voided is a closed story whose accept verdicts do not count at HEAD
+// (section 14): its latest accept verdict, named as the gate names it, and
+// the gate's reason.
 type Voided struct {
 	ID, Commit, Actor, Why string
 }
 
 // Line is the line status --voided prints for the story (section 14).
 func (v Voided) Line() string {
-	return fmt.Sprintf("%s%s: accepted at %s by %s: %s", VoidedPrefix, v.ID, gitx.Short(v.Commit), v.Actor, v.Why)
+	return fmt.Sprintf("%s%s: accepted at %s by %s: %s", VoidedPrefix, v.ID, v.Commit, v.Actor, v.Why)
 }
 
-// VoidedPrefix starts the backlog line of status and the finding of stage
-// intake about closed stories whose acceptance is void (sections 14 and 15.7).
-const VoidedPrefix = "closed, acceptance void at HEAD: "
+// Unaccepted is a closed story whose tier asks for a verifier and that has no
+// accept verdict (section 14).
+type Unaccepted struct {
+	ID, Tier string
+}
 
-// VoidedSummary is the count of the voided stories with the first three ids,
-// sorted, then how many more: "<n> (<id>, <id>, <id> and <k> more)".
-func VoidedSummary(vs []Voided) string {
-	ids := make([]string, len(vs))
-	for i, v := range vs {
-		ids[i] = v.ID
-	}
+// Line is the line status --voided prints for the story (section 14).
+func (u Unaccepted) Line() string {
+	return fmt.Sprintf("%s%s: %s, no accept verdict", UnacceptedPrefix, u.ID, u.Tier)
+}
+
+// Closed is what status and stage intake find of the closed stories at HEAD
+// (section 14), each list sorted by id, and how many stories were judged.
+type Closed struct {
+	Voided     []Voided
+	Unaccepted []Unaccepted
+	Judged     int
+}
+
+// Summary is the count of the stories with the first three ids, sorted, then
+// how many more: "<n> (<id>, <id>, <id> and <k> more)".
+func Summary(ids []string) string {
+	ids = append([]string(nil), ids...)
 	sort.Strings(ids)
 	shown := ids
 	more := ""
@@ -43,21 +62,44 @@ func VoidedSummary(vs []Voided) string {
 	return fmt.Sprintf("%d (%s%s)", len(ids), strings.Join(shown, ", "), more)
 }
 
-// VoidedStories judges the closed stories of the backlog at HEAD by the rule
-// the story gate applies to an accept verdict (sections 10.1, 14 and 15.6):
-// the latest machinery:verdict accept line of each, by its place in the
-// story, is void when its commit is an ancestor of HEAD and a path changed
-// since is not exempt. A story whose verdict is for a commit HEAD does not
-// descend from is not judged. It returns the voided stories, sorted by id,
-// and how many stories it judged. git runs twice whatever their number: one
-// rev-list from HEAD, stopped once every commit was met, and one diff-tree
-// --stdin of each commit against HEAD. Before the first commit it judges none.
-func VoidedStories(p *project.Project, issues []backlog.Issue) ([]Voided, int, error) {
-	head, err := gitx.HeadIfAny(p.Root)
-	if err != nil || head == "" {
-		return nil, 0, err
+// VoidedIDs and UnacceptedIDs are the ids of each list.
+func (c Closed) VoidedIDs() []string {
+	var ids []string
+	for _, v := range c.Voided {
+		ids = append(ids, v.ID)
 	}
-	latest := map[string]backlog.Stamp{} // story id -> its latest accept verdict
+	return ids
+}
+
+func (c Closed) UnacceptedIDs() []string {
+	var ids []string
+	for _, u := range c.Unaccepted {
+		ids = append(ids, u.ID)
+	}
+	return ids
+}
+
+// JudgeClosed judges the closed stories of the backlog at HEAD by the rule
+// the story gate applies to their proof, prediction and verdict lines
+// (sections 14 and 15.6): only those whose acceptance the gate judges, a
+// story that is no intake item and no design story, whose tier asks for a
+// verifier, with ids of its own or a capstone. A story none of whose verdicts
+// counts and whose latest accept verdict resolves to a commit HEAD does not
+// descend from is not judged. The commits of every line are resolved and
+// compared at once (evidence.ReachAll), so git runs at most three times
+// besides reading HEAD, whatever the number of stories. Before the first
+// commit it judges none.
+func JudgeClosed(d *design.Design, issues []backlog.Issue) (Closed, error) {
+	var res Closed
+	head, err := gitx.HeadIfAny(d.P.Root)
+	if err != nil || head == "" {
+		return res, err
+	}
+	type story struct {
+		id, tier string
+		tags     backlog.Tags
+	}
+	var stories []story
 	var commits []string
 	for i := range issues {
 		is := &issues[i]
@@ -65,56 +107,56 @@ func VoidedStories(p *project.Project, issues []backlog.Issue) ([]Voided, int, e
 			continue
 		}
 		t := backlog.ParseTags(is)
-		if t.Intake {
+		if t.Intake || t.IntakeDesign {
 			continue
 		}
-		var last *backlog.Stamp
-		for j, v := range t.Verdicts {
-			if v.Verdict == "accept" && v.Commit != "" && (last == nil || v.Seq > last.Seq) {
-				last = &t.Verdicts[j]
+		ids := t.IDs
+		if t.Capstone {
+			ids = CapstoneIDs(is, issues)
+		} else if len(ids) == 0 {
+			continue // the gate judges no acceptance of a story without ids
+		}
+		tier, _ := StoryTier(d, is, ids)
+		if tier == design.Routine {
+			continue
+		}
+		stories = append(stories, story{is.ID, tier, t})
+		commits = append(commits, LineCommits(t)...)
+	}
+	if len(stories) == 0 {
+		return res, nil
+	}
+	reach, err := evidence.ReachAll(d.P, head, commits)
+	if err != nil {
+		return res, err
+	}
+	short := gitx.Short(head)
+	for _, st := range stories {
+		l := judgeLines(st.tags, reach)
+		switch {
+		case l.accepted != nil:
+			res.Judged++
+		case l.latest == nil:
+			res.Judged++
+			res.Unaccepted = append(res.Unaccepted, Unaccepted{ID: st.id, Tier: st.tier})
+		case len(l.counted) == 0 && reach[l.latest.Commit].Outside:
+			// no verdict counts and no commit of the history of HEAD voided it: not judged
+		default:
+			res.Judged++
+			r := reach[l.latest.Commit]
+			v := Voided{ID: st.id, Commit: r.Name(l.latest.Commit), Actor: l.latest.Actor}
+			switch {
+			case len(l.counted) > 0: // a reject counts: the gate names it
+				v.Why = fmt.Sprintf("verdict reject by %s at %s", l.counted[0].Actor, short)
+			case !r.Valid:
+				v.Why = r.Why
+			default:
+				v.Why = notCounted(*l.latest, l)
 			}
-		}
-		if last != nil {
-			latest[is.ID] = *last
-			commits = append(commits, last.Commit)
+			res.Voided = append(res.Voided, v)
 		}
 	}
-	reached, err := gitx.Reachable(p.Root, head, commits)
-	if err != nil {
-		return nil, 0, err
-	}
-	var earlier []string // the distinct commits to compare with HEAD
-	seen := map[string]bool{head: true}
-	for _, c := range commits {
-		if reached[c] && !seen[c] {
-			seen[c] = true
-			earlier = append(earlier, c)
-		}
-	}
-	sort.Strings(earlier)
-	diffs, err := gitx.DiffEach(p.Root, head, earlier)
-	if err != nil {
-		return nil, 0, err
-	}
-	why := map[string]string{}
-	for _, c := range earlier {
-		changes, ok := diffs[c]
-		if !ok {
-			return nil, 0, fmt.Errorf("git diff-tree: no comparison of %s with HEAD", gitx.Short(c))
-		}
-		why[c] = evidence.Voids(p, changes)
-	}
-	var res []Voided
-	judged := 0
-	for id, v := range latest {
-		if !reached[v.Commit] {
-			continue
-		}
-		judged++
-		if w := why[v.Commit]; w != "" {
-			res = append(res, Voided{ID: id, Commit: v.Commit, Actor: v.Actor, Why: w})
-		}
-	}
-	sort.Slice(res, func(i, j int) bool { return res[i].ID < res[j].ID })
-	return res, judged, nil
+	sort.Slice(res.Voided, func(i, j int) bool { return res.Voided[i].ID < res.Voided[j].ID })
+	sort.Slice(res.Unaccepted, func(i, j int) bool { return res.Unaccepted[i].ID < res.Unaccepted[j].ID })
+	return res, nil
 }

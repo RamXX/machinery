@@ -485,31 +485,99 @@ func (v *validity) Exempted(commit string) []int {
 	return res
 }
 
-// ValidFor reports whether evidence from commit is valid for head (section 10.1).
+// ValidFor reports whether evidence of the commit a line names is valid for
+// head (sections 10.1 and 15.6), the value resolved as ReachAll resolves it.
 func ValidFor(p *project.Project, head, commit string) (bool, error) {
-	v := newValidity(p, head)
-	ok := v.valid(commit)
-	return ok, v.err
+	r, err := ReachAll(p, head, []string{commit})
+	return r[commit].Valid, err
 }
 
-// Reach is how evidence of a commit reaches the current one (sections 10.1
-// and 15.6): valid, through the commits from it to the head, or not, and why.
+// Reach is how evidence of the commit a line names reaches the current one
+// (sections 10.1 and 15.6): the commit its value resolves to, "" for none;
+// whether HEAD descends from it; valid or not, and why not.
 type Reach struct {
+	Commit  string
+	Outside bool // it resolves to a commit HEAD does not descend from
 	Valid   bool
-	Through int    // valid: the commits from it to the head, 0 for the head
-	Why     string // not valid: what section 10.1 found first
+	Why     string // not valid: what section 10.1 finds first
 }
 
-// ReachOf says how evidence of commit reaches head (sections 10.1 and 15.6).
-func ReachOf(p *project.Project, head, commit string) (Reach, error) {
-	v := newValidity(p, head)
-	r := Reach{Valid: v.valid(commit)}
-	if r.Valid {
-		r.Through = v.through(commit)
-	} else {
-		r.Why = v.why[commit]
+// Name is how a message names the commit of a line (section 15.6): the short
+// sha of the commit it resolves to, else the value as written, a run of hex
+// digits cut to seven.
+func (r Reach) Name(value string) string {
+	if r.Commit != "" {
+		return gitx.Short(r.Commit)
 	}
-	return r, v.err
+	if strings.Trim(value, "0123456789abcdefABCDEF") == "" {
+		return gitx.Short(value)
+	}
+	return value
+}
+
+// ReachAll says how evidence of each commit a line names reaches head
+// (sections 10.1, 14 and 15.6), whatever their number, with at most three git
+// commands: one cat-file --batch-check resolves every value, one rev-list
+// from head finds those head descends from, and one diff-tree --stdin
+// compares each of them with head. An empty value is no commit and is left
+// out.
+func ReachAll(p *project.Project, head string, values []string) (map[string]Reach, error) {
+	res := map[string]Reach{}
+	resolved, err := gitx.ResolveCommits(p.Root, values)
+	if err != nil {
+		return nil, err
+	}
+	var commits []string
+	for v, x := range resolved {
+		r := Reach{Commit: x.Commit}
+		name := r.Name(v)
+		switch {
+		case x.Ambiguous:
+			r.Why = name + " is ambiguous in this repository"
+		case x.NoCommit:
+			r.Why = name + " is not a commit"
+		case x.Commit == "":
+			r.Why = name + " is not in this repository"
+		default:
+			commits = append(commits, x.Commit)
+		}
+		res[v] = r
+	}
+	reached, err := gitx.Reachable(p.Root, head, commits)
+	if err != nil {
+		return nil, err
+	}
+	var earlier []string // the distinct commits to compare with HEAD
+	seen := map[string]bool{head: true}
+	for _, c := range commits {
+		if reached[c] && !seen[c] {
+			seen[c] = true
+			earlier = append(earlier, c)
+		}
+	}
+	sort.Strings(earlier)
+	diffs, err := gitx.DiffEach(p.Root, head, earlier)
+	if err != nil {
+		return nil, err
+	}
+	for v, r := range res {
+		switch {
+		case r.Commit == "":
+		case !reached[r.Commit]:
+			r.Outside, r.Why = true, gitx.Short(r.Commit)+" is not an ancestor of HEAD"
+		case r.Commit == head:
+			r.Valid = true
+		default:
+			changes, ok := diffs[r.Commit]
+			if !ok {
+				return nil, fmt.Errorf("git diff-tree: no comparison of %s with HEAD", gitx.Short(r.Commit))
+			}
+			r.Why = Voids(p, changes)
+			r.Valid = r.Why == ""
+		}
+		res[v] = r
+	}
+	return res, nil
 }
 
 func newValidity(p *project.Project, head string) *validity {

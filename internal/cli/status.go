@@ -208,5 +208,5 @@ func runStatus(e *Env, args []string) int {
 			fmt.Fprintln(w, checkrecord.Line(found, head))
 		}
 	}
-	return statusIntakes(e, p, off, c, *listVoided)
+	return statusIntakes(e, d, off, c, *listVoided)
 }

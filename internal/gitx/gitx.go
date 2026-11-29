@@ -662,6 +662,62 @@ func DiffEach(root, head string, commits []string) (map[string][]Change, error) 
 	return res, nil
 }
 
+// Resolved is what git resolves a revision to: the full sha of the commit it
+// names, or why it names none, an object that is no commit, several objects
+// (a short sha they all begin with), or nothing.
+type Resolved struct {
+	Commit    string
+	NoCommit  bool
+	Ambiguous bool
+}
+
+// ResolveCommits resolves revisions as git does, a full or short sha in
+// either case or an expression such as HEAD~1, with one cat-file
+// --batch-check that reads two lines per revision: the revision as written,
+// and the revision peeled to a commit. Every revision is in the result.
+func ResolveCommits(root string, revisions []string) (map[string]Resolved, error) {
+	res := map[string]Resolved{}
+	var want []string
+	for _, r := range revisions {
+		if _, seen := res[r]; !seen && r != "" && !strings.ContainsAny(r, "\n\r") {
+			res[r] = Resolved{}
+			want = append(want, r)
+		}
+	}
+	if len(want) == 0 {
+		return res, nil
+	}
+	var in strings.Builder
+	for _, r := range want {
+		in.WriteString(r + "\n" + r + "^{commit}\n")
+	}
+	out, err := git(root, options{stdin: strings.NewReader(in.String())}, "cat-file", "--batch-check=%(objectname) %(objecttype)")
+	if err != nil {
+		return nil, err
+	}
+	got := strings.Split(strings.TrimSuffix(string(out), "\n"), "\n")
+	if len(got) != 2*len(want) {
+		return nil, fmt.Errorf("git cat-file --batch-check: %d lines for %d revisions", len(got), 2*len(want))
+	}
+	for i, r := range want {
+		as, peeled := got[2*i], got[2*i+1]
+		var x Resolved
+		if sha, typ, ok := strings.Cut(peeled, " "); ok && typ == "commit" && len(sha) == 40 {
+			x.Commit = sha
+		} else {
+			switch as {
+			case r + " missing":
+			case r + " ambiguous":
+				x.Ambiguous = true
+			default:
+				x.NoCommit = true
+			}
+		}
+		res[r] = x
+	}
+	return res, nil
+}
+
 // StagedSince lists, sorted and each once, the project-relative paths that
 // differ between a commit and the index: what is committed since it and
 // what is staged, both paths of a rename, the new path of a copy.

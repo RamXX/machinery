@@ -228,7 +228,8 @@ func intakeState(p *project.Project, c *backlog.Client) (*pm.DesignState, []back
 // acceptance is void at HEAD, when the backlog can be read (sections 14 and
 // 15.9); with listVoided one line per such story. c is the client, nil to
 // make one.
-func statusIntakes(e *Env, p *project.Project, skip bool, c *backlog.Client, listVoided bool) int {
+func statusIntakes(e *Env, d *design.Design, skip bool, c *backlog.Client, listVoided bool) int {
+	p := d.P
 	if p.Cfg.Backlog == nil {
 		return 0
 	}
@@ -262,19 +263,26 @@ func statusIntakes(e *Env, p *project.Project, skip bool, c *backlog.Client, lis
 	if line := questionCount(issues); line != "" {
 		fmt.Fprintln(e.Stdout, line)
 	}
-	// section 14: the closed stories whose acceptance is void at HEAD, judged
+	// section 14: the closed stories the gate would not accept at HEAD, judged
 	// from the same list; a git failure stops status
-	voided, _, err := pm.VoidedStories(p, issues)
+	closed, err := pm.JudgeClosed(d, issues)
 	if err != nil {
 		return e.Fail(err)
 	}
-	switch {
-	case listVoided:
-		for _, v := range voided {
+	if listVoided {
+		for _, v := range closed.Voided {
 			fmt.Fprintln(e.Stdout, v.Line())
 		}
-	case len(voided) > 0:
-		fmt.Fprintln(e.Stdout, pm.VoidedPrefix+pm.VoidedSummary(voided))
+		for _, u := range closed.Unaccepted {
+			fmt.Fprintln(e.Stdout, u.Line())
+		}
+		return 0
+	}
+	if ids := closed.VoidedIDs(); len(ids) > 0 {
+		fmt.Fprintln(e.Stdout, pm.VoidedPrefix+pm.Summary(ids))
+	}
+	if ids := closed.UnacceptedIDs(); len(ids) > 0 {
+		fmt.Fprintln(e.Stdout, pm.UnacceptedPrefix+pm.Summary(ids))
 	}
 	return 0
 }

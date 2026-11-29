@@ -14,9 +14,9 @@ exec machinery check --stage intake
 stdout '^not applicable: the backlog cannot be read$'
 exec bd init --stealth --non-interactive -p shop
 exec machinery check --stage intake
-stdout '^not applicable: no open intake item and no closed story accepted in the history of HEAD$'
+stdout '^not applicable: no open intake item and no closed story to judge$'
 exec machinery checks
-stdout '^intake +not applicable: no open intake item and no closed story accepted in the history of HEAD$'
+stdout '^intake +not applicable: no open intake item and no closed story to judge$'
 
 # an intake whose design changed and that planned nothing is a warning
 exec machinery intake new 'Refund a paid order' --intent 'A Clerk refunds a paid order'

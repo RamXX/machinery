@@ -1,0 +1,361 @@
+# the commit of a proof, prediction or verdict line is what git resolves its value to: the story
+# gate, status and stage intake read every spelling alike, a full or short sha in either case or
+# HEAD~1, and a value that names no object, several, or no commit is counted with that reason,
+# never passed over. A reject that counts is named as the gate names it. A git command that fails
+# while the stories are judged stops status and fails stage intake (sections 14, 15.6 and 15.7)
+fixture shop
+cp machinery-bd.yaml machinery.yaml
+cp risk.yaml design/risk.yaml
+exec machinery gen
+gitinit
+exec bd init --stealth --non-interactive -p shop
+exec sh stories.sh shop-up shop-sh shop-su shop-rel shop-mis shop-tree shop-amb shop-head shop-rej
+exec sh amb.sh
+exec machinery run -- sh e2e/orders.sh
+
+# at A: the builder's proof and the verifier's prediction by machinery; the verdicts by hand, each
+# naming A, its tree, nothing, or a prefix several blobs share; shop-rej accepted by machinery
+exec sh lines.sh shop-up shop-sh shop-su shop-rel shop-mis shop-tree shop-amb shop-rej
+exec sh verdict.sh shop-up upper
+exec sh verdict.sh shop-sh short
+exec sh verdict.sh shop-su shortup
+exec sh verdict.sh shop-mis missing
+exec sh verdict.sh shop-tree tree
+exec sh verdict.sh shop-amb amb
+env BEADS_ACTOR=verifier
+exec machinery accept shop-rej --verdict accept --observed 'FORBIDDEN, the order stayed Paid' --close
+env BEADS_ACTOR=builder
+exec git rev-parse --short=7 HEAD
+cp stdout .home/A.sha
+exec git rev-parse HEAD
+cp stdout .home/A.full
+exec git rev-parse --short=7 HEAD^{tree}
+cp stdout .home/T.sha
+cp .home/amb.txt .home/P.sha
+
+# B changes the code; shop-rel's verdict names HEAD~1, which is A from here
+exec sh append.sh internal/api/handlers.go '// shipping'
+gitcommit 'tighten shipping'
+exec sh verdict.sh shop-rel rel
+exec git rev-parse --short=7 HEAD
+cp stdout .home/B.sha
+
+# the gate and status say the same of each spelling
+exec mrun 1 story shop-up
+cp stdout .home/gate.txt
+exec sh has.sh .home/gate.txt '  ERROR  acceptance is for @A, HEAD is @B: internal/api/handlers.go (a file under trace.code) changed since; the builder runs the tests through machinery run and posts a proof at @B, then a fresh verifier runs machinery predict and machinery accept shop-up'
+exec mrun 1 story shop-sh
+cp stdout .home/gate.txt
+exec sh has.sh .home/gate.txt '  ERROR  acceptance is for @A, HEAD is @B: internal/api/handlers.go (a file under trace.code) changed since; the builder runs the tests through machinery run and posts a proof at @B, then a fresh verifier runs machinery predict and machinery accept shop-sh'
+exec mrun 1 story shop-su
+cp stdout .home/gate.txt
+exec sh has.sh .home/gate.txt '  ERROR  acceptance is for @A, HEAD is @B: internal/api/handlers.go (a file under trace.code) changed since; the builder runs the tests through machinery run and posts a proof at @B, then a fresh verifier runs machinery predict and machinery accept shop-su'
+exec mrun 1 story shop-rel
+cp stdout .home/gate.txt
+exec sh has.sh .home/gate.txt '  ERROR  acceptance is for @A, HEAD is @B: internal/api/handlers.go (a file under trace.code) changed since; the builder runs the tests through machinery run and posts a proof at @B, then a fresh verifier runs machinery predict and machinery accept shop-rel'
+exec mrun 1 story shop-mis
+cp stdout .home/gate.txt
+exec sh has.sh .home/gate.txt '  ERROR  acceptance is for deadbee, HEAD is @B: deadbee is not in this repository; the builder runs the tests through machinery run and posts a proof at @B, then a fresh verifier runs machinery predict and machinery accept shop-mis'
+exec mrun 1 story shop-tree
+cp stdout .home/gate.txt
+exec sh has.sh .home/gate.txt '  ERROR  acceptance is for @T, HEAD is @B: @T is not a commit; the builder runs the tests through machinery run and posts a proof at @B, then a fresh verifier runs machinery predict and machinery accept shop-tree'
+exec mrun 1 story shop-amb
+cp stdout .home/gate.txt
+exec sh has.sh .home/gate.txt '  ERROR  acceptance is for @P, HEAD is @B: @P is ambiguous in this repository; the builder runs the tests through machinery run and posts a proof at @B, then a fresh verifier runs machinery predict and machinery accept shop-amb'
+exec machinery status --voided
+cp stdout .home/status.txt
+exec sh has.sh .home/status.txt 'closed, acceptance void at HEAD: shop-up: accepted at @A by verifier: internal/api/handlers.go (a file under trace.code) changed since'
+exec sh has.sh .home/status.txt 'closed, acceptance void at HEAD: shop-sh: accepted at @A by verifier: internal/api/handlers.go (a file under trace.code) changed since'
+exec sh has.sh .home/status.txt 'closed, acceptance void at HEAD: shop-su: accepted at @A by verifier: internal/api/handlers.go (a file under trace.code) changed since'
+exec sh has.sh .home/status.txt 'closed, acceptance void at HEAD: shop-rel: accepted at @A by verifier: internal/api/handlers.go (a file under trace.code) changed since'
+exec sh has.sh .home/status.txt 'closed, acceptance void at HEAD: shop-mis: accepted at deadbee by verifier: deadbee is not in this repository'
+exec sh has.sh .home/status.txt 'closed, acceptance void at HEAD: shop-tree: accepted at @T by verifier: @T is not a commit'
+exec sh has.sh .home/status.txt 'closed, acceptance void at HEAD: shop-amb: accepted at @P by verifier: @P is ambiguous in this repository'
+exec sh has.sh .home/status.txt 'closed, acceptance void at HEAD: shop-rej: accepted at @A by verifier: internal/api/handlers.go (a file under trace.code) changed since'
+exec machinery status
+stdout '^closed, acceptance void at HEAD: 8 \(shop-amb, shop-mis, shop-rej and 5 more\)$'
+exec machinery check --stage intake
+stdout '^  warn   closed, acceptance void at HEAD: 8 \(shop-amb, shop-mis, shop-rej and 5 more\); machinery status --voided says what voids each$'
+stdout '^checked: 0 intake items, 8 closed stories$'
+
+# at B: a verdict by hand that names B in capitals counts, for the gate and for status alike; a
+# reject at B counts, and status names it as the gate does
+exec machinery run -- sh e2e/orders.sh
+exec sh lines.sh shop-head shop-rej
+exec sh verdict.sh shop-head upper
+exec machinery story shop-head
+stdout '^passed$'
+env BEADS_ACTOR=verifier
+exec machinery accept shop-rej --verdict reject --observed 'a Customer shipped the order'
+env BEADS_ACTOR=builder
+exec mrun 1 story shop-rej
+stdout '^  ERROR  verdict reject by verifier at [0-9a-f]{7}: a Customer shipped the order$'
+! stdout 'acceptance is for'
+exec machinery status --voided
+! stdout 'shop-head'
+cp stdout .home/status.txt
+exec sh has.sh .home/status.txt 'closed, acceptance void at HEAD: shop-rej: accepted at @A by verifier: verdict reject by verifier at @B'
+exec machinery check --stage intake
+stdout '^checked: 0 intake items, 9 closed stories$'
+
+# a git command that fails while the stories are judged: the tree of A is gone, so diff-tree
+# cannot compare A with HEAD; status stops, and stage intake fails, neither as nothing found
+exec sh rmtree.sh
+exec mrun 1 status
+stderr '^machinery: git diff-tree --stdin .* failed in /.*: .*; the repository may be shallow or damaged: run git fsck there, and git fetch --unshallow if it is a shallow clone$'
+! stdout 'closed, acceptance'
+exec mrun 1 check --stage intake
+stdout '^  ERROR  git diff-tree --stdin .* failed in /.*: .*; the repository may be shallow or damaged: run git fsck there, and git fetch --unshallow if it is a shallow clone$'
+! stdout 'closed, acceptance'
+stdout '^failed: 1 finding\(s\)$'
+
+-- machinery-bd.yaml --
+version: 2
+design:
+  models:
+    - design/model/shop.modelith.yaml
+  machines: design/machines
+  failure_modes: design/failure-modes.yaml
+  risk: design/risk.yaml
+contracts:
+  - kind: openapi
+    path: contracts/openapi.yaml
+trace:
+  code: ["internal/**/*.go"]
+  tests: ["e2e/**"]
+evidence:
+  exempt: ["docs/**"]
+constraints:
+  layers:
+    - {name: domain, paths: ["internal/domain/**"]}
+    - {name: api, paths: ["internal/api/**"]}
+  size:
+    max_file_lines: 200
+    max_func_lines: 40
+waivers:
+  - {rule: action-event, id: "act:Order.place", reason: "creation enters the initial state Pending"}
+backlog:
+  tool: bd
+-- risk.yaml --
+version: 1
+areas:
+  - name: order-payment
+    tier: critical
+    why: "money moves; a double charge cannot be undone"
+    ids: ["tc:ORDE-2e883d"]
+    questions: [concurrency]
+  - name: shipping-permission
+    tier: consequential
+    why: "authorization: only a Clerk ships"
+    ids: ["act:Order.ship", "tc:ORDE-e6d28f"]
+-- c1.txt --
+machinery:ids tc:ORDE-e6d28f
+machinery:scope internal/api/**
+-- stories.sh --
+# stories.sh <id>...: one story each that delivers the consequential id
+set -eu
+for s in "$@"; do
+  bd create --id "$s" --title "Only a clerk ships, $s" --body-file c1.txt --silent >/dev/null
+done
+-- lines.sh --
+# lines.sh <story>...: at HEAD, the builder's proof and the verifier's prediction, by machinery
+set -eu
+for s in "$@"; do
+  BEADS_ACTOR=builder machinery proof --story "$s" --post >/dev/null
+  BEADS_ACTOR=verifier machinery predict "$s" --observation 'a Customer asks to ship a paid order' --expect 'FORBIDDEN, still Paid' >/dev/null
+done
+-- verdict.sh --
+# verdict.sh <story> <spelling>: appends by hand the verifier's accept verdict, its commit spelled
+# as asked, and closes the story
+set -eu
+case "$2" in
+upper) v=$(git rev-parse HEAD | tr a-f A-F) ;;
+short) v=$(git rev-parse --short=7 HEAD) ;;
+shortup) v=$(git rev-parse --short=7 HEAD | tr a-f A-F) ;;
+rel) v='HEAD~1' ;;
+missing) v=deadbeefdeadbeefdeadbeefdeadbeefdeadbeef ;;
+tree) v=$(git rev-parse 'HEAD^{tree}') ;;
+amb) v=$(cat .home/amb.txt) ;;
+*) echo "verdict.sh: no spelling $2" >&2; exit 2 ;;
+esac
+bd update "$1" --append-notes "machinery:verdict accept commit=$v actor=verifier observed=\"by hand\"" >/dev/null
+bd close "$1" --reason accepted >/dev/null 2>&1 || true
+-- amb.sh --
+# amb.sh: writes 2000 blobs and records in .home/amb.txt a 4-digit prefix that two of them share
+# and that no other object has
+set -eu
+mkdir -p .home/blobs
+i=0
+while [ "$i" -lt 2000 ]; do
+  printf 'blob %s\n' "$i" > ".home/blobs/$i"
+  i=$((i + 1))
+done
+ls .home/blobs | sed 's|^|.home/blobs/|' | git hash-object -w --stdin-paths >/dev/null
+git cat-file --batch-all-objects --batch-check='%(objectname) %(objecttype)' |
+  awk '{ p = substr($1, 1, 4); n[p]++; if ($2 != "blob") other[p] = 1 }
+       END { for (p in n) if (n[p] > 1 && !(p in other)) print p }' | sort | head -n 1 > .home/amb.txt
+test -s .home/amb.txt
+-- rmtree.sh --
+# rmtree.sh: removes the tree of commit A, a loose object, from the repository
+set -eu
+tree=$(git rev-parse "$(cat .home/A.full)^{tree}")
+rm ".git/objects/$(printf %s "$tree" | cut -c1-2)/$(printf %s "$tree" | cut -c3-)"
+-- append.sh --
+# append.sh <file> <line>: appends the line to the file
+printf '%s\n' "$2" >> "$1"
+-- has.sh --
+# has.sh <file> <line>: the file holds the line exactly, each @<name> in it replaced by the
+# short sha recorded in .home/<name>.sha (git ignores .home)
+set -eu
+want=$2
+for f in .home/*.sha; do
+  [ -e "$f" ] || continue
+  want=$(printf '%s\n' "$want" | sed "s/@$(basename "$f" .sha)/$(cat "$f")/g")
+done
+grep -qxF -- "$want" "$1" || { printf 'no line: %s\nin:\n' "$want"; cat "$1"; exit 1; }
+
+
+# --voided needs the backlog
+cp machinery-nobd.yaml machinery.yaml
+exec mrun 2 status --voided
+stderr '^config: no backlog configured: set backlog.tool: bd in machinery.yaml$'
+! stdout .
+
+-- machinery-bd.yaml --
+version: 2
+design:
+  models:
+    - design/model/shop.modelith.yaml
+  machines: design/machines
+  failure_modes: design/failure-modes.yaml
+  risk: design/risk.yaml
+contracts:
+  - kind: openapi
+    path: contracts/openapi.yaml
+trace:
+  code: ["internal/**/*.go"]
+  tests: ["e2e/**"]
+evidence:
+  exempt: ["docs/**"]
+constraints:
+  layers:
+    - {name: domain, paths: ["internal/domain/**"]}
+    - {name: api, paths: ["internal/api/**"]}
+  size:
+    max_file_lines: 200
+    max_func_lines: 40
+waivers:
+  - {rule: action-event, id: "act:Order.place", reason: "creation enters the initial state Pending"}
+backlog:
+  tool: bd
+-- machinery-badbd.yaml --
+version: 2
+design:
+  models:
+    - design/model/shop.modelith.yaml
+  machines: design/machines
+  failure_modes: design/failure-modes.yaml
+  risk: design/risk.yaml
+contracts:
+  - kind: openapi
+    path: contracts/openapi.yaml
+trace:
+  code: ["internal/**/*.go"]
+  tests: ["e2e/**"]
+evidence:
+  exempt: ["docs/**"]
+constraints:
+  layers:
+    - {name: domain, paths: ["internal/domain/**"]}
+    - {name: api, paths: ["internal/api/**"]}
+  size:
+    max_file_lines: 200
+    max_func_lines: 40
+waivers:
+  - {rule: action-event, id: "act:Order.place", reason: "creation enters the initial state Pending"}
+backlog:
+  tool: bd
+tools:
+  bd: no-such-bd
+-- machinery-nobd.yaml --
+version: 2
+design:
+  models:
+    - design/model/shop.modelith.yaml
+  machines: design/machines
+  failure_modes: design/failure-modes.yaml
+  risk: design/risk.yaml
+contracts:
+  - kind: openapi
+    path: contracts/openapi.yaml
+trace:
+  code: ["internal/**/*.go"]
+  tests: ["e2e/**"]
+evidence:
+  exempt: ["docs/**"]
+constraints:
+  layers:
+    - {name: domain, paths: ["internal/domain/**"]}
+    - {name: api, paths: ["internal/api/**"]}
+  size:
+    max_file_lines: 200
+    max_func_lines: 40
+waivers:
+  - {rule: action-event, id: "act:Order.place", reason: "creation enters the initial state Pending"}
+-- risk.yaml --
+version: 1
+areas:
+  - name: order-payment
+    tier: critical
+    why: "money moves; a double charge cannot be undone"
+    ids: ["tc:ORDE-2e883d"]
+    questions: [concurrency]
+  - name: shipping-permission
+    tier: consequential
+    why: "authorization: only a Clerk ships"
+    ids: ["act:Order.ship", "tc:ORDE-e6d28f"]
+-- r1.txt --
+machinery:ids inv:terminal-is-final
+machinery:scope internal/domain/**
+-- c1.txt --
+machinery:ids tc:ORDE-e6d28f
+machinery:scope internal/api/**
+-- notes.md --
+# Notes
+
+Nothing here changes what the tests check.
+-- accept.sh --
+# accept.sh <story>...: the builder posts the proof, then a fresh verifier predicts and accepts,
+# at HEAD; the gate must pass
+set -eu
+for s in "$@"; do
+  BEADS_ACTOR=builder machinery proof --story "$s" --post >/dev/null
+  BEADS_ACTOR=verifier machinery predict "$s" --observation 'a Customer asks to ship a paid order' --expect 'FORBIDDEN, still Paid' >/dev/null
+  BEADS_ACTOR=verifier machinery accept "$s" --verdict accept --observed 'FORBIDDEN, the order stayed Paid' >/dev/null
+done
+-- many.sh --
+# many.sh <n>: n commits that change only docs/notes.md, each followed by a closed story whose
+# accept verdict, written by hand, is for that commit
+set -eu
+i=1
+while [ "$i" -le "$1" ]; do
+  printf 'note %s\n' "$i" >> docs/notes.md
+  git add docs/notes.md
+  git commit -q -m "note $i"
+  bd create --id "shop-h$i" --title "By hand $i" --body-file c1.txt --status closed --silent \
+    --notes "machinery:verdict accept commit=$(git rev-parse HEAD) actor=verifier observed=\"by hand\"" >/dev/null
+  i=$((i + 1))
+done
+-- append.sh --
+# append.sh <file> <line>: appends the line to the file
+printf '%s\n' "$2" >> "$1"
+-- has.sh --
+# has.sh <file> <line>: the file holds the line exactly, each @<name> in it replaced by the
+# short sha recorded in .home/<name>.sha (git ignores .home)
+set -eu
+want=$2
+for f in .home/*.sha; do
+  [ -e "$f" ] || continue
+  want=$(printf '%s\n' "$want" | sed "s/@$(basename "$f" .sha)/$(cat "$f")/g")
+done
+grep -qxF -- "$want" "$1" || { printf 'no line: %s\nin:\n' "$want"; cat "$1"; exit 1; }
