@@ -1621,7 +1621,8 @@ compared none and is `not demonstrated: no failure mode names a subject` (`nothi
 when there is nothing at all to compare). Blocking findings still fail the stage.
 A waiver does not link a row. An `unlinked` waiver prints
 `warn   waived: unlinked: fm:<id>: <failure> (<reason>)` using the row's own failure text, and
-the row still counts as unlinked in `checked:` and covers no subject. A waived
+the row still counts as unlinked in `checked:` and covers no subject. In a project that is not
+adopted the waiver takes no effect and is an ERROR (section 6.7). A waived
 `subject-resolves` finding prints as a warning and leaves the row unlinked. Line breaks in an
 `unlinked` warning print as `\n` or `\r`.
 
@@ -1644,8 +1645,10 @@ with no enum-typed attribute); `entity:<Name>` for `entity-machine`;
 `subject-resolves`; `invoke:<machine id>.<src>`, `dependency:<name>`, `state:<machine id>.<State>`
 or `event:<machine id>.<event>` for the failure rules; the obligation id `fm:<id>` for `unlinked`,
 which matches only an unlinked row (section 6.6). The rule `unlinked` is only for projects
-brought in by `machinery adopt`, using the definition of adopted in section 14. Otherwise it is
-the configuration error `config: waivers: unlinked <id>: this rule is for a project brought in by machinery adopt; link the row or declare it with no_subject and a reason`.
+brought in by `machinery adopt`, using the definition of adopted in section 14. In any other
+project a waiver of it takes no effect: the row stays unlinked and counts toward `not demonstrated`
+as if the waiver were absent, and stage `xref-failure` prints one `ERROR  unlinked: fm:<id>: this rule is for a project brought in by machinery adopt; link the row or declare it with no_subject and a reason`
+per such waiver (no `stale waiver` besides), so the stage fails. Configuration loading accepts the rule.
 A finding prints as `<rule>: <subject>: <what is wrong>`. `reason` is
 required. A waived finding prints as `warn   waived: <message> (<reason>)`. A waiver that matches
 no finding is an ERROR `stale waiver`, so the list only shrinks. Only cross-reference rules can be

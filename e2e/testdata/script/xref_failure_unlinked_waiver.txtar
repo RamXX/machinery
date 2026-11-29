@@ -55,9 +55,15 @@ cp catalog-only.yaml machinery.yaml
 cp links-one.yaml design/risk-links.yaml
 exec sed '/^tests:$/,/^  baseline:/d' waive-three.yaml
 cp stdout design/adoption.yaml
-exec mrun 2 lint --stage xref-failure
-stderr '^config: waivers: unlinked fm:risk-3: this rule is for a project brought in by machinery adopt; link the row or declare it with no_subject and a reason$'
-! stdout .
+exec mrun 1 check --stage xref-failure
+stdout '^checked: 4 failure modes, 1 linked, 3 unlinked, 1 name a subject and no required value, '
+stdout '^  ERROR  unlinked: fm:risk-2: this rule is for a project brought in by machinery adopt; link the row or declare it with no_subject and a reason$'
+stdout '^  ERROR  unlinked: fm:risk-3: this rule is for a project brought in by machinery adopt; link the row or declare it with no_subject and a reason$'
+stdout '^  ERROR  unlinked: fm:risk-4: this rule is for a project brought in by machinery adopt; link the row or declare it with no_subject and a reason$'
+stdout -count=3 'ERROR'
+! stdout 'waived:'
+! stdout 'stale waiver'
+stdout '^failed: 3 finding\(s\)$'
 cp owed-at-adoption.yaml design/owed.yaml
 exec mrun 0 lint --stage xref-failure
 stdout '^passed$'

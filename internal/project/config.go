@@ -1034,31 +1034,7 @@ func Load(explicit string) (*Project, error) {
 	if err := p.checkExempt(); err != nil {
 		return nil, err
 	}
-	if err := p.checkUnlinkedWaivers(); err != nil {
-		return nil, err
-	}
 	return p, nil
-}
-
-// checkUnlinkedWaivers needs the project files as well as the merged config.
-func (p *Project) checkUnlinkedWaivers() error {
-	if p.Cfg.Tests != nil && p.Cfg.Tests.Baseline != "" {
-		return nil
-	}
-	for _, w := range p.Cfg.Waivers {
-		if w.Rule != RuleUnlinked {
-			continue
-		}
-		rel := p.Cfg.Design.Owed
-		if data, err := p.Read(rel); err == nil {
-			owed, problems := ParseOwed(rel, data)
-			if len(problems) == 0 && Adopted(owed) {
-				return nil
-			}
-		}
-		return Errf("waivers: unlinked %s: this rule is for a project brought in by machinery adopt; link the row or declare it with no_subject and a reason", w.ID)
-	}
-	return nil
 }
 
 // Parse decodes and validates a machinery.yaml alone and applies defaults.

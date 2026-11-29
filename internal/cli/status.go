@@ -195,7 +195,7 @@ func runStatus(e *Env, args []string) int {
 	// section 14: one line says what the nearest check recorded found. Adopted
 	// here is the durable signal: adopt sets tests.baseline in every project it
 	// adopts, and it stays when the entries adopt owed are proven and pruned.
-	if design.Adopted(d.Owed) || (p.Cfg.Tests != nil && p.Cfg.Tests.Baseline != "") {
+	if design.ProjectAdopted(p, d) {
 		head, err := gitx.HeadIfAny(p.Root)
 		if err != nil {
 			return e.Fail(err)

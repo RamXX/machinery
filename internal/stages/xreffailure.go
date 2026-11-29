@@ -29,12 +29,15 @@ func XrefFailure(ctx *Context) *report.Stage {
 	fstates, fevents := failureSubjects(d)
 	if !d.HasFailureModes() {
 		if len(fstates) == 0 && len(fevents) == 0 {
-			waiversFor(p, project.RuleUnlinked).stale(s)
+			w := waiversFor(p, project.RuleUnlinked)
+			w.refuseUnlinked(s, p, d)
+			w.stale(s)
 			return s.NotApplicable("no design.failure_modes configured")
 		}
 		// the machines declare failures and nothing says what to do about
 		// them: only the two rules that ask for it run
 		w := waiversFor(p, ruleFailureState, ruleFailureEvent, project.RuleUnlinked)
+		w.refuseUnlinked(s, p, d)
 		failureGaps(s, w, fstates, fevents, nil, func(_, what, when string) string {
 			return "no failure mode names this " + what + "; configure design.failure_modes and declare what the system must do when it " + when
 		})
@@ -42,6 +45,7 @@ func XrefFailure(ctx *Context) *report.Stage {
 		return s.Count(len(fstates), "failure states").Count(len(fevents), "failure events")
 	}
 	w := waiversFor(p, xrefFailureRules...)
+	adopted := w.refuseUnlinked(s, p, d)
 	a := ctx.failureAccount()
 	invokes, deps, named, abused := a.invokes, a.deps, a.named, a.abused
 	for _, u := range a.unresolved {
@@ -84,7 +88,7 @@ func XrefFailure(ctx *Context) *report.Stage {
 	})
 	unwaived, imported, noRequired := 0, false, 0
 	for _, row := range a.unlinked {
-		if w.waive(s, project.RuleUnlinked, "fm:"+row.mode.ID, row.mode.Failure) {
+		if adopted && w.waive(s, project.RuleUnlinked, "fm:"+row.mode.ID, row.mode.Failure) {
 			continue
 		}
 		unwaived++

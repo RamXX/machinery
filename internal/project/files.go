@@ -1,8 +1,6 @@
 package project
 
 import (
-	"bytes"
-	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -10,7 +8,6 @@ import (
 	"strings"
 
 	"github.com/bmatcuk/doublestar/v4"
-	"gopkg.in/yaml.v3"
 )
 
 // skipDirs are never walked: they hold tools, tracker data and other checkouts.
@@ -83,85 +80,6 @@ func (p *Project) Read(rel string) ([]byte, error) { return os.ReadFile(p.Abs(re
 func (p *Project) Exists(rel string) bool {
 	_, err := os.Stat(p.Abs(rel))
 	return err == nil
-}
-
-// OwedEntry is one entry of owed.yaml (section 11.1).
-type OwedEntry struct {
-	ID     string `yaml:"id"`
-	Reason string `yaml:"reason"`
-	Story  string `yaml:"story,omitempty"`
-}
-
-// The reasons machinery adopt writes (section 17.2).
-const (
-	ReasonUnproven = "unproven at adoption"
-	ReasonClaimed  = "claimed at adoption"
-	ReasonPlanned  = "planned at adoption"
-)
-
-// ClaimedAtAdoption reports an entry adopt wrote for an id a test already claimed.
-func (e OwedEntry) ClaimedAtAdoption() bool { return strings.HasPrefix(e.Reason, ReasonClaimed) }
-
-// PlannedAtAdoption reports an entry adopt wrote for an id the project had marked planned.
-func (e OwedEntry) PlannedAtAdoption() bool { return strings.HasPrefix(e.Reason, ReasonPlanned) }
-
-// Adopted reports whether the list holds an entry adopt wrote.
-func Adopted(entries []OwedEntry) bool {
-	for _, e := range entries {
-		for _, r := range []string{ReasonUnproven, ReasonClaimed, ReasonPlanned} {
-			if strings.HasPrefix(e.Reason, r) {
-				return true
-			}
-		}
-	}
-	return false
-}
-
-// DecodeOwed reads the owed file's YAML without checking its entries.
-func DecodeOwed(data []byte) (int, []OwedEntry, error) {
-	var f owedFile
-	dec := yaml.NewDecoder(bytes.NewReader(data))
-	dec.KnownFields(true)
-	if err := dec.Decode(&f); err != nil {
-		// Keep the YAML diagnostic stable after moving the file types.
-		msg := strings.NewReplacer("type project.owedFile", "type design.owedFile",
-			"type project.OwedEntry", "type design.OwedEntry",
-			"into project.owedFile", "into design.owedFile",
-			"into project.OwedEntry", "into design.OwedEntry",
-			"into []project.OwedEntry", "into []design.OwedEntry").Replace(cleanYAMLError(err))
-		return 0, nil, fmt.Errorf("%s", msg)
-	}
-	return f.Version, f.Owed, nil
-}
-
-type owedFile struct {
-	Version int         `yaml:"version"`
-	Owed    []OwedEntry `yaml:"owed"`
-}
-
-// ParseOwed parses owed file bytes and checks shape rules (not id existence).
-func ParseOwed(rel string, data []byte) (entries []OwedEntry, problems []string) {
-	version, entries, err := DecodeOwed(data)
-	if err != nil {
-		return nil, []string{fmt.Sprintf("%s: %v", rel, err)}
-	}
-	if version != 1 {
-		problems = append(problems, fmt.Sprintf("%s: version must be 1", rel))
-	}
-	seen := map[string]bool{}
-	for i, e := range entries {
-		switch {
-		case e.ID == "":
-			problems = append(problems, fmt.Sprintf("%s: entry %d: id is required", rel, i+1))
-		case seen[e.ID]:
-			problems = append(problems, fmt.Sprintf("%s: duplicate id %s", rel, e.ID))
-		}
-		seen[e.ID] = true
-		if strings.TrimSpace(e.Reason) == "" {
-			problems = append(problems, fmt.Sprintf("%s: %s: reason is required", rel, e.ID))
-		}
-	}
-	return entries, problems
 }
 
 // WriteAtomic writes a project-relative file through a temporary file and a rename.

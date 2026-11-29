@@ -381,6 +381,13 @@ func (d *Design) OwedSet() map[string]OwedEntry {
 	return res
 }
 
+// ProjectAdopted reports whether the project was brought in by machinery adopt
+// (section 14): its configuration sets tests.baseline, or its owed list holds
+// an entry adopt wrote.
+func ProjectAdopted(p *project.Project, d *Design) bool {
+	return Adopted(d.Owed) || (p.Cfg.Tests != nil && p.Cfg.Tests.Baseline != "")
+}
+
 // MachineByID returns the machine with the given machine id.
 func (d *Design) MachineByID(id string) *machine.Machine {
 	for _, m := range d.Machines {

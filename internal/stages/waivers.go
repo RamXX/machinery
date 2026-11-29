@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/RamXX/machinery/v2/internal/design"
 	"github.com/RamXX/machinery/v2/internal/project"
 	"github.com/RamXX/machinery/v2/internal/report"
 )
@@ -53,6 +54,22 @@ func (w *waivers) waive(s *report.Stage, rule, subject, what string) bool {
 			}
 			s.Warnf("%s", msg)
 			return true
+		}
+	}
+	return false
+}
+
+// refuseUnlinked takes no effect for the waivers of rule unlinked in a project
+// that machinery adopt did not bring in (section 6.7): each is an ERROR and none
+// is stale. It reports whether the project is adopted.
+func (w *waivers) refuseUnlinked(s *report.Stage, p *project.Project, d *design.Design) bool {
+	if design.ProjectAdopted(p, d) {
+		return true
+	}
+	for i, wv := range w.list {
+		if wv.Rule == project.RuleUnlinked {
+			w.used[i] = true
+			s.Errorf("%s", waiverLine.Replace(fmt.Sprintf("%s: %s: this rule is for a project brought in by machinery adopt; link the row or declare it with no_subject and a reason", wv.Rule, wv.ID)))
 		}
 	}
 	return false

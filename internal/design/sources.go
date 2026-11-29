@@ -407,22 +407,68 @@ func TierOf(areas []Area, id string) (tier string, in []Area) {
 }
 
 // OwedEntry is one entry of owed.yaml (section 11.1).
-type OwedEntry = project.OwedEntry
+type OwedEntry struct {
+	ID     string `yaml:"id"`
+	Reason string `yaml:"reason"`
+	Story  string `yaml:"story,omitempty"`
+}
 
 // The reasons machinery adopt writes (section 17.2). plan and status read
 // the last two back (sections 14 and 15.2).
 const (
-	ReasonUnproven = project.ReasonUnproven
-	ReasonClaimed  = project.ReasonClaimed
-	ReasonPlanned  = project.ReasonPlanned
+	ReasonUnproven = "unproven at adoption"
+	ReasonClaimed  = "claimed at adoption"
+	ReasonPlanned  = "planned at adoption"
 )
 
+// ClaimedAtAdoption reports an entry adopt wrote for an id a test already
+// claimed.
+func (e OwedEntry) ClaimedAtAdoption() bool { return strings.HasPrefix(e.Reason, ReasonClaimed) }
+
+// PlannedAtAdoption reports an entry adopt wrote for an id the project had
+// marked planned.
+func (e OwedEntry) PlannedAtAdoption() bool { return strings.HasPrefix(e.Reason, ReasonPlanned) }
+
 // Adopted reports whether the list holds an entry adopt wrote.
-func Adopted(entries []OwedEntry) bool { return project.Adopted(entries) }
+func Adopted(entries []OwedEntry) bool {
+	for _, e := range entries {
+		for _, r := range []string{ReasonUnproven, ReasonClaimed, ReasonPlanned} {
+			if strings.HasPrefix(e.Reason, r) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+type owedFile struct {
+	Version int         `yaml:"version"`
+	Owed    []OwedEntry `yaml:"owed"`
+}
 
 // ParseOwed parses owed file bytes and checks shape rules (not id existence).
 func ParseOwed(rel string, data []byte) (entries []OwedEntry, problems []string) {
-	return project.ParseOwed(rel, data)
+	var f owedFile
+	if err := strictYAML(data, &f); err != nil {
+		return nil, []string{fmt.Sprintf("%s: %v", rel, err)}
+	}
+	if f.Version != 1 {
+		problems = append(problems, fmt.Sprintf("%s: version must be 1", rel))
+	}
+	seen := map[string]bool{}
+	for i, e := range f.Owed {
+		switch {
+		case e.ID == "":
+			problems = append(problems, fmt.Sprintf("%s: entry %d: id is required", rel, i+1))
+		case seen[e.ID]:
+			problems = append(problems, fmt.Sprintf("%s: duplicate id %s", rel, e.ID))
+		}
+		seen[e.ID] = true
+		if strings.TrimSpace(e.Reason) == "" {
+			problems = append(problems, fmt.Sprintf("%s: %s: reason is required", rel, e.ID))
+		}
+	}
+	return f.Owed, problems
 }
 
 // LoadOwed reads the owed file. A missing file is an empty list.
@@ -503,7 +549,7 @@ func OwedUnreadable(p *project.Project) string {
 		why = "cannot read: " + shortErr(err)
 	} else if strings.TrimSpace(string(data)) == "" {
 		why = "the file is empty; write \"version: 1\" and \"owed: []\" in it, or delete it (a missing file is an empty list)"
-	} else if _, _, err := project.DecodeOwed(data); err != nil {
+	} else if err := strictYAML(data, &owedFile{}); err != nil {
 		why = err.Error()
 	}
 	if why == "" {
