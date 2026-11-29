@@ -4846,9 +4846,11 @@ prefix one commit and other objects begin with is that commit. Any other value, 
 `HEAD` or an expression such as `HEAD~1`, is a name that moves with the history, so that
 `commit=HEAD` would never be void and a moved branch would carry a verdict to a commit nobody
 verified: it counts for nothing, and so does a commit id that names no object, an object that is no
-commit, or, as a prefix, several commits or several objects none of which is a commit. A message
-names a commit by the short sha of the commit it resolves to, and a value that resolves to none as
-it is written, a run of hex digits cut to seven. So a commit after the acceptance that changes
+commit, or, as a prefix, several commits or several objects none of which is a commit. A prefix
+that is also the name of a ref (a branch or a tag spelled in hex digits) is ambiguous too, since git
+reads it as the ref, which can move: `<short sha> is ambiguous in this repository`. A message names
+a commit by the short sha of the commit it resolves to, a commit id that resolves to none by its
+first seven digits, and any other value as it is written, whatever its length. So a commit after the acceptance that changes
 the code, a test, a design source, `machinery.yaml`, a build manifest, a submodule pointer or a
 path no glob of `evidence.exempt` matches voids it. So does amending or rebasing the accepted
 commit, which makes another commit whatever its tree, and a merge that brings such a change in:
