@@ -85,8 +85,9 @@ Notable changes to machinery, newest first. v1, the 0.x releases, keeps its hist
   deletes a ledger entry only once its commit is no longer valid at HEAD, so the run stays a
   missing run, and `verify`, `status`, `proof` and the story gate print one `ledger:` line with the
   count, the first five files and the remedy. With no complete run after it, it is refused as
-  before. After one, every id the runs would prove is `run missing` until runs after it pass the
-  id: 1 by default, the trust a fresh clone gives its first run, or what `evidence.settle` asks of
+  before. After one, it holds back the ids its entry records it failed, or every id the runs
+  would prove when the entry has no record of them, as `run missing`, until runs after it pass
+  each: 1 by default, the trust a fresh clone gives its first run, or what `evidence.settle` asks of
   a fail; with `evidence.platforms`, passes on the platform the entry records. Once every id has
   passed, the run is outweighed and prints nothing, so deleting the receipts directory before each
   run stays clean. `owed sync` keeps held ids and the story gate fails them. A ledger entry names

@@ -2485,10 +2485,11 @@ It does not defend against a party who can run commands as the tool:
   machinery ran a command and that the file is what the command left. It does not say that the
   command ran tests, that the test a receipt names ran, or that its assertions held.
 - Deleting the file of a failing run does not forget it: it is a missing run, which the `ledger`
-  line names until a commit voids it and which holds every id back until runs after it pass the
-  id (above). With the default of 1, one passing run after the deletion proves the id again, as
-  the first run of a fresh clone does, and once every id has passed again the run is outweighed
-  and the line goes. Deleting the entry too forgets the run.
+  line names until a commit voids it and which holds back the ids it failed, or every id when its
+  entry has no record of them (an old entry or a run that never ended), until runs after it pass
+  each (above). With the default of 1, one such passing run after the deletion proves the id
+  again, as the first run of a fresh clone does, and once every held id has passed again the run
+  is outweighed and the line goes. Deleting the entry too forgets the run.
 - Whoever can write the git directory can write a ledger entry. The digest is not secret and
   nothing is signed.
 - The claim rule compares two things the emitter chooses: the file name in `test` and the
@@ -3558,8 +3559,9 @@ are those of the ids they select. `status` prints the count,
 **A fail stands.** Without `evidence.settle`, an id that a run used fails is `failed` (section
 12), whatever runs passed it before or after, for as long as that run is valid at HEAD and its file
 is kept: until a commit that can change a verdict voids it. Its file deleted, it is a missing run
-(section 10.2), which holds every id back until a later run passes it and leaves the `ledger`
-line as its trace. A pass followed by a fail and a fail followed by a pass are both `failed`.
+(section 10.2), which holds back the ids it failed, or every id when its entry has no record of
+them (an old entry or a run that never ended), until a later run passes each, and leaves the
+`ledger` line as its trace. A pass followed by a fail and a fail followed by a pass are both `failed`.
 
 **Settling: `evidence.settle`.** With `evidence.settle: <N>` (section 2) a project can recover
 from a fail without a commit, by `<N>` passing runs after it. For each id, `<k>` being the runs
@@ -3622,7 +3624,8 @@ report while its run is kept. It does not defend against:
   (section 12) is its only trace. A test that emits `fail` when it cannot reach its stack makes
   the failure its id's;
 - a deleted run: its `inconsistent` line goes with its file. The ledger still names it, and it
-  holds back every id until runs after it pass the id (a missing run, section 10.2);
+  holds back the ids it failed, or every id when its entry has no record of them (an old entry or
+  a run that never ended), until runs after it pass each (a missing run, section 10.2);
 - chance: a test that fails one run in three passes three runs in a row about three times in ten.
   `evidence.settle` is a count, not a statistic.
 
