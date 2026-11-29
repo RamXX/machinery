@@ -372,10 +372,11 @@ Rules:
   `evidence.platforms: the list is empty: list the platforms on which an id must be proven, or leave the key out`.
 - `evidence.settle` is the number of passing runs after a fail at the commit that outweigh it
   (section 10.5): an integer of at least 1, in the YAML sense (`3`; not `2.5`, `1.9`, `0.5`, a
-  string or a boolean). Without the key a fail stands, as before the key existed. Any other value
-  is a config error,
+  string or a boolean). Without the key a fail stands, as before the key existed. Any other value,
+  the key with no value, `null` and `~` included, is a config error,
   `evidence.settle must be an integer of at least 1, got <value>: it counts the passing runs after a fail that outweigh it; leave the key out for a fail that stands`,
-  `<value>` as written, a string in double quotes.
+  `<value>` as written for a number or a boolean, a string in double quotes, `null` for no value,
+  `null` or `~`, and a list or a mapping in YAML flow form (`[1]`, `{a: 1}`).
 - `plan.wire_max_files` is a count; `0` or unset is the default, 20, and a negative one is a
   config error (`plan.wire_max_files must not be negative`).
 - `review.backlog` and `review.design` are `required` or `off`
@@ -2311,7 +2312,7 @@ working tree, one entry per receipts file, at
 `<git common dir>/machinery/runs/<name of the receipts file>`. An entry is one JSON line:
 
 ```json
-{"v":1,"commit":"<40 hex>","worktree":".","project":".","receipts":".machinery/receipts","platform":"linux/amd64","file":"<sha256 of the finished file>"}
+{"v":1,"commit":"<40 hex>","worktree":".","project":".","receipts":".machinery/receipts","platform":"linux/amd64","file":"<sha256 of the finished file>","failed":{"e2e/orders.sh":["tc:ORDE-2e883d"]}}
 ```
 
 The entry is written without `file` when the run starts: the commit of the run, where its
@@ -2319,22 +2320,28 @@ receipts directory is, and the platform its header records (section 10). Where i
 move with the repository, and no absolute path: `worktree`, the git directory of the work tree
 relative to the git common directory, as git names it (`.` for the main work tree,
 `worktrees/<name>` for a linked one); `project`, the project directory relative to the top of its
-work tree, as `git rev-parse --show-prefix` gives it (`.` at the top); and `receipts`, the
+work tree, the output of `git rev-parse --show-prefix` without its trailing slash (`.` at the top); and `receipts`, the
 receipts directory relative to the project. An entry **names this receipts directory** when the
 three are those of the project that reads it. Reaching the repository by another path (a symlink,
 another letter case on a filesystem that ignores case), moving it, or copying it with its `.git`
 changes none of them: a copy holds the same ledger and judges as the original. An entry written
-before these names existed (one with an absolute `dir`) cannot be compared: it is read as naming
-this receipts directory, so that it is never dropped unseen, and `machinery run` never deletes it.
-`file`, the digest of the whole file with its header and its end line, is added when the command
-has exited. Every command that reads evidence asks the ledger before it believes a header, for
+before these names existed (one with an absolute `dir`) cannot be compared, and it is never dropped
+unseen: while its commit is valid for the current one and no file of its name is in this receipts
+directory, it is a missing run of **unknown place** (below), which may be a run of another work
+tree or project, named by the name of its file alone, and `machinery run` never deletes it.
+`file`, the digest of the whole file with its header and its end line, and `failed`, are added
+when the command has exited. `failed` holds, for each test a receipt of the finished file failed
+(outcome `fail`), the test as the receipt names it (for an adapter receipt at file granularity,
+its file) and the ids it failed, sorted, the tests in their order; `{}` for a run that failed
+nothing. A named limit: a `cx` replay that fails its trace without the outcome `fail` is not in it. Every command that reads evidence asks the ledger before it believes a header, for
 every `.jsonl` file of the receipts directory and for every entry that names this receipts
 directory:
 | Finding | When |
 |---|---|
 | `ERROR  receipts: <file>: not produced by machinery run; delete the file and run the tests through machinery run` | The file has a run header whose commit is valid for the current commit (section 10.1) and the ledger has no entry of its name. |
 | `ERROR  receipts: <file>: changed after the run; delete the file and run the tests again through machinery run` | The entry has a digest and the file does not have it, whatever its header says now, or whether it still has one. Or the entry has no digest (the run never ended), its commit is valid for the current commit, and the file has an end line, no header, or a header of another commit. |
-| `ERROR  receipts: <file>: recorded by machinery run and no longer present; run the tests again through machinery run` | An entry names this receipts directory, its commit is valid for the current commit, and no file of that name is in the directory. |
+| `ERROR  receipts: <file>: recorded by machinery run and no longer present; run the tests again through machinery run` | An entry names this receipts directory by its place, its commit is valid for the current commit, and no file of that name is in the directory. |
+| `ERROR  receipts: <name>: recorded by machinery run in an entry of unknown place, and not in this receipts directory; run the tests again through machinery run` | An entry without a place, its commit valid for the current commit, and no file of its name, `<name>`, in the directory. |
 
 Nothing in a refused file counts: it is not a run, none of its receipts is read, a failure in it
 included, and nothing else about it is reported. An untouched run of another commit matches its
@@ -2342,11 +2349,14 @@ entry and is passed over without a finding, as before. A file with no end line w
 no digest, and whose header still carries the commit of the entry, is the incomplete run of
 section 12. An entry that is not such a line is no entry.
 
-A failing run does not vanish when its file is edited, cut or deleted: the three findings above
-and the incomplete run are carried everywhere a result is given. `verify`, `verify --story` and
-the tier gates print the ERROR (section 15.6), `machinery status` prints a `refused` line
-(section 14), `machinery proof` gives the number of refused files in place of counts (section
-13), and `machinery owed sync` prunes nothing (section 11.2). A file `machinery run` did not
+A failing run does not vanish when its file is edited, cut or deleted. A file `machinery run` did
+not produce and an incomplete run are refused whatever runs follow; a file the ledger bound that
+is gone or changed is refused until a complete run follows it, and is then a missing run that
+holds back what it may have failed until it is outweighed (below). While a file is refused, its
+finding is carried everywhere a result is given: `verify`, `verify --story` and the tier gates
+print the ERROR (section 15.6), `machinery status` prints a `refused` line (section 14),
+`machinery proof` gives the number of refused files in place of counts (section 13), and
+`machinery owed sync` prunes nothing (section 11.2). A file `machinery run` did not
 produce is cleared by deleting it; a run the ledger holds is never forgotten while its commit is
 valid for the current one, below.
 
@@ -2354,7 +2364,8 @@ valid for the current one, below.
 whose commit is valid for the current commit (section 10.1), and whose receipts file is gone or no
 longer matches what the entry bound: the digest of the finished file, or, for a run that never
 ended, a header of the entry's commit and no end line. These are the files the findings
-`changed after the run` and `recorded by machinery run and no longer present` name. Its
+`changed after the run`, `recorded by machinery run and no longer present` and
+`recorded by machinery run in an entry of unknown place` name. Its
 verdicts are unknown, and a fail may have been removed with it. `machinery run` deletes an entry
 only once its commit is no longer valid for the current one (step 2 of section 10): a commit that
 can change a verdict is what removes it, and nothing else. While the ledger holds a missing run
@@ -2364,20 +2375,24 @@ that is not outweighed (below), `verify`, `status` and `proof` print one line:
 ledger: <n> run(s) at a commit valid at HEAD have no receipts file that matches what machinery run recorded: <file>, ...; their verdicts are unknown, and a fail may have been removed: run the tests again at this commit through machinery run
 ```
 
-`<file>` the receipts files of the missing runs not outweighed, sorted, the first five and then
-`and <k> more`. `verify` prints it as a warn.
+`<file>` the receipts files of the missing runs not outweighed, a missing run of unknown place by
+the name of its file alone, sorted, the first five and then `and <k> more`. `verify` prints it as
+a warn.
 
 A missing run that no complete run `verify` uses (section 12) follows in ledger order, the order
 of the names of the receipts files, which begin with the UTC time each run started, is refused
 with its finding above, as before. Once a complete run follows every missing run, they are refused
 no more and hold back what they may have failed. The ledger records the commit of a run, where it
-was written and its platform, and nothing of its ids or claimants, so a missing run holds back
-every id: an id that the runs used prove is **run missing**, neither proven nor failed, while some
-missing run has fewer runs after it that pass the id (section 10.5) than the id needs. It needs 1
+was written, its platform and, once it ended, the ids each test failed (`failed`). A missing run
+with that record holds back the ids it failed, and only those: such an id that the runs used
+prove is **run missing**, neither proven nor failed, while fewer runs after the missing run pass it
+than it needs, a run counting only when it passes the id with every test that failed it there (the
+rule of section 10.5, "Which pass counts"). A missing run without the record, an entry written
+before entries held it or a run that never ended, holds back every id the runs used prove, and
+after it any complete run that passes the id counts: it names no test that must pass again. It needs 1
 without `evidence.settle`, the trust a fresh clone gives its first complete run, and with
 `evidence.settle` what a fail needs: the value, at least 3 for an id of a critical or vital area.
-Any complete run that passes the id counts: with no claimant to name, a missing run asks for no
-particular test. Without `evidence.platforms` a pass on any platform counts. With it, a missing run
+Without `evidence.platforms` a pass on any platform counts. With it, a missing run
 holds back its own platform: only passes on the platform its entry records count after it, and an
 entry that records none holds back every listed platform, each needing its passes. An `fv` id,
 which no run proves, is not held back. `verify` prints
@@ -4100,7 +4115,7 @@ An id the judgment per platform leaves not
 proven (section 10.4) prints as `<id> (<state>: <state> on <platform>[ (<n> of <m> claimants passed)], ...)`,
 with `, owed` after it when it is owed. When a receipts file is refused (section 10.2) or a run is incomplete
 (section 12), no count stands: the line is
-`result:   <n> receipts file(s) refused: delete them and run the tests through machinery run`
+`result:   <n> receipts file(s) refused: machinery verify names each and what to do`
 and the exit code is 1, whatever the other runs prove. `--post` posts that block as it is.
 
 An `adapter environment:` line follows the `command:` line of every adapter run, with the text
@@ -4118,10 +4133,11 @@ obligation that is not proven and has an adapter pass the policy does not let co
 `criteria` lists one line per selected obligation that has a receipt, sorted by id; an `fv` id
 prints as `<id> -> formal -> pass: <n> run(s), <n> mutation(s) detected`. The `pass` line of an
 id that a property of a vital area is over ends with ` (by test and model; proof awaited)`
-(section 23.2). The `pass` line of an id whose fails later passes outweigh (section 10.5) ends
-with ` (outweighed: <f> failing and <p> passing run(s): <outcome>, ...)`, the text of its
-`inconsistent` line, after the adapter part and before the words of a vital property, so that the
-proof shows the history its counts leave out. `not proven` lists the selected obligations that are partial, unproven or owed,
+(section 23.2). The line of an inconsistent id (section 10.5) ends with its history, the text of
+its `inconsistent` line, after the adapter part and before the words of a vital property, so that
+the proof shows what its counts leave out: the `pass` line of an id whose fails later passes
+outweigh with ` (outweighed: <f> failing and <p> passing run(s): <outcome>, ...)`, and the line of
+any other, a failed or a settling id, with ` (inconsistent: <f> failing and <p> passing run(s): <outcome>, ...)`. `not proven` lists the selected obligations that are partial, unproven or owed,
 every unproven assumption of a formal model that covers a selected id, and, for every vital area
 a selected id belongs to (the ids of the story, with `--story`), each of its proof obligations
 as `<pf id> (awaiting proof)` and each assumption whose evidence is owed as
