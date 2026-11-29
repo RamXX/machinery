@@ -736,6 +736,36 @@ func CommonDir(root string) (string, error) {
 	return filepath.Clean(d), nil
 }
 
+// WorktreeName returns the git directory of root's work tree relative to the
+// git common directory, as git names it: "." for the main work tree and
+// "worktrees/<name>" for a linked one (section 10.2). It names the work tree
+// by what moves with the repository, never by an absolute path: the two
+// directories are compared as files, so another letter case or a symlink on
+// the way to them changes nothing.
+func WorktreeName(root string) (string, error) {
+	out, err := run(root, "rev-parse", "--absolute-git-dir")
+	if err != nil {
+		return "", err
+	}
+	gitDir := filepath.Clean(strings.TrimSpace(out))
+	common, err := CommonDir(root)
+	if err != nil {
+		return "", err
+	}
+	gi, err := os.Stat(gitDir)
+	if err != nil {
+		return "", err
+	}
+	ci, err := os.Stat(common)
+	if err != nil {
+		return "", err
+	}
+	if os.SameFile(gi, ci) {
+		return ".", nil
+	}
+	return "worktrees/" + filepath.Base(gitDir), nil
+}
+
 // CountCommits returns how many commits are in a..b.
 func CountCommits(root, a, b string) (int, error) {
 	if err := revs(a, b); err != nil {

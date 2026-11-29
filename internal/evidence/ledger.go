@@ -6,7 +6,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
+	"strings"
 
 	"github.com/RamXX/machinery/v2/internal/gitx"
 	"github.com/RamXX/machinery/v2/internal/project"
@@ -17,9 +19,57 @@ import (
 // <git common dir>/machinery/runs/<receipts file name>.
 type ledgerEntry struct {
 	V      int    `json:"v"`
-	Commit string `json:"commit"`         // the commit the run was made at
-	Dir    string `json:"dir"`            // the receipts directory the file was written in, absolute
-	File   string `json:"file,omitempty"` // sha256 of the finished file; absent until the run ends
+	Commit string `json:"commit"` // the commit the run was made at
+	// where the receipts directory is, by names that move with the repository
+	// (section 10.2); all empty in an entry written before them, which has
+	// an absolute Dir that is never compared
+	Worktree string `json:"worktree,omitempty"`
+	Project  string `json:"project,omitempty"`
+	Receipts string `json:"receipts,omitempty"`
+	Dir      string `json:"dir,omitempty"`
+	Platform string `json:"platform,omitempty"` // the platform the header records
+	File     string `json:"file,omitempty"`     // sha256 of the finished file; absent until the run ends
+}
+
+// place is where a receipts directory is: the work tree by its git
+// directory relative to the common one, the project relative to the top of
+// its work tree, the receipts directory relative to the project.
+type place struct{ Worktree, Project, Receipts string }
+
+// placeOf returns the place of the receipts directory of a project.
+func placeOf(p *project.Project) (place, error) {
+	wt, err := gitx.WorktreeName(p.Root)
+	if err != nil {
+		return place{}, err
+	}
+	prefix, err := gitx.Prefix(p.Root)
+	if err != nil {
+		return place{}, err
+	}
+	proj := strings.TrimSuffix(prefix, "/")
+	if proj == "" {
+		proj = "."
+	}
+	return place{Worktree: wt, Project: proj, Receipts: path.Clean(filepath.ToSlash(Dir(p)))}, nil
+}
+
+// placed reports whether the entry records its place.
+func (e ledgerEntry) placed() bool { return e.Worktree != "" }
+
+// names reports whether the entry names the receipts directory at pl: by its
+// place, and always for an entry written before places, which cannot be
+// compared and is never dropped unseen (section 10.2).
+func (e ledgerEntry) names(pl place) bool {
+	return !e.placed() || (e.Worktree == pl.Worktree && e.Project == pl.Project && e.Receipts == pl.Receipts)
+}
+
+// newEntry is the entry of a run that starts at head on platform.
+func newEntry(p *project.Project, head, platform string) (ledgerEntry, error) {
+	pl, err := placeOf(p)
+	if err != nil {
+		return ledgerEntry{}, err
+	}
+	return ledgerEntry{Commit: head, Worktree: pl.Worktree, Project: pl.Project, Receipts: pl.Receipts, Platform: platform}, nil
 }
 
 // Binding states of a receipts file.
@@ -74,9 +124,6 @@ func finishEntry(p *project.Project, file string, e ledgerEntry) error {
 	return writeEntry(p, file, e)
 }
 
-// ledgerDir is how an entry names the receipts directory of this project.
-func ledgerDir(p *project.Project) string { return gitx.RealPath(p.Abs(Dir(p))) }
-
 // ledgerEntries reads every entry of the ledger, by receipts file name. A
 // file that is not an entry machinery run wrote is left out.
 func ledgerEntries(p *project.Project) (map[string]ledgerEntry, error) {
@@ -106,13 +153,17 @@ func ledgerEntries(p *project.Project) (map[string]ledgerEntry, error) {
 	return res, nil
 }
 
-// forgetGone removes the entries of this receipts directory whose file is no
-// longer there and whose commit is not valid for the head (step 2 of section
-// 10). An entry of a commit valid for it stays: a missing run (section 10.2).
+// forgetGone removes the entries that name this receipts directory by their
+// place, whose file is no longer there and whose commit is not valid for the
+// head (step 2 of section 10). An entry of a commit valid for it stays: a
+// missing run (section 10.2); one without a place is never removed.
 func forgetGone(p *project.Project, v *validity, entries map[string]ledgerEntry) error {
-	mine := ledgerDir(p)
+	mine, err := placeOf(p)
+	if err != nil {
+		return err
+	}
 	for name, e := range entries {
-		if e.Dir != mine {
+		if !e.placed() || !e.names(mine) {
 			continue
 		}
 		if _, err := os.Stat(filepath.Join(p.Abs(Dir(p)), name)); os.IsNotExist(err) && !v.valid(e.Commit) {

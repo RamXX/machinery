@@ -1,0 +1,82 @@
+# the ledger names a receipts directory by what moves with the repository, never by an absolute
+# path (section 10.2): reached through a symlink, copied with cp -R or moved with mv, the repository
+# still knows its deleted failing run. A path in another letter case, on a filesystem that ignores
+# case, is the same defect as the symlink and the move, which reproduce it on every filesystem
+mkdir repo
+cd repo
+fixture shop
+cp $WORK/suite.sh e2e/suite.sh
+cp $WORK/flaky.sh e2e/flaky.sh
+cp $WORK/rmlast.sh rmlast.sh
+exec machinery gen
+gitinit
+
+# a pass, then a fail, and the failing file deleted by hand
+exec machinery run -- sh e2e/suite.sh
+env FLAKY=fail
+exec mrun 1 run -- sh e2e/suite.sh
+env FLAKY=
+exec sh rmlast.sh
+exec mrun 1 verify
+stdout '^  ERROR  receipts: \.machinery/receipts/[^ ]+\.jsonl: recorded by machinery run and no longer present; run the tests again through machinery run$'
+
+# through a symlink
+cd $WORK
+symlink link -> repo
+cd $WORK/link
+exec mrun 1 verify
+stdout '^  ERROR  receipts: \.machinery/receipts/[^ ]+\.jsonl: recorded by machinery run and no longer present; run the tests again through machinery run$'
+stdout '^  warn   ledger: 1 run\(s\) at a commit valid at HEAD have no receipts file that matches what machinery run recorded: \.machinery/receipts/[^ ]+\.jsonl; their verdicts are unknown, and a fail may have been removed: run the tests again at this commit through machinery run$'
+
+# a copy with its .git holds the same ledger and judges as the original
+cd $WORK
+exec cp -R repo copy
+cd $WORK/copy
+exec mrun 1 verify
+stdout '^  ERROR  receipts: \.machinery/receipts/[^ ]+\.jsonl: recorded by machinery run and no longer present; run the tests again through machinery run$'
+stdout '^  warn   ledger: 1 run\(s\) at a commit valid at HEAD have no receipts file that matches what machinery run recorded: \.machinery/receipts/[^ ]+\.jsonl; their verdicts are unknown, and a fail may have been removed: run the tests again at this commit through machinery run$'
+
+# moved: the deleted run is still known, and a run after it that passes nothing holds back every id
+# the earlier pass proved: no id reads as proven with no pass after its fail
+cd $WORK
+rm link
+mv repo moved
+cd $WORK/moved
+exec mrun 1 verify
+stdout '^  ERROR  receipts: \.machinery/receipts/[^ ]+\.jsonl: recorded by machinery run and no longer present; run the tests again through machinery run$'
+exec machinery run -- true
+exec mrun 1 verify
+! stdout 'no longer present'
+stdout '^  warn   ledger: 1 run\(s\) at a commit valid at HEAD have no receipts file that matches what machinery run recorded: \.machinery/receipts/[^ ]+\.jsonl; their verdicts are unknown, and a fail may have been removed: run the tests again at this commit through machinery run$'
+stdout '^  ERROR  run missing: inv:customer-email-unique: 0 of 1 passes since the last missing run: run its tests again at this commit through machinery run$'
+stdout '^checked: 16 obligations, 0 proven, 1 partial, 14 run missing, 2 owed, 16 receipts$'
+
+# the suite again, in the moved repository: every id passes after the missing run, which is
+# outweighed and prints nothing
+exec machinery run -- sh e2e/suite.sh
+exec machinery verify
+! stdout 'ledger: '
+stdout '^passed$'
+
+-- flaky.sh --
+#!/bin/sh
+# machinery:verifies inv:customer-email-unique
+# A test whose stack does not always start: it fails while FLAKY is fail.
+set -eu
+[ -n "${MACHINERY_RECEIPTS:-}" ] || exit 0
+outcome=pass
+observed='a second customer with the same email refused'
+if [ "${FLAKY:-}" = fail ]; then outcome=fail observed='the stack did not start'; fi
+printf '{"v":1,"type":"receipt","id":"inv:customer-email-unique","outcome":"%s","test":"flaky.sh","observed":"%s"}\n' "$outcome" "$observed" >> "$MACHINERY_RECEIPTS"
+[ "$outcome" = pass ]
+-- suite.sh --
+#!/bin/sh
+# The project's suite: the fixture's emitter, then the test that fails on demand.
+set -eu
+sh e2e/orders.sh
+sh e2e/flaky.sh
+-- rmlast.sh --
+#!/bin/sh
+# Deletes the newest receipts file, as a hand would delete a failing run.
+set -eu
+rm "$(ls .machinery/receipts/*.jsonl | tail -n 1)"

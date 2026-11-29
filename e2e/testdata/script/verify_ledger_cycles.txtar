@@ -1,0 +1,77 @@
+# a developer who deletes the receipts directory before every run (section 10.2): each deleted run is
+# a missing run that the next complete run outweighs, so after each run the project is clean, with
+# no line that grows. Five cycles, without evidence.settle
+fixture shop
+exec machinery gen
+gitinit
+exec machinery run -- sh e2e/orders.sh
+
+# cycle 1
+rm .machinery/receipts
+exec machinery run -- sh e2e/orders.sh
+exec machinery verify
+! stdout 'ledger: '
+! stdout 'run missing'
+stdout '^checked: 16 obligations, 14 proven, 1 partial, 2 owed, 15 receipts$'
+stdout '^passed$'
+exec machinery status
+! stdout 'ledger: '
+! stdout 'run missing'
+
+# cycle 2
+rm .machinery/receipts
+exec machinery run -- sh e2e/orders.sh
+exec machinery verify
+! stdout 'ledger: '
+! stdout 'run missing'
+stdout '^checked: 16 obligations, 14 proven, 1 partial, 2 owed, 15 receipts$'
+stdout '^passed$'
+exec machinery status
+! stdout 'ledger: '
+! stdout 'run missing'
+
+# cycle 3
+rm .machinery/receipts
+exec machinery run -- sh e2e/orders.sh
+exec machinery verify
+! stdout 'ledger: '
+! stdout 'run missing'
+stdout '^checked: 16 obligations, 14 proven, 1 partial, 2 owed, 15 receipts$'
+stdout '^passed$'
+exec machinery status
+! stdout 'ledger: '
+! stdout 'run missing'
+
+# cycle 4
+rm .machinery/receipts
+exec machinery run -- sh e2e/orders.sh
+exec machinery verify
+! stdout 'ledger: '
+! stdout 'run missing'
+stdout '^checked: 16 obligations, 14 proven, 1 partial, 2 owed, 15 receipts$'
+stdout '^passed$'
+exec machinery status
+! stdout 'ledger: '
+! stdout 'run missing'
+
+# cycle 5
+rm .machinery/receipts
+exec machinery run -- sh e2e/orders.sh
+exec machinery verify
+! stdout 'ledger: '
+! stdout 'run missing'
+stdout '^checked: 16 obligations, 14 proven, 1 partial, 2 owed, 15 receipts$'
+stdout '^passed$'
+exec machinery status
+! stdout 'ledger: '
+! stdout 'run missing'
+
+# the entries stay, a few bytes each, until a commit voids them; none prints
+exec sh entries.sh
+stdout '^6$'
+
+-- entries.sh --
+#!/bin/sh
+# Prints how many entries the run ledger holds.
+set -eu
+ls .git/machinery/runs | wc -l | tr -d ' '

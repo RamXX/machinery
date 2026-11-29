@@ -1,0 +1,114 @@
+# with evidence.platforms a missing run holds back the platform its ledger entry records (section
+# 10.2): a deleted failing run on darwin/arm64 is not outweighed by passes on linux/amd64, and an
+# entry written before entries recorded a platform holds back every listed one. Two platforms on
+# one machine: each run really runs the suite, and MACHINERY_PLATFORM states its platform
+fixture shop
+cp platforms.yaml machinery.yaml
+cp suite.sh e2e/suite.sh
+cp flaky.sh e2e/flaky.sh
+exec machinery gen
+gitinit
+
+env MACHINERY_PLATFORM=darwin/arm64
+exec machinery run -- sh e2e/suite.sh
+env MACHINERY_PLATFORM=linux/amd64
+exec machinery run -- sh e2e/suite.sh
+exec machinery verify
+stdout '^passed$'
+
+# a failing run on darwin/arm64, deleted; the entry recorded its platform
+env MACHINERY_PLATFORM=darwin/arm64
+env FLAKY=fail
+exec mrun 1 run -- sh e2e/suite.sh
+env FLAKY=
+exec sh rmlast.sh
+exec sh entries.sh
+stdout '^2$'
+
+# a pass on linux/amd64 outweighs nothing on darwin/arm64
+env MACHINERY_PLATFORM=linux/amd64
+exec machinery run -- sh e2e/suite.sh
+exec mrun 1 verify
+stdout '^  ERROR  run missing: inv:customer-email-unique: 0 of 1 passes since the last missing run: '
+stdout '^  warn   ledger: 1 run\(s\) '
+
+# a pass on darwin/arm64 does
+env MACHINERY_PLATFORM=darwin/arm64
+exec machinery run -- sh e2e/suite.sh
+exec machinery verify
+! stdout 'run missing'
+! stdout 'ledger: '
+stdout '^passed$'
+
+# an entry without a platform, as entries were written before, holds back both platforms
+exec sh oldentry.sh
+env MACHINERY_PLATFORM=linux/amd64
+exec machinery run -- sh e2e/suite.sh
+exec mrun 1 verify
+stdout '^  ERROR  run missing: inv:customer-email-unique: 0 of 1 passes since the last missing run: '
+stdout '^  warn   ledger: 1 run\(s\) [^\n]*-0000000\.jsonl; '
+env MACHINERY_PLATFORM=darwin/arm64
+exec machinery run -- sh e2e/suite.sh
+exec machinery verify
+! stdout 'ledger: '
+stdout '^passed$'
+
+-- platforms.yaml --
+version: 2
+design:
+  models:
+    - design/model/shop.modelith.yaml
+  machines: design/machines
+  failure_modes: design/failure-modes.yaml
+contracts:
+  - kind: openapi
+    path: contracts/openapi.yaml
+trace:
+  code: ["internal/**/*.go"]
+  tests: ["e2e/**"]
+constraints:
+  layers:
+    - {name: domain, paths: ["internal/domain/**"]}
+    - {name: api, paths: ["internal/api/**"]}
+  size:
+    max_file_lines: 200
+    max_func_lines: 40
+waivers:
+  - {rule: action-event, id: "act:Order.place", reason: "creation enters the initial state Pending"}
+evidence:
+  platforms: [linux/amd64, darwin/arm64]
+-- entries.sh --
+#!/bin/sh
+# Prints how many ledger entries record the platform darwin/arm64.
+set -eu
+grep -l '"platform":"darwin/arm64"' .git/machinery/runs/* | wc -l | tr -d ' '
+-- oldentry.sh --
+#!/bin/sh
+# Writes a ledger entry as machinery wrote them before entries named their place and platform: an
+# absolute receipts directory, and a run whose file is gone. Its name starts at the current time.
+set -eu
+sleep 1
+name="$(date -u +%Y%m%dT%H%M%S).000Z-0000000.jsonl"
+printf '{"v":1,"commit":"%s","dir":"/elsewhere/.machinery/receipts","file":"%s"}\n' "$(git rev-parse HEAD)" "0000000000000000000000000000000000000000000000000000000000000000" > ".git/machinery/runs/$name"
+-- flaky.sh --
+#!/bin/sh
+# machinery:verifies inv:customer-email-unique
+# A test whose stack does not always start: it fails while FLAKY is fail.
+set -eu
+[ -n "${MACHINERY_RECEIPTS:-}" ] || exit 0
+outcome=pass
+observed='a second customer with the same email refused'
+if [ "${FLAKY:-}" = fail ]; then outcome=fail observed='the stack did not start'; fi
+printf '{"v":1,"type":"receipt","id":"inv:customer-email-unique","outcome":"%s","test":"flaky.sh","observed":"%s"}\n' "$outcome" "$observed" >> "$MACHINERY_RECEIPTS"
+[ "$outcome" = pass ]
+-- suite.sh --
+#!/bin/sh
+# The project's suite: the fixture's emitter, then the test that fails on demand.
+set -eu
+sh e2e/orders.sh
+sh e2e/flaky.sh
+-- rmlast.sh --
+#!/bin/sh
+# Deletes the newest receipts file, as a hand would delete a failing run.
+set -eu
+rm "$(ls .machinery/receipts/*.jsonl | tail -n 1)"

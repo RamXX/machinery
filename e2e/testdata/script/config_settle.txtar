@@ -1,4 +1,5 @@
-# evidence.settle: an integer of at least 1; without the key a fail stands (sections 2 and 10.5)
+# evidence.settle: an integer of at least 1, in the YAML sense; without the key a fail stands
+# (sections 2 and 10.5)
 fixture shop
 exec machinery gen
 gitinit
@@ -9,14 +10,30 @@ stdout '^evidence:\n  settle: 1\n'
 exec machinery status
 stdout '^obligations: 16 '
 
-# 0 and a negative count are config errors that say what the key counts and how to have none
+# 0, a negative count, a number with a fraction, a string and a boolean are config errors that say
+# what the key counts and how to have none
 cp zero.yaml machinery.yaml
 exec mrun 2 status
-stderr '^config: evidence\.settle must be at least 1, got 0: it counts the passing runs after a fail that outweigh it; leave the key out for a fail that stands$'
+stderr '^config: evidence\.settle must be an integer of at least 1, got 0: it counts the passing runs after a fail that outweigh it; leave the key out for a fail that stands$'
 ! stdout .
 cp negative.yaml machinery.yaml
 exec mrun 2 verify
-stderr '^config: evidence\.settle must be at least 1, got -3: '
+stderr '^config: evidence\.settle must be an integer of at least 1, got -3: '
+cp half.yaml machinery.yaml
+exec mrun 2 status
+stderr '^config: evidence\.settle must be an integer of at least 1, got 2\.5: it counts the passing runs after a fail that outweigh it; leave the key out for a fail that stands$'
+cp almost.yaml machinery.yaml
+exec mrun 2 status
+stderr '^config: evidence\.settle must be an integer of at least 1, got 1\.9: '
+cp small.yaml machinery.yaml
+exec mrun 2 status
+stderr '^config: evidence\.settle must be an integer of at least 1, got 0\.5: '
+cp string.yaml machinery.yaml
+exec mrun 2 status
+stderr '^config: evidence\.settle must be an integer of at least 1, got "two": '
+cp bool.yaml machinery.yaml
+exec mrun 2 status
+stderr '^config: evidence\.settle must be an integer of at least 1, got true: '
 
 -- one.yaml --
 version: 2
@@ -90,3 +107,123 @@ waivers:
   - {rule: action-event, id: "act:Order.place", reason: "creation enters the initial state Pending"}
 evidence:
   settle: -3
+-- half.yaml --
+version: 2
+design:
+  models:
+    - design/model/shop.modelith.yaml
+  machines: design/machines
+  failure_modes: design/failure-modes.yaml
+contracts:
+  - kind: openapi
+    path: contracts/openapi.yaml
+trace:
+  code: ["internal/**/*.go"]
+  tests: ["e2e/**"]
+constraints:
+  layers:
+    - {name: domain, paths: ["internal/domain/**"]}
+    - {name: api, paths: ["internal/api/**"]}
+  size:
+    max_file_lines: 200
+    max_func_lines: 40
+waivers:
+  - {rule: action-event, id: "act:Order.place", reason: "creation enters the initial state Pending"}
+evidence:
+  settle: 2.5
+-- almost.yaml --
+version: 2
+design:
+  models:
+    - design/model/shop.modelith.yaml
+  machines: design/machines
+  failure_modes: design/failure-modes.yaml
+contracts:
+  - kind: openapi
+    path: contracts/openapi.yaml
+trace:
+  code: ["internal/**/*.go"]
+  tests: ["e2e/**"]
+constraints:
+  layers:
+    - {name: domain, paths: ["internal/domain/**"]}
+    - {name: api, paths: ["internal/api/**"]}
+  size:
+    max_file_lines: 200
+    max_func_lines: 40
+waivers:
+  - {rule: action-event, id: "act:Order.place", reason: "creation enters the initial state Pending"}
+evidence:
+  settle: 1.9
+-- small.yaml --
+version: 2
+design:
+  models:
+    - design/model/shop.modelith.yaml
+  machines: design/machines
+  failure_modes: design/failure-modes.yaml
+contracts:
+  - kind: openapi
+    path: contracts/openapi.yaml
+trace:
+  code: ["internal/**/*.go"]
+  tests: ["e2e/**"]
+constraints:
+  layers:
+    - {name: domain, paths: ["internal/domain/**"]}
+    - {name: api, paths: ["internal/api/**"]}
+  size:
+    max_file_lines: 200
+    max_func_lines: 40
+waivers:
+  - {rule: action-event, id: "act:Order.place", reason: "creation enters the initial state Pending"}
+evidence:
+  settle: 0.5
+-- string.yaml --
+version: 2
+design:
+  models:
+    - design/model/shop.modelith.yaml
+  machines: design/machines
+  failure_modes: design/failure-modes.yaml
+contracts:
+  - kind: openapi
+    path: contracts/openapi.yaml
+trace:
+  code: ["internal/**/*.go"]
+  tests: ["e2e/**"]
+constraints:
+  layers:
+    - {name: domain, paths: ["internal/domain/**"]}
+    - {name: api, paths: ["internal/api/**"]}
+  size:
+    max_file_lines: 200
+    max_func_lines: 40
+waivers:
+  - {rule: action-event, id: "act:Order.place", reason: "creation enters the initial state Pending"}
+evidence:
+  settle: two
+-- bool.yaml --
+version: 2
+design:
+  models:
+    - design/model/shop.modelith.yaml
+  machines: design/machines
+  failure_modes: design/failure-modes.yaml
+contracts:
+  - kind: openapi
+    path: contracts/openapi.yaml
+trace:
+  code: ["internal/**/*.go"]
+  tests: ["e2e/**"]
+constraints:
+  layers:
+    - {name: domain, paths: ["internal/domain/**"]}
+    - {name: api, paths: ["internal/api/**"]}
+  size:
+    max_file_lines: 200
+    max_func_lines: 40
+waivers:
+  - {rule: action-event, id: "act:Order.place", reason: "creation enters the initial state Pending"}
+evidence:
+  settle: true

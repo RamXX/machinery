@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"unicode"
 
@@ -426,7 +427,7 @@ type Evidence struct {
 	Platforms *[]string `yaml:"platforms,omitempty"`
 	// Settle is the number of passing runs after a fail at the commit that
 	// outweigh it (section 10.5); nil when the key is absent: a fail stands
-	Settle  *int     `yaml:"settle,omitempty"`
+	Settle  *Count   `yaml:"settle,omitempty"`
 	Adapter *Adapter `yaml:"adapter,omitempty"`
 }
 
@@ -657,10 +658,43 @@ func (c *Config) AdapterExcused() []AdapterExcused {
 // the commit that outweigh it (section 10.5); 0 when the key is absent, and a
 // fail stands.
 func (c *Config) EvidenceSettle() int {
-	if c.Evidence == nil || c.Evidence.Settle == nil {
+	if c.Evidence == nil || c.Evidence.Settle == nil || !c.Evidence.Settle.Int {
 		return 0
 	}
-	return *c.Evidence.Settle
+	return c.Evidence.Settle.N
+}
+
+// Count is a count written in machinery.yaml, kept as written so that a value
+// that is not a YAML integer is a config error with its remedy rather than a
+// YAML error (section 2, evidence.settle).
+type Count struct {
+	N   int
+	Int bool   // the value is a YAML integer
+	Raw string // the value as written, a string in double quotes
+}
+
+// UnmarshalYAML keeps the value as written, whatever its kind.
+func (c *Count) UnmarshalYAML(n *yaml.Node) error {
+	switch {
+	case n.Kind != yaml.ScalarNode:
+		c.Raw = map[yaml.Kind]string{yaml.SequenceNode: "a list", yaml.MappingNode: "a mapping"}[n.Kind]
+	case n.ShortTag() == "!!str":
+		c.Raw = strconv.Quote(n.Value)
+	default:
+		c.Raw = n.Value
+	}
+	if n.Kind == yaml.ScalarNode && n.ShortTag() == "!!int" && n.Decode(&c.N) == nil {
+		c.Int = true
+	}
+	return nil
+}
+
+// MarshalYAML writes the count back as it was read.
+func (c Count) MarshalYAML() (any, error) {
+	if c.Int {
+		return c.N, nil
+	}
+	return c.Raw, nil
 }
 
 // EvidenceExempt returns the globs of evidence.exempt.
@@ -695,8 +729,8 @@ func (c *Config) validateEvidence() error {
 	if err := c.validatePlatforms(); err != nil {
 		return err
 	}
-	if n := c.Evidence.Settle; n != nil && *n < 1 {
-		return Errf("evidence.settle must be at least 1, got %d: it counts the passing runs after a fail that outweigh it; leave the key out for a fail that stands", *n)
+	if n := c.Evidence.Settle; n != nil && (!n.Int || n.N < 1) {
+		return Errf("evidence.settle must be an integer of at least 1, got %s: it counts the passing runs after a fail that outweigh it; leave the key out for a fail that stands", n.Raw)
 	}
 	if c.Evidence.Adapter == nil {
 		return nil

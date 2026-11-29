@@ -46,12 +46,12 @@ stdout -count=3 '^  ERROR  receipts: \.machinery/receipts/[^ ]+\.jsonl: recorded
 stdout '^failed: 4 finding\(s\)$'
 
 # a run that exits non-zero is complete: a warning, and its receipts count. It follows the missing
-# runs, so they are refused no more and the ledger line names them
+# runs and passes every id they held back, so they are outweighed and print nothing
 rm .machinery/receipts
 exec mrun 3 run -- sh -c 'sh e2e/orders.sh; exit 3'
 exec machinery verify
 ! stdout 'no longer present'
-stdout '^  warn   ledger: 3 run\(s\) at a commit valid at HEAD '
+! stdout 'ledger'
 stdout '^  warn   run exited 3: \.machinery/receipts/[0-9]{8}T[0-9]{6}\.[0-9]{3}Z-[0-9a-f]{7}\.jsonl$'
 stdout '^checked: 16 obligations, 14 proven, 1 partial, 2 owed, 15 receipts$'
 stdout '^passed$'

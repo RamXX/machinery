@@ -8,15 +8,16 @@ import (
 )
 
 // RunMissing is the state of an id that a missing run holds back (section
-// 10.2): the runs used would prove it, and fewer runs after the latest
-// missing run pass it than it needs. Neither proven nor failed.
+// 10.2): the runs used would prove it, and some missing run has fewer runs
+// after it that pass the id than it needs. Neither proven nor failed.
 const RunMissing = "run missing"
 
-// MissingRemedy follows the line of a run missing id (section 10.2).
+// MissingRemedy follows the lines of a missing run and of a run missing id
+// (section 10.2).
 const MissingRemedy = "run its tests again at this commit through machinery run"
 
-// Hold is a run missing id: K passing runs after the latest missing run, of
-// the N it needs.
+// Hold is a run missing id: K passing runs after a missing run, the fewest
+// over the missing runs and their platforms, of the N it needs.
 type Hold struct{ K, N int }
 
 // Text is "<k> of <n> passes since the last missing run".
@@ -29,23 +30,24 @@ func (h Hold) Finding(id string) string {
 	return fmt.Sprintf("run missing: %s: %s: %s", id, h.Text(), MissingRemedy)
 }
 
-// missingRun is a ledger entry of this receipts directory, of a commit valid
-// for the current one, whose file is gone or no longer matches what the
-// entry bound (section 10.2).
-type missingRun struct{ Rel, State string }
+// missingRun is an entry that names this receipts directory, of a commit
+// valid for the current one, whose file is gone or no longer matches what the
+// entry bound (section 10.2), with the platform the entry records ("" in an
+// entry written before entries recorded it).
+type missingRun struct{ Rel, State, Platform string }
 
-// LedgerLine returns the line that names the missing runs, and false when
-// the ledger holds none (section 10.2).
+// LedgerLine returns the line that names the missing runs that are not
+// outweighed, and false when none is left (section 10.2).
 func (e *Evaluation) LedgerLine() (string, bool) {
 	if len(e.missing) == 0 {
 		return "", false
 	}
-	return fmt.Sprintf("ledger: %d run(s) at a commit valid at HEAD have no receipts file that matches what machinery run recorded: %s; their verdicts are unknown, and a fail may have been removed",
-		len(e.missing), NameList(e.missing)), true
+	return fmt.Sprintf("ledger: %d run(s) at a commit valid at HEAD have no receipts file that matches what machinery run recorded: %s; their verdicts are unknown, and a fail may have been removed: %s",
+		len(e.missing), NameList(e.missing), "run the tests again at this commit through machinery run"), true
 }
 
-// Held returns how many passes a run missing id has after the latest
-// missing run, of how many it needs.
+// Held returns how many passes a run missing id has after a missing run, of
+// how many it needs.
 func (e *Evaluation) Held(id string) (Hold, bool) {
 	h, ok := e.holds[id]
 	return h, ok && e.states[id] == RunMissing
@@ -72,22 +74,43 @@ func (e *Evaluation) RunMissingIDs() []string {
 	return res
 }
 
-// holdBack applies the latest missing run that a complete run follows
-// (section 10.2): the ledger records nothing of its ids, so every id the
-// judgment proves, but an fv id, needs passing runs after it: 1 without
+// groupsOf returns the platforms a missing run holds back: with
+// evidence.platforms the one its entry records, or every listed one when it
+// records none; without, the one group every run is in.
+func groupsOf(p *project.Project, m missingRun) []string {
+	listed := p.Cfg.EvidencePlatforms()
+	switch {
+	case len(listed) == 0:
+		return []string{""}
+	case m.Platform == "":
+		return listed
+	}
+	return []string{m.Platform}
+}
+
+// holdBack applies the missing runs (section 10.2). holding are those a
+// complete run follows, nil while one is refused. The ledger records nothing
+// of the ids of a run, so every id the judgment proves, but an fv id, needs
+// passing runs after each of them on the platforms it holds back: 1 without
 // evidence.settle, the trust a fresh clone gives its first run, and with it
-// what a fail needs (at least SettleFloor in a critical or vital area).
-// after is the receipts file of that missing run; vs the verdict of every
-// run on every id.
-func (e *Evaluation) holdBack(p *project.Project, d *design.Design, after string, vs map[string][]runVerdict) {
+// what a fail needs (at least SettleFloor in a critical or vital area). Any
+// complete run that passes the id counts: a missing run names no claimant. A
+// missing run that holds back no id is outweighed and leaves the ledger line;
+// every other one stays in it.
+func (e *Evaluation) holdBack(p *project.Project, d *design.Design, missing, holding []missingRun, vs map[string][]runVerdict) {
 	e.holds = map[string]Hold{}
-	if after == "" {
-		return
+	holds := map[string]bool{} // the missing runs that hold back an id
+	listed := len(p.Cfg.EvidencePlatforms()) > 0
+	group := map[string]string{}
+	for _, r := range e.Runs {
+		if listed {
+			group[r.File] = platformOf(r)
+		}
 	}
 	settle := p.Cfg.EvidenceSettle()
 	for i := range d.Obligations {
 		o := &d.Obligations[i]
-		if o.Kind == "fv" || e.states[o.ID] != Proven {
+		if len(holding) == 0 || o.Kind == "fv" || e.states[o.ID] != Proven {
 			continue
 		}
 		need := 1
@@ -97,16 +120,32 @@ func (e *Evaluation) holdBack(p *project.Project, d *design.Design, after string
 				need = max(need, SettleFloor)
 			}
 		}
-		k := 0
-		for _, rv := range vs[o.ID] {
-			if !rv.Fail && rv.File > after {
-				k++
+		least := need
+		for _, m := range holding {
+			for _, g := range groupsOf(p, m) {
+				k := 0
+				for _, rv := range vs[o.ID] {
+					if !rv.Fail && rv.File > m.Rel && group[rv.File] == g {
+						k++
+					}
+				}
+				if k < need {
+					holds[m.Rel] = true
+					least = min(least, k)
+				}
 			}
 		}
-		if k < need {
+		if least < need {
 			e.states[o.ID] = RunMissing
-			e.holds[o.ID] = Hold{K: k, N: need}
+			e.holds[o.ID] = Hold{K: least, N: need}
 			delete(e.excusedOK, o.ID)
+		}
+	}
+	// the ledger line names what is not outweighed: every missing run while
+	// one is refused, else those that hold back an id
+	for _, m := range missing {
+		if len(holding) < len(missing) || holds[m.Rel] {
+			e.missing = append(e.missing, m.Rel)
 		}
 	}
 }

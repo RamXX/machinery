@@ -88,6 +88,7 @@ type Evaluation struct {
 	// and another passes, with the outcomes of their runs (section 10.5)
 	settling     map[string]Settle
 	inconsistent map[string]Flips
+	outweighed   map[string]bool
 	// missing: the missing runs, sorted; holds: the ids they hold back
 	// (section 10.2)
 	missing []string
@@ -191,7 +192,7 @@ func Evaluate(p *project.Project, d *design.Design, allowDirty bool) (*Evaluatio
 			refuse(rel, state, "delete the file and run the tests through machinery run")
 			continue
 		case changed:
-			missing = append(missing, missingRun{Rel: rel, State: changed})
+			missing = append(missing, missingRun{Rel: rel, State: changed, Platform: entries[path.Base(rel)].Platform})
 			continue
 		}
 		for _, pr := range fd.Problems {
@@ -234,10 +235,15 @@ func Evaluate(p *project.Project, d *design.Design, allowDirty bool) (*Evaluatio
 	if len(ev.Runs) > 0 { // where the runs were made: a record (section 10.4)
 		add(report.Warn, "%s", ev.PlatformsLine())
 	}
-	// a run the ledger holds for this directory and commit whose file is gone
+	// a run the ledger holds for this directory and commit whose file is gone;
+	// an entry without a place cannot be compared and is never dropped unseen
+	mine, err := placeOf(p)
+	if err != nil {
+		return nil, err
+	}
 	for name, e := range entries {
-		if !present[name] && e.Dir == ledgerDir(p) && v.valid(e.Commit) {
-			missing = append(missing, missingRun{Rel: Dir(p) + "/" + name, State: gone})
+		if !present[name] && e.names(mine) && v.valid(e.Commit) {
+			missing = append(missing, missingRun{Rel: Dir(p) + "/" + name, State: gone, Platform: e.Platform})
 		}
 	}
 	if v.err != nil { // a git failure decides nothing (section 10.1)
@@ -246,25 +252,23 @@ func Evaluate(p *project.Project, d *design.Design, allowDirty bool) (*Evaluatio
 	// section 10.2: a missing run that no complete run used follows is
 	// refused; the latest that one follows holds the ids back
 	sort.Slice(missing, func(i, j int) bool { return missing[i].Rel < missing[j].Rel })
-	lastRun, holdAfter := "", ""
+	lastRun := ""
 	for _, r := range ev.Runs {
 		lastRun = max(lastRun, r.File)
 	}
+	var holding []missingRun // those a complete run follows, while none is refused
 	for _, m := range missing {
-		ev.missing = append(ev.missing, m.Rel)
 		switch {
 		case m.Rel < lastRun:
+			holding = append(holding, m)
 		case m.State == changed:
 			refuse(m.Rel, changed, "delete the file and run the tests again through machinery run")
 		default:
 			refuse(m.Rel, gone, "run the tests again through machinery run")
 		}
 	}
-	if n := len(missing); n > 0 && missing[n-1].Rel < lastRun {
-		holdAfter = missing[n-1].Rel // the latest, once a complete run follows it
-	}
-	if line, ok := ev.LedgerLine(); ok {
-		add(report.Warn, "%s", line)
+	if len(holding) < len(missing) {
+		holding = nil // a refused one blocks every id already
 	}
 	if dirtyUsed {
 		add(report.Warn, "dirty evidence: not valid for acceptance")
@@ -298,7 +302,7 @@ func Evaluate(p *project.Project, d *design.Design, allowDirty bool) (*Evaluatio
 	all := judgeRuns(p, d, cl, cs, claimed, ev.Runs)
 	ev.states, ev.receipts = all.states, all.receipts
 	ev.partly, ev.excusedOK, ev.noClaimant = all.partly, all.excusedOK, all.noClaimant
-	ev.settling, ev.inconsistent = all.settling, all.inconsistent
+	ev.settling, ev.inconsistent, ev.outweighed = all.settling, all.inconsistent, all.outweighed
 	for _, msg := range all.bySet {
 		add(report.Warn, "%s", msg)
 	}
@@ -314,7 +318,10 @@ func Evaluate(p *project.Project, d *design.Design, allowDirty bool) (*Evaluatio
 			add(report.Warn, "adapter: %s not counted: a test that names it passed (%s granularity); %s", id, n.Granularity, n.Why)
 		}
 	}
-	ev.holdBack(p, d, holdAfter, all.verdicts) // section 10.2
+	ev.holdBack(p, d, missing, holding, all.verdicts) // section 10.2
+	if line, ok := ev.LedgerLine(); ok {
+		add(report.Warn, "%s", line)
+	}
 	if ev.HasEvidence {
 		ev.Findings = append(ev.Findings, all.findings...)
 	}
@@ -414,6 +421,7 @@ type verdict struct {
 	held       map[string]NotCounted
 	// settling and inconsistent (section 10.5)
 	settling     map[string]Settle
+	outweighed   map[string]bool // ids whose fails later passes outweigh
 	inconsistent map[string]Flips
 	verdicts     map[string][]runVerdict // what each run says of each id
 	findings     []report.Finding        // those of the receipts themselves
@@ -437,8 +445,8 @@ func judgeRuns(p *project.Project, d *design.Design, cl *claims, cs *claimants, 
 	}
 	counted, held := admitted(p, d, claimed)
 	// section 10.5: the runs that disagree, and the fails later passes outweigh
-	vs := runVerdicts(d, counted)
-	drop, settling := settle(p, d, runs, vs)
+	vs := runVerdicts(d, cl, counted)
+	drop, settling, outweighed := settle(p, d, runs, vs)
 	if drop != nil {
 		counted, passes = without(counted, drop), without(passes, drop)
 	}
@@ -448,7 +456,7 @@ func judgeRuns(p *project.Project, d *design.Design, cl *claims, cs *claimants, 
 	}
 	v := &verdict{states: j.States, receipts: j.Receipts, held: held, findings: j.Findings,
 		partly: map[string]Partly{}, excusedOK: map[string]int{}, noClaimant: map[string]int{},
-		settling: settling, inconsistent: inconsistent(vs), verdicts: vs}
+		settling: settling, outweighed: outweighed, inconsistent: inconsistent(vs), verdicts: vs}
 	if cs == nil || (len(passes) == 0 && len(p.Cfg.AdapterExcused()) == 0) {
 		return v
 	}

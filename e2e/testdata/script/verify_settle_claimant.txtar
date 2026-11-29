@@ -1,0 +1,99 @@
+# which pass counts after a fail (section 10.5): only a run in which every claimant that failed the
+# id passed again. inv:customer-email-unique has two claimants, orders.sh and flaky.sh; flaky.sh
+# fails, and a run of orders.sh alone outweighs nothing, even with evidence.settle 1. The suite
+# runs for real; its test fails on demand
+fixture shop
+cp settle.yaml machinery.yaml
+cp suite.sh e2e/suite.sh
+cp flaky.sh e2e/flaky.sh
+cp both.sh e2e/both.sh
+exec machinery gen
+gitinit
+
+exec machinery run -- sh e2e/suite.sh
+env FLAKY=fail
+exec mrun 1 run -- sh e2e/suite.sh
+env FLAKY=
+
+# a pass of the other claimant: the one that failed did not run again, so the id stays failed
+exec machinery run -- sh e2e/orders.sh
+exec mrun 1 verify
+stdout '^  ERROR  failed: inv:customer-email-unique \(flaky\.sh\)$'
+! stdout 'settling'
+stdout '^  warn   inconsistent: inv:customer-email-unique: 1 failing and 2 passing run\(s\): pass, fail, pass$'
+
+# the claimant that failed passes: the fail is outweighed, and the proof shows the history its
+# counts leave out
+exec machinery run -- sh e2e/flaky.sh
+exec machinery verify
+! stdout 'failed: inv'
+stdout '^passed$'
+exec machinery proof --ids inv:customer-email-unique
+stdout '^  inv:customer-email-unique -> (orders|flaky)\.sh -> pass: [^\n]* \(outweighed: 1 failing and 3 passing run\(s\): pass, fail, pass, pass\)$'
+
+# fails of two claimants: a run must pass both before it counts
+rm .machinery/receipts
+exec machinery run -- sh e2e/suite.sh
+env FLAKY=fail
+exec mrun 1 run -- sh e2e/flaky.sh
+exec mrun 1 run -- sh e2e/both.sh
+env FLAKY=
+exec machinery run -- sh e2e/flaky.sh
+exec mrun 1 verify
+stdout '^  ERROR  failed: inv:customer-email-unique \('
+exec machinery run -- sh e2e/suite.sh
+exec machinery verify
+stdout '^passed$'
+
+-- settle.yaml --
+version: 2
+design:
+  models:
+    - design/model/shop.modelith.yaml
+  machines: design/machines
+  failure_modes: design/failure-modes.yaml
+contracts:
+  - kind: openapi
+    path: contracts/openapi.yaml
+trace:
+  code: ["internal/**/*.go"]
+  tests: ["e2e/**"]
+constraints:
+  layers:
+    - {name: domain, paths: ["internal/domain/**"]}
+    - {name: api, paths: ["internal/api/**"]}
+  size:
+    max_file_lines: 200
+    max_func_lines: 40
+waivers:
+  - {rule: action-event, id: "act:Order.place", reason: "creation enters the initial state Pending"}
+evidence:
+  settle: 1
+-- both.sh --
+#!/bin/sh
+# Both claimants of inv:customer-email-unique fail: orders.sh, then flaky.sh.
+set -eu
+printf '{"v":1,"type":"receipt","id":"inv:customer-email-unique","outcome":"fail","test":"orders.sh","observed":"the stack did not start"}\n' >> "$MACHINERY_RECEIPTS"
+sh e2e/flaky.sh
+-- flaky.sh --
+#!/bin/sh
+# machinery:verifies inv:customer-email-unique
+# A test whose stack does not always start: it fails while FLAKY is fail.
+set -eu
+[ -n "${MACHINERY_RECEIPTS:-}" ] || exit 0
+outcome=pass
+observed='a second customer with the same email refused'
+if [ "${FLAKY:-}" = fail ]; then outcome=fail observed='the stack did not start'; fi
+printf '{"v":1,"type":"receipt","id":"inv:customer-email-unique","outcome":"%s","test":"flaky.sh","observed":"%s"}\n' "$outcome" "$observed" >> "$MACHINERY_RECEIPTS"
+[ "$outcome" = pass ]
+-- suite.sh --
+#!/bin/sh
+# The project's suite: the fixture's emitter, then the test that fails on demand.
+set -eu
+sh e2e/orders.sh
+sh e2e/flaky.sh
+-- rmlast.sh --
+#!/bin/sh
+# Deletes the newest receipts file, as a hand would delete a failing run.
+set -eu
+rm "$(ls .machinery/receipts/*.jsonl | tail -n 1)"

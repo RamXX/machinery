@@ -52,10 +52,30 @@ func (fl Flips) Text() string {
 	return fmt.Sprintf("%d failing and %d passing run(s): %s", fails, len(fl)-fails, strings.Join(words, ", "))
 }
 
-// runVerdict is what one run says of one id: it fails it or it passes it.
+// runVerdict is what one run says of one id: it fails it or it passes it,
+// with the claimants that failed it, or that passed it (section 10.5).
 type runVerdict struct {
-	File string
-	Fail bool
+	File   string
+	Fail   bool
+	Failed []string
+	Passed map[string]bool
+}
+
+// claimantKey names the claimant a receipt is of: the test it names, its file
+// resolved as the claim rule resolves it (section 10.2) and the name after
+// "::"; as written when the file cannot be resolved.
+func claimantKey(cl *claims, r Receipt) string {
+	if r.Source == SourceAdapter {
+		return claimantOf(r).String()
+	}
+	file, name, has := strings.Cut(r.Test, "::")
+	if resolved := cl.fileOf(r.Test); resolved != "" {
+		file = resolved
+	}
+	if has {
+		return file + "::" + name
+	}
+	return file
 }
 
 // runVerdicts returns, for every obligation that some run fails or passes,
@@ -63,7 +83,7 @@ type runVerdict struct {
 // what it says: a run fails an id when its receipts of the id, judged alone,
 // fail it, and passes it when they prove it or leave it partial (section
 // 10.5). A run with only skips of the id says nothing of it.
-func runVerdicts(d *design.Design, recs []Receipt) map[string][]runVerdict {
+func runVerdicts(d *design.Design, cl *claims, recs []Receipt) map[string][]runVerdict {
 	byID := map[string]map[string][]Receipt{}
 	for _, r := range recs {
 		if o := d.Obligation(r.ID); o == nil || o.Kind == "fv" {
@@ -83,17 +103,29 @@ func runVerdicts(d *design.Design, recs []Receipt) map[string][]runVerdict {
 	for id, files := range byID {
 		o := d.Obligation(id)
 		for _, file := range sortedKeys(files) {
+			rs := files[file]
 			var st string
 			if o.Kind == "cx" {
-				st = judgeCX(id, expect[id], files[file], quiet)
+				st = judgeCX(id, expect[id], rs, quiet)
 			} else {
-				st = judgeReceipts(*o, files[file], quiet)
+				st = judgeReceipts(*o, rs, quiet)
+			}
+			rv := runVerdict{File: file, Passed: map[string]bool{}}
+			for _, r := range rs {
+				failing := r.Outcome == Fail || (o.Kind == "cx" && r.Replay != "" && (expect[id] == Undetermined || r.Replay != expect[id]))
+				switch {
+				case failing:
+					rv.Failed = append(rv.Failed, claimantKey(cl, r))
+				case r.Outcome == Pass:
+					rv.Passed[claimantKey(cl, r)] = true
+				}
 			}
 			switch st {
 			case Failed:
-				res[id] = append(res[id], runVerdict{File: file, Fail: true})
+				rv.Fail = true
+				res[id] = append(res[id], rv)
 			case Proven, Partial:
-				res[id] = append(res[id], runVerdict{File: file})
+				res[id] = append(res[id], rv)
 			}
 		}
 	}
@@ -122,16 +154,19 @@ func inconsistent(vs map[string][]runVerdict) map[string]Flips {
 
 // settle applies evidence.settle (section 10.5). For an id that a run fails,
 // the runs of each group, the platform of the run with evidence.platforms and
-// one group without, are read in ledger order. When a group has a fail that
-// no pass follows, nothing is dropped and the judgment fails the id.
-// Otherwise the receipts of each group up to its last fail are dropped, and
-// the id is settling when a group has fewer passes after its last fail than
-// the id needs: evidence.settle, at least SettleFloor for an id of a critical
-// or vital area. Without evidence.settle a fail stands: drop is nil.
-func settle(p *project.Project, d *design.Design, runs []RunInfo, vs map[string][]runVerdict) (drop func(Receipt) bool, settling map[string]Settle) {
+// one group without, are read in ledger order. A fail adds the claimants that
+// failed to those the id owes and starts the count again; a passing run
+// counts only when it passes every claimant the id owes, and once the count
+// reaches what the id needs (evidence.settle, at least SettleFloor for an id
+// of a critical or vital area) the id has settled and owes nothing. When a
+// group ends owing with no run counted, nothing is dropped and the judgment
+// fails the id. Otherwise the receipts of each group up to its last fail are
+// dropped, and the id is settling while a group still owes, else outweighed.
+// Without evidence.settle a fail stands: drop is nil.
+func settle(p *project.Project, d *design.Design, runs []RunInfo, vs map[string][]runVerdict) (drop func(Receipt) bool, settling map[string]Settle, outweighed map[string]bool) {
 	n := p.Cfg.EvidenceSettle()
 	if n == 0 {
-		return nil, nil
+		return nil, nil, nil
 	}
 	group := map[string]string{} // receipts file -> its group
 	if len(p.Cfg.EvidencePlatforms()) > 0 {
@@ -139,43 +174,78 @@ func settle(p *project.Project, d *design.Design, runs []RunInfo, vs map[string]
 			group[r.File] = platformOf(r)
 		}
 	}
-	settling = map[string]Settle{}
+	type count struct {
+		owed    map[string]bool // the claimants that failed since the id last settled
+		k       int
+		pending bool
+		last    string // the file of the last fail
+	}
+	settling, outweighed = map[string]Settle{}, map[string]bool{}
 	upTo := map[string]map[string]string{} // id -> group -> the file of its last fail
 	for id, rvs := range vs {
-		last, after := map[string]string{}, map[string]int{}
-		for _, rv := range rvs {
-			g := group[rv.File]
-			if rv.Fail {
-				last[g], after[g] = rv.File, 0
-			} else if _, failed := last[g]; failed {
-				after[g]++
-			}
-		}
-		if len(last) == 0 {
-			continue
-		}
 		need := n
 		if tier, _ := TierOf(d, id); tier == design.Critical || tier == design.Vital {
 			need = max(need, SettleFloor)
 		}
-		least, failed := need, false
-		for g := range last {
-			least = min(least, after[g])
-			failed = failed || after[g] == 0
+		counts := map[string]*count{}
+		for _, rv := range rvs {
+			g := group[rv.File]
+			c := counts[g]
+			if c == nil {
+				c = &count{owed: map[string]bool{}}
+				counts[g] = c
+			}
+			if rv.Fail {
+				for _, cl := range rv.Failed {
+					c.owed[cl] = true
+				}
+				c.k, c.pending, c.last = 0, true, rv.File
+				continue
+			}
+			if !c.pending || !covers(rv.Passed, c.owed) {
+				continue
+			}
+			if c.k++; c.k >= need {
+				c.pending, c.owed = false, map[string]bool{}
+			}
 		}
-		if failed {
+		last := map[string]string{}
+		least, failed := need, false
+		for g, c := range counts {
+			if c.last == "" {
+				continue
+			}
+			last[g] = c.last
+			if c.pending {
+				least = min(least, c.k)
+				failed = failed || c.k == 0
+			}
+		}
+		if len(last) == 0 || failed {
 			continue
 		}
 		upTo[id] = last
 		if least < need {
 			settling[id] = Settle{K: least, N: need}
+		} else {
+			outweighed[id] = true
 		}
 	}
 	drop = func(r Receipt) bool {
 		last, ok := upTo[r.ID][group[r.File]]
 		return ok && r.File <= last
 	}
-	return drop, settling
+	return drop, settling, outweighed
+}
+
+// covers reports whether a run passed every claimant the id owes.
+func covers(passed, owed map[string]bool) bool {
+	for c := range owed {
+		if !passed[c] {
+			return false
+		}
+	}
+	return true
 }
 
 // without returns the receipts drop does not take.

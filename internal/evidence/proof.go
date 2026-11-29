@@ -258,6 +258,9 @@ func criterion(d *design.Design, ev *Evaluation, id, st string) string {
 			line += fmt.Sprintf(" (by adapter at %s granularity)", g)
 		}
 	}
+	if fl, ok := ev.inconsistent[id]; ok && st == Proven && ev.outweighed[id] { // section 10.5: the history
+		line += " (outweighed: " + fl.Text() + ")"
+	}
 	if st == Proven && d.IsOver(id) {
 		line += " " + design.ProofAwaited // section 23.2
 	}

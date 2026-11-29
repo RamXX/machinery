@@ -191,8 +191,12 @@ func Run(p *project.Project, opts RunOptions, argv []string) (exit int, file str
 	}
 	// the ledger binds the file to this run (section 10.2); a probe run is not evidence
 	ledger := opts.ReceiptsFile == ""
+	var entry ledgerEntry
 	if ledger {
-		if err := writeEntry(p, file, ledgerEntry{Commit: head, Dir: ledgerDir(p)}); err != nil {
+		if entry, err = newEntry(p, head, platform); err != nil {
+			return 1, file, err
+		}
+		if err := writeEntry(p, file, entry); err != nil {
 			return 1, file, err
 		}
 	}
@@ -282,7 +286,7 @@ func Run(p *project.Project, opts RunOptions, argv []string) (exit int, file str
 		err = cerr
 	}
 	if err == nil && ledger {
-		err = finishEntry(p, file, ledgerEntry{Commit: head, Dir: ledgerDir(p)})
+		err = finishEntry(p, file, entry)
 	}
 	return exit, file, err
 }
@@ -393,6 +397,10 @@ func pruneStale(p *project.Project, head string) error {
 	if err := forgetGone(p, v, entries); err != nil {
 		return err
 	}
+	mine, err := placeOf(p)
+	if err != nil {
+		return err
+	}
 	files, err := receiptFiles(p)
 	if err != nil {
 		return err
@@ -410,8 +418,9 @@ func pruneStale(p *project.Project, head string) error {
 			if err := os.Remove(p.Abs(rel)); err != nil {
 				return err
 			}
-			// the entry of a commit valid for the head stays: the run is missing
-			if e, has := entries[filepath.Base(rel)]; !has || !v.valid(e.Commit) {
+			// the entry of a commit valid for the head stays: the run is missing;
+			// one without a place, or of another place, is never removed here
+			if e, has := entries[filepath.Base(rel)]; has && e.placed() && e.names(mine) && !v.valid(e.Commit) {
 				forget(p, rel)
 			}
 			if v.err != nil {

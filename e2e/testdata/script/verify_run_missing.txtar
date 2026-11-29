@@ -21,12 +21,12 @@ exec sh rmlast.sh
 # no complete run follows the missing run: it is refused, as before, and the ledger line names it
 exec mrun 1 verify
 stdout '^  ERROR  receipts: \.machinery/receipts/[^ ]+\.jsonl: recorded by machinery run and no longer present; run the tests again through machinery run$'
-stdout '^  warn   ledger: 1 run\(s\) at a commit valid at HEAD have no receipts file that matches what machinery run recorded: \.machinery/receipts/[^ ]+\.jsonl; their verdicts are unknown, and a fail may have been removed$'
+stdout '^  warn   ledger: 1 run\(s\) at a commit valid at HEAD have no receipts file that matches what machinery run recorded: \.machinery/receipts/[^ ]+\.jsonl; their verdicts are unknown, and a fail may have been removed: run the tests again at this commit through machinery run$'
 exec machinery status
 stdout '^refused: \.machinery/receipts/[^ ]+\.jsonl: recorded by machinery run and no longer present$'
-stdout '^ledger: 1 run\(s\) at a commit valid at HEAD have no receipts file that matches what machinery run recorded: \.machinery/receipts/[^ ]+\.jsonl; their verdicts are unknown, and a fail may have been removed$'
+stdout '^ledger: 1 run\(s\) at a commit valid at HEAD have no receipts file that matches what machinery run recorded: \.machinery/receipts/[^ ]+\.jsonl; their verdicts are unknown, and a fail may have been removed: run the tests again at this commit through machinery run$'
 exec mrun 1 proof --ids inv:customer-email-unique
-stdout '^result:   1 receipts file\(s\) refused: delete them and run the tests through machinery run\nledger: 1 run\(s\) at a commit valid at HEAD have no receipts file that matches what machinery run recorded: \.machinery/receipts/[^ ]+\.jsonl; their verdicts are unknown, and a fail may have been removed$'
+stdout '^result:   1 receipts file\(s\) refused: delete them and run the tests through machinery run\nledger: 1 run\(s\) at a commit valid at HEAD have no receipts file that matches what machinery run recorded: \.machinery/receipts/[^ ]+\.jsonl; their verdicts are unknown, and a fail may have been removed: run the tests again at this commit through machinery run$'
 exec mrun 1 owed sync --prune-only
 stdout '^ERROR  receipts: \.machinery/receipts/[^ ]+\.jsonl: recorded by machinery run and no longer present; '
 
@@ -35,7 +35,7 @@ stdout '^ERROR  receipts: \.machinery/receipts/[^ ]+\.jsonl: recorded by machine
 exec machinery run -- sh e2e/flaky.sh
 exec mrun 1 verify
 ! stdout 'no longer present'
-stdout '^  warn   ledger: 1 run\(s\) at a commit valid at HEAD have no receipts file that matches what machinery run recorded: \.machinery/receipts/[^ ]+\.jsonl; their verdicts are unknown, and a fail may have been removed$'
+stdout '^  warn   ledger: 1 run\(s\) at a commit valid at HEAD have no receipts file that matches what machinery run recorded: \.machinery/receipts/[^ ]+\.jsonl; their verdicts are unknown, and a fail may have been removed: run the tests again at this commit through machinery run$'
 stdout '^  ERROR  run missing: inv:paid-before-shipped: 0 of 1 passes since the last missing run: run its tests again at this commit through machinery run$'
 stdout '^  warn   run missing: inv:terminal-is-final: 0 of 1 passes since the last missing run: '
 ! stdout 'run missing: inv:customer-email-unique'
@@ -45,10 +45,10 @@ stdout '^checked: 16 obligations, 1 proven, 1 partial, 13 run missing, 3 owed, 1
 exec machinery status
 stdout '^proven: 1  partial: 1  failed: 0  owed: 3  unproven and not owed: 12$'
 stdout '^run missing: 13 \(tc 9, sc 2, inv 2\)$'
-stdout '^ledger: 1 run\(s\) at a commit valid at HEAD have no receipts file that matches what machinery run recorded: \.machinery/receipts/[^ ]+\.jsonl; their verdicts are unknown, and a fail may have been removed$'
+stdout '^ledger: 1 run\(s\) at a commit valid at HEAD have no receipts file that matches what machinery run recorded: \.machinery/receipts/[^ ]+\.jsonl; their verdicts are unknown, and a fail may have been removed: run the tests again at this commit through machinery run$'
 ! stdout '^refused'
 exec mrun 1 proof --ids inv:paid-before-shipped
-stdout '^result:   1 passed / 0 failed / 0 skipped\nledger: 1 run\(s\) at a commit valid at HEAD have no receipts file that matches what machinery run recorded: \.machinery/receipts/[^ ]+\.jsonl; their verdicts are unknown, and a fail may have been removed$'
+stdout '^result:   1 passed / 0 failed / 0 skipped\nledger: 1 run\(s\) at a commit valid at HEAD have no receipts file that matches what machinery run recorded: \.machinery/receipts/[^ ]+\.jsonl; their verdicts are unknown, and a fail may have been removed: run the tests again at this commit through machinery run$'
 stdout '^  inv:paid-before-shipped \(run missing: 0 of 1 passes since the last missing run\)$'
 
 # owed sync does not prune an id held back, and the story gate refuses one and names the run
@@ -57,17 +57,20 @@ stdout '^owed: 3 kept, 0 added, 0 removed$'
 exec mrun 1 proof --story shop-m1 --post
 exec mrun 1 story shop-m1
 stdout '^  ERROR  run missing: inv:paid-before-shipped: 0 of 1 passes since the last missing run: run its tests again at this commit through machinery run$'
-stdout '^  warn   ledger: 1 run\(s\) at a commit valid at HEAD have no receipts file that matches what machinery run recorded: \.machinery/receipts/[^ ]+\.jsonl; their verdicts are unknown, and a fail may have been removed$'
+stdout '^  warn   ledger: 1 run\(s\) at a commit valid at HEAD have no receipts file that matches what machinery run recorded: \.machinery/receipts/[^ ]+\.jsonl; their verdicts are unknown, and a fail may have been removed: run the tests again at this commit through machinery run$'
 exec mrun 1 verify --story shop-m1
 stdout '^checked: 1 obligations, 0 proven, 0 partial, 1 run missing, 0 owed, 1 receipts$'
 stdout -count=1 'run missing: inv:'
 
-# the whole suite again: every id is proven, and the line stays as the trace of the deleted run
+# the whole suite again: every id is proven, the missing run is outweighed and, resolved, prints
+# nothing (section 10.2)
 exec machinery run -- sh e2e/suite.sh
 exec mrun 1 verify
 stdout '^  ERROR  stale owed entry: inv:terminal-is-final is proven$'
 ! stdout 'run missing: '
-stdout '^  warn   ledger: 1 run\(s\) at a commit valid at HEAD have no receipts file that matches what machinery run recorded: \.machinery/receipts/[^ ]+\.jsonl; their verdicts are unknown, and a fail may have been removed$'
+! stdout 'ledger: '
+exec machinery status
+! stdout 'ledger: '
 exec machinery owed sync --prune-only
 stdout '^owed: 2 kept, 0 added, 1 removed$'
 gitcommit 'prune the owed list'
@@ -76,7 +79,8 @@ stdout '^passed$'
 exec machinery story shop-m1
 stdout '^passed$'
 
-# a file changed after the run is a missing run too: refused while no run follows it, then a record
+# a file changed after the run is a missing run too: refused while no run follows it, then
+# outweighed by a run that passes every id
 exec sh cutlast.sh
 exec mrun 1 verify
 stdout '^  ERROR  receipts: \.machinery/receipts/[^ ]+\.jsonl: changed after the run; delete the file and run the tests again through machinery run$'
@@ -84,7 +88,7 @@ stdout '^  warn   ledger: 2 run\(s\) at a commit valid at HEAD '
 exec machinery run -- sh e2e/suite.sh
 exec machinery verify
 ! stdout 'changed after the run'
-stdout '^  warn   ledger: 2 run\(s\) at a commit valid at HEAD '
+! stdout 'ledger: '
 stdout '^passed$'
 
 # removing the receipts directory leaves the ledger, in the git directory: every run is missing
@@ -101,7 +105,7 @@ exec git clone -q $WORK $WORK/clone
 cd $WORK/clone
 exec mrun 1 verify
 stdout '^not demonstrated: no evidence at [0-9a-f]{7}$'
-! stdout 'ledger'
+! stdout 'ledger: '
 ! stdout 'no longer present'
 cd $WORK
 rm clone
@@ -110,7 +114,7 @@ rm clone
 rm .git/machinery
 exec mrun 1 verify
 stdout '^not demonstrated: no evidence at [0-9a-f]{7}$'
-! stdout 'ledger'
+! stdout 'ledger: '
 
 # with evidence.settle the hold needs what a fail needs
 cp settle.yaml machinery.yaml
@@ -123,16 +127,18 @@ exec sh rmlast.sh
 exec machinery run -- sh e2e/suite.sh
 exec mrun 1 verify
 stdout '^  ERROR  run missing: inv:paid-before-shipped: 1 of 2 passes since the last missing run: '
+stdout '^  warn   ledger: 1 run\(s\) '
 exec machinery run -- sh e2e/suite.sh
 exec machinery verify
 ! stdout 'run missing: '
+! stdout 'ledger: '
 stdout '^passed$'
 
 # a commit that can change a verdict voids the missing run, and the line goes with it
 cp handlers.go internal/api/handlers.go
 gitcommit 'change the code'
 exec mrun 1 verify
-! stdout 'ledger'
+! stdout 'ledger: '
 stdout '^not demonstrated: no evidence at [0-9a-f]{7}$'
 
 -- backlog.yaml --
