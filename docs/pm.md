@@ -200,7 +200,9 @@ machinery answer <id> --delegate --clause <clause> --option <n>|--hold|--refuse 
 
 ## Landing
 
-Testing shifts right. Per change a builder runs the affected checks only
+`docs/method.md` is the sequence from an accepted story to a landed and closed one: staging, the
+release platforms, the landing, the push, the close and the cleanup, with what the tool checks at
+each step and what it leaves to the agents. Testing shifts right. Per change a builder runs the affected checks only
 (`machinery run --affected`, `machinery verify --story`). The whole suite runs once, at the head
 that is ready:
 

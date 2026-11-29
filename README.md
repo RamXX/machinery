@@ -193,6 +193,7 @@ six obligations, each observed on the running system at that commit.
 | A new project | [docs/getting-started.md](docs/getting-started.md) |
 | Existing code and a backlog | [docs/brownfield.md](docs/brownfield.md): assess, rehearse, adopt one area at a time, evidence from the suite you have |
 | A backlog to plan and schedule | [docs/pm.md](docs/pm.md) |
+| A wave to land, story by story | [docs/method.md](docs/method.md): from brief to landed commit, and what the tool does not check |
 | A critical or vital area to model | [docs/formal.md](docs/formal.md) |
 | Machines to write | [docs/machine-format.md](docs/machine-format.md) |
 | A deterministic checker of your own | [docs/external-checkers.md](docs/external-checkers.md) |

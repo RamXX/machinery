@@ -1,0 +1,43 @@
+# Every command of the method guide runs, in order: the ticket desk with a throwaway backlog, one
+# story built in its own work tree, verified by another actor from another, staged, landed by
+# fast-forward and closed (docs/method.md)
+env MACHINERY_REPO=$REPO
+mkdir proj
+cd proj
+exec rundoc $REPO/docs/method.md
+
+# the project owes every obligation before its test exists
+stdout '^owed: 0 kept, 6 added, 0 removed$'
+# 1. one story, reviewed by the checker, frozen and briefed
+stdout '^  desk-1  consequential  Prove the ticket lifecycle$'
+stdout '^wave: frozen [0-9a-f]{12} at [0-9a-f]{7}, 1 stories$'
+stdout '^agent: desk-1-builder$'
+# 2. the builder's change stays in its scope, the run proves the ids, the owed list loses them
+stdout '^tickets: all checks passed$'
+stdout '^owed: 0 kept, 0 added, 6 removed$'
+# 3. the verifier's brief, its own observation and its acceptance
+stdout '^agent: desk-1-verifier$'
+stdout 'TICKET_ALREADY_CLOSED'
+# 7. one full run at the staged head
+stdout '^landing: passed at [0-9a-f]{7} \(attempt 1, fix-forward 0 of 2\)$'
+# 10. the wave thawed, the work trees and branches gone
+stdout '^wave: thawed$'
+exec git -C $WORK/proj worktree list
+stdout '\[main\]$'
+! stdout 'desk-1|staging'
+exec git -C $WORK/proj branch
+stdout '^\* main$'
+! stdout 'desk-1|staging'
+exec bd -C $WORK/proj show desk-1 --json
+stdout '"status": "closed"'
+stdout 'landed at [0-9a-f]{7}'
+
+# 4. a commit after the acceptance voids it: the gate names the commit the acceptance is for
+cd $WORK/proj
+exec git worktree add -q $WORK/after -b after main
+cd $WORK/after
+exec sh -c 'printf "# a later change\n" >> bin/tickets'
+gitcommit 'a later change to the desk'
+exec machinery run -- sh e2e/tickets_test.sh
+exec mrun 1 story desk-1
+stdout '^  ERROR  acceptance is for [0-9a-f]{7}, HEAD is [0-9a-f]{7}: bin/tickets \(a file under trace\.code\) changed since; '
