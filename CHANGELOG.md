@@ -196,10 +196,11 @@ Notable changes to machinery, newest first. v1, the 0.x releases, keeps its hist
   project adopted before any design exists and once the entries adopt owed are proven and pruned.
   The walk to the nearest record lists the records first and reads the history once, one
   `rev-list` piped into one `diff-tree --stdin`, whatever the number of exempt commits it crosses.
-- The backlog section of `assess` lists every line of the project's gate files (Makefiles, make
-  includes, the workflows of `.github/workflows`) that runs `bd` or a machinery command that
-  reads the backlog, with a count: those checks cannot run in a clone without the tracker. The
-  rehearsal prints the same lines. The section also counts the open issues without acceptance
+- The backlog section of `assess` lists every line of the project's gate files (the makefiles
+  at its root, the workflows of `.github/workflows`) whose command word, in a recipe line or a
+  `run` value, is `bd` or a machinery command that reads the backlog, with a count: those
+  checks cannot run in a clone without the tracker. Comments, quoted words and prose run nothing,
+  and a variable the makefile assigns is expanded. The rehearsal prints the same lines. The section also counts the open issues without acceptance
   criteria.
 - An unknown key of `design/adoption.yaml` is named by its path (`design.risk`) and says what to
   do, in place of the decoder's Go type. The header adopt writes into the file says that a comment
@@ -209,15 +210,17 @@ Notable changes to machinery, newest first. v1, the 0.x releases, keeps its hist
 
 ### Backlog
 
-- `waves` warns for each open story in the design's name whose acceptance criteria are empty,
-  with the `bd` command that fills them, and counts the stories outside machinery that lack them.
+- `waves` warns for open stories in the design's name whose acceptance criteria are empty, with
+  the `bd` command that fills them, the first ten and then how many more (`--criteria` names
+  every one), and counts the stories outside machinery that lack them.
 
 ### Failure modes
 
-- A catalog row linked with a subject and no required value: its story's acceptance line no
-  longer prints `Required behavior ()`, and a finding of `invoke-failure-mode`,
-  `dependency-failure-mode`, `failure-state-mode` or `failure-event-mode` for a subject only
-  such rows name names the rows and the file where the value goes.
+- A failure mode without a required value no longer prints `Required behavior ()` in its
+  story's acceptance line. A finding of `invoke-failure-mode`, `dependency-failure-mode`,
+  `failure-state-mode` or `failure-event-mode` for a subject that only rows without a valid
+  required value name names the rows, says whether the value is missing or none of the four,
+  and where to set it.
 
 ### Adapter
 

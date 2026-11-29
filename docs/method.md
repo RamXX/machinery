@@ -9,8 +9,15 @@ sections 10.4, 12, 13, 14 and 15.
 
 Every command in a `sh` block runs, in order, in the test suite (`docs_method.txtar`): the ticket
 desk of `docs/getting-started.md`, before its end-to-end test exists, with a throwaway `bd`
-backlog. One story is built in its own work tree, verified from another, staged, landed and
-closed.
+backlog. Its files are in `e2e/testdata/fixtures/starter/` of the machinery repository
+(`MACHINERY_REPO` below is a checkout of it). One story is built in its own work tree, verified
+from another, staged, landed and closed.
+
+The walkthrough plays every role from one shell, each under its own actor name (`BEADS_ACTOR`)
+and agent name (`MACHINERY_AGENT`). With no session recorded (`MACHINERY_SESSION`, which a
+harness sets), the tool tells the roles apart by the actor name alone and only warns that it does
+(`independence rests on the actor name`): a name is not a context. In a real run each role is a
+context of its own, and the harness records its session.
 
 ## The sequence
 
@@ -130,7 +137,8 @@ machinery proof --story desk-1 --post --limit "one ticket at a time: concurrent 
 
 A fresh context that did not build the story, in a work tree of its own at the same commit. It
 predicts before it reads the proof, reads it, makes its own observation (here the run and the
-one case its prediction is about, driven by hand), and only then accepts or rejects.
+one case its prediction is about, driven by hand), and only then accepts or rejects. The tool
+holds the order and the names; what the verifier read before it predicted, it cannot see.
 
 ```sh
 git worktree add -q --detach ../desk-1-verify desk-1
@@ -154,10 +162,16 @@ stronger class of model or a new approach from the planner, not the same brief a
 
 ## 4. Verify again after any later commit
 
-An acceptance counts at the commit it was made at and at a commit that reaches it through exempt
-paths only. A commit after it that changes the code, a test, a design source or the
-configuration voids it, and so does an amend, a rebase or a merge that brings such a change in:
-`machinery story <id>` then fails with `acceptance is for <sha>, HEAD is <sha>`. The builder runs
+An acceptance counts by the rule of evidence (`docs/formats.md` section 10.1): at the commit it was
+made at, and at a later commit only when that commit descends from it and every path changed
+since is exempt. Exempt are the tool's own files (the owed list, `design/adoption.yaml`,
+`design/excused.yaml`, receipts files, property records) and the paths a glob of
+`evidence.exempt` matches, never a test, the code, a design source, `machinery.yaml`, a build
+manifest or a submodule pointer. Every other commit voids it: one that changes any path not
+exempt, documentation included unless a glob exempts it, a merge that brings one in, and an
+amend or a rebase, which makes a commit that does not descend from the accepted one.
+`machinery story <id>` then fails with `acceptance is for <sha>, HEAD is <sha>` and says why: the
+first such path, or that the accepted commit is not an ancestor of HEAD. The builder runs
 the suite and posts a proof at the new head, and a fresh verifier predicts and accepts again. The
 gate holds this; the method adds only that nobody lands around it.
 
@@ -231,10 +245,10 @@ git branch -q -d desk-1 staging
 
 | Step | The tool checks | The method still asks of the agents |
 |---|---|---|
-| 1. Dispatch | `waves` fails on a cycle, competing writers and a story without ids, and warns on one without acceptance criteria; `--freeze` waits for an approved backlog review from another context. `brief` prints the route, the agent name and the commands. | One builder per story, each in its own work tree, given the brief and nothing else; the class of model its `route:` line names, and a fallback class for a model that refuses security-sensitive work. |
+| 1. Dispatch | `waves` fails on a cycle, on competing writers, and on a story labelled `machinery` or of an intake that names no ids; it counts the other stories without ids, and warns on stories without acceptance criteria. `--freeze` waits for an approved backlog review that is not the freezer's own: it refuses one from the same session and agent, or from the same actor where no session or agent tells them apart, and only warns when the actor name alone does. `brief` prints the route, the agent name and the commands. | One builder per story, each in its own work tree, given the brief and nothing else; the class of model its `route:` line names, and a fallback class for a model that refuses security-sensitive work. |
 | 2. Build | Stage `scope` holds the story to its paths; evidence counts only from `machinery run` at the commit, from a test that claims the id; `proof` prints from that evidence. | That the check was seen to fail first; that the limits, learnings and observations are posted. A builder's report is a claim, not evidence. |
-| 3. Verify | A prediction for the commit before the verdict, by another actor, and not from the builder's session and agent; the tier gate. | That the verifier read nothing of the build before it predicted, and made its own observation. A rejection gets a stronger class or a new approach, not a repeat. |
-| 4. Verify again | A later commit, an amend, a rebase or a merge that changes more than exempt paths voids the acceptance. | Nothing more. |
+| 3. Verify | A prediction for the commit before the verdict, by another actor than the proof's, and refused from the builder's session and agent where both are recorded (with only actor names it warns); the tier gate. | That the verifier read nothing of the build before it predicted, and made its own observation. A rejection gets a stronger class or a new approach, not a repeat. |
+| 4. Verify again | The acceptance counts only where its commit is HEAD, or an ancestor of HEAD from which every changed path is exempt (section 10.1); any other commit voids it. | Nothing more. |
 | 5. Stage | Nothing: staging is git. | That the staged head carries only accepted stories, and step 4 for each one staging changed. |
 | 6. Prove where it ships | With `evidence.platforms`, an id is proven only on every listed platform, and the story gate and `verify` say which platform lacks it. | That the platform a run states is where it ran: `MACHINERY_PLATFORM` is the caller's claim. |
 | 7. Land | `landing` runs the whole sequence once, counts fix-forwards, records the check for the commit and marks the branch red when it fails; `accept --close` and a landing at another head refuse while it is red. | That the base moves by fast-forward to the commit that landed, and by nothing else. |
