@@ -123,7 +123,12 @@ cp team.yaml machinery.yaml
 exec cat adoption-before.yaml hooks.part
 cp stdout design/adoption.yaml
 exec mrun 2 config
-stderr '^config: design/adoption\.yaml: line [0-9]+: field hooks not found in type project\.Adoption$'
+stderr '^config: design/adoption\.yaml: line [0-9]+: hooks is not a key adopt writes; remove it, or move it to machinery\.yaml, which takes every key of section 2$'
+# a key nested under a key the file has is named by its path
+exec sh nested.sh
+exec mrun 2 config
+stderr '^config: design/adoption\.yaml: line [0-9]+: design\.risk is not a key adopt writes; remove it, or move it to machinery\.yaml, which takes every key of section 2$'
+! stderr 'project\.'
 exec sed 's/^version: 1$/version: 2/' adoption-before.yaml
 cp stdout design/adoption.yaml
 exec mrun 2 config
@@ -260,6 +265,9 @@ design:
   machines: design/machines
 waivers:
   - {rule: entity-machine, id: "entity:Carrier", reason: "carriers come later"}
+-- nested.sh --
+# a key of machinery.yaml written under design: in the adoption file
+awk '{print} /^design:$/ {print "  risk: design/risk.yaml"}' adoption-before.yaml > design/adoption.yaml
 -- hooks.part --
 hooks:
   commit: off
@@ -304,6 +312,7 @@ waivers:
 # the end of the file
 -- want-adoption.yaml --
 # machinery adopt writes this file whole: what adoption added to the configuration. machinery.yaml is yours; adopt never edits it.
+# A comment written here is lost the next time adopt writes the file: keep notes in machinery.yaml.
 version: 1
 scope:
   - "internal/billing/**"
@@ -321,6 +330,7 @@ waivers:
   - {rule: machine-binding, id: "courierRun", reason: "unbound at adoption (SHA)"}
 -- want-widened.yaml --
 # machinery adopt writes this file whole: what adoption added to the configuration. machinery.yaml is yours; adopt never edits it.
+# A comment written here is lost the next time adopt writes the file: keep notes in machinery.yaml.
 version: 1
 scope:
   - "internal/billing/**"

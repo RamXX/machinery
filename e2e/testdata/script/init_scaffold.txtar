@@ -26,8 +26,19 @@ stdout 'machinery check: 0 passed, 0 failed, 0 not demonstrated, 16 not applicab
 exec mrun 2 init
 stderr 'config: machinery.yaml exists; init never overwrites'
 
-# an existing design directory is left alone
+# a leftover design/adoption.yaml would join the new configuration unseen: init refuses, and
+# writes nothing (sections 2.1 and 17.1)
 cd ..
+mkdir left/design
+cp keep.yaml left/design/adoption.yaml
+exec mrun 2 -C left init
+stderr '^config: design/adoption\.yaml exists and machinery\.yaml does not: it holds what adopt added to a machinery\.yaml; restore that file or remove this one$'
+! exists left/machinery.yaml
+! exists left/design/owed.yaml
+! exists left/design/model
+! exists left/.gitignore
+
+# an existing design directory is left alone
 mkdir other/design/model
 cp keep.yaml other/design/model/keep.modelith.yaml
 exec machinery -C other init

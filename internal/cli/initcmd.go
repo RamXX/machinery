@@ -70,6 +70,12 @@ func runInit(e *Env, args []string) int {
 	if _, err := os.Stat(cfg); err == nil {
 		return e.Fail(project.Errf("%s exists; init never overwrites (use machinery adopt for an existing project)", project.ConfigName))
 	}
+	// a leftover adoption file would join the new configuration unseen
+	// (sections 2.1 and 17.1)
+	if _, err := os.Lstat(filepath.Join(root, filepath.FromSlash(project.AdoptionName))); err == nil {
+		return e.Fail(project.Errf("%s exists and %s does not: it holds what adopt added to a %s; restore that file or remove this one",
+			project.AdoptionName, project.ConfigName, project.ConfigName))
+	}
 	var created []string
 	for _, dir := range []string{"design/model", "design/machines"} {
 		abs := filepath.Join(root, filepath.FromSlash(dir))

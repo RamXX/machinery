@@ -430,6 +430,7 @@ is fixed. Every command that reads `machinery.yaml` reads this file with it when
 
 ```yaml
 # machinery adopt writes this file whole: what adoption added to the configuration. machinery.yaml is yours; adopt never edits it.
+# A comment written here is lost the next time adopt writes the file: keep notes in machinery.yaml.
 version: 1                      # required, must be 1
 scope:                          # every key below is optional and means what it means in machinery.yaml
   - "internal/billing/**"
@@ -458,7 +459,8 @@ waivers:
 ```
 
 - These are all its keys: the ones `adopt` adds (section 17.2, steps 1, 4 and 5). Config errors
-  that name the file: any other key (`config: design/adoption.yaml: line <n>: field <key> not found in type project.Adoption`),
+  that name the file: any other key, named by its path (`hooks`, `design.risk`, `waivers.note`),
+  `config: design/adoption.yaml: line <n>: <key> is not a key adopt writes; remove it, or move it to machinery.yaml, which takes every key of section 2`,
   a `version` that is not 1 or a file with no document in it
   (`config: design/adoption.yaml: version must be 1`), and more than one document
   (`config: design/adoption.yaml: the file holds more than one YAML document`).
@@ -478,14 +480,15 @@ waivers:
   ratchet, which reads both files at the base (section 11.3). A config error about a value
   names its key, as in section 2, whichever of the two files holds it.
 - The file is the tool's. `adopt` writes it whole through a YAML encoder each time it adds
-  something: the keys in the order above, lists in block style, one waiver per line. It keeps
-  every value the file holds and no comment or layout of the reader's. Its content may be
+  something: the keys in the order above, lists in block style, one waiver per line, under the
+  two comment lines above. It keeps every value the file holds and no comment or layout of the
+  reader's: the second comment line says so where a reader would write one. Its content may be
   edited by hand all the same: removing a waiver, a glob or the whole file does what removing
   the same lines from `machinery.yaml` does, and the ratchet holds it the same way (a narrowed
   scope, a stage switched off). A later `adopt` adds a waiver again when its finding still
   stands.
-- A `design/adoption.yaml` in a directory without `machinery.yaml` is no project, and `adopt`
-  refuses to start one beside it (section 17.2).
+- A `design/adoption.yaml` in a directory without `machinery.yaml` is no project, and neither
+  `adopt` nor `init` starts one beside it (sections 17.1 and 17.2).
 - It is committed, like everything under `design/`. It is configuration and no design source:
   the contract hash (section 15.4) covers neither it nor `machinery.yaml`, and covers the
   model, machine and contract files the two name.
@@ -5959,7 +5962,11 @@ its `cx` id disappears with it. Trace files are generated and never edited.
 For a new project. Creates, in an empty or existing directory with no `machinery.yaml`: a
 `machinery.yaml` in which nothing applies yet, `design/model/`, `design/machines/`, an empty
 `design/owed.yaml`, and the line `.machinery/` in `.gitignore` when it is not there; and prints
-the Makefile targets the project should add (`check`, `verify`). It never overwrites a file.
+the Makefile targets the project should add (`check`, `verify`). It never overwrites a file. It
+refuses, exit 2 and before anything is written, where `machinery.yaml` exists
+(`config: machinery.yaml exists; init never overwrites (use machinery adopt for an existing project)`)
+and where `design/adoption.yaml` exists without it, with the refusal of `adopt` (section 17.2):
+the file would join the new configuration unseen (section 2.1).
 
 ### 17.2 `machinery adopt`
 

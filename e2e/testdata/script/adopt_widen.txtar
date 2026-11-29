@@ -53,6 +53,7 @@ constraints:
     max_func_lines: 8  # the team's own size rule
 -- want-first.yaml --
 # machinery adopt writes this file whole: what adoption added to the configuration. machinery.yaml is yours; adopt never edits it.
+# A comment written here is lost the next time adopt writes the file: keep notes in machinery.yaml.
 version: 1
 tests:
   e2e:
@@ -64,6 +65,7 @@ backlog:
   tool: bd
 -- want-widened.yaml --
 # machinery adopt writes this file whole: what adoption added to the configuration. machinery.yaml is yours; adopt never edits it.
+# A comment written here is lost the next time adopt writes the file: keep notes in machinery.yaml.
 version: 1
 scope:
   - "internal/billing/**"

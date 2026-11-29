@@ -3,9 +3,11 @@ package project
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 
 	"gopkg.in/yaml.v3"
 )
@@ -71,7 +73,7 @@ func ParseAdoption(data []byte) (*Adoption, error) {
 	dec := yaml.NewDecoder(bytes.NewReader(data))
 	dec.KnownFields(true)
 	if err := dec.Decode(&a); err != nil && !errors.Is(err, io.EOF) {
-		return nil, Errf("%s: %s", AdoptionName, cleanYAMLError(err))
+		return nil, Errf("%s: %s", AdoptionName, unknownAdoptionKeys(cleanYAMLError(err)))
 	}
 	if a.Version != 1 {
 		return nil, Errf("%s: version must be 1", AdoptionName)
@@ -81,6 +83,25 @@ func ParseAdoption(data []byte) (*Adoption, error) {
 		return nil, Errf("%s: the file holds more than one YAML document", AdoptionName)
 	}
 	return &a, nil
+}
+
+// adoptionKeyRe matches the decoder's words for a key the file does not have.
+var adoptionKeyRe = regexp.MustCompile(`field (\S+) not found in type project\.(\w+)`)
+
+// adoptionKeyPath gives the place of a key by the type that lacks it.
+var adoptionKeyPath = map[string]string{
+	"Adoption": "", "AdoptionDesign": "design.", "AdoptionTrace": "trace.", "AdoptionTests": "tests.",
+	"AdoptionConstraints": "constraints.", "AdoptionBacklog": "backlog.", "Contract": "contracts.", "Waiver": "waivers.",
+}
+
+// unknownAdoptionKeys says of every key the file does not have, named by its
+// path, what to do about it (section 2.1): the file holds what adopt adds,
+// and machinery.yaml every key of section 2.
+func unknownAdoptionKeys(msg string) string {
+	return adoptionKeyRe.ReplaceAllStringFunc(msg, func(m string) string {
+		sub := adoptionKeyRe.FindStringSubmatch(m)
+		return fmt.Sprintf("%s%s is not a key adopt writes; remove it, or move it to %s, which takes every key of section 2", adoptionKeyPath[sub[2]], sub[1], ConfigName)
+	})
 }
 
 // Add merges b into a as the configuration merges the file (section 2.1): a

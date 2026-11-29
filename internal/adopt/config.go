@@ -20,7 +20,8 @@ const (
 )
 
 // adoptionHead is the comment at the top of design/adoption.yaml.
-const adoptionHead = "machinery adopt writes this file whole: what adoption added to the configuration. machinery.yaml is yours; adopt never edits it."
+const adoptionHead = "machinery adopt writes this file whole: what adoption added to the configuration. machinery.yaml is yours; adopt never edits it.\n" +
+	"A comment written here is lost the next time adopt writes the file: keep notes in machinery.yaml."
 
 // plan collects what adoption adds to the configuration (section 17.2, steps
 // 1, 4 and 5). It never touches the text of a file: view is the
