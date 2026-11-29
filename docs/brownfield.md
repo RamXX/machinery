@@ -217,8 +217,8 @@ none: "<why no area of this design needs more than routine formality>"
 
 The statement is recorded and reviewed like a tier, and the ratchet reports it when it takes the
 place of areas. Once the file lists an area, stage `risk` names in one warning the candidates in
-no area, which stay routine by your choice and in view. The depot has no candidate: the shipment lifecycle names no access control, audit
-or money, so `formal` stays not applicable.
+no area, which stay routine by your choice and in view. The depot has no candidate: the shipment
+lifecycle names no access control, audit or money, so `formal` stays not applicable.
 
 Now model the riskiest stateful resource, the shipment, from the code as it is (fixture
 `brownfield-design`), and name the ids in the end-to-end tests that check them (fixture
