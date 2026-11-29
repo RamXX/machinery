@@ -16,21 +16,25 @@ stdout '^checked: 16 obligations, 14 proven, 1 partial, 2 owed, 15 receipts$'
 ! stdout 'dirty evidence'
 stdout '^passed$'
 
-# a run made on the dirty tree is dirty evidence: only with --allow-dirty, and with a warning
+# a run made on the dirty tree is dirty evidence: only with --allow-dirty, and with a warning. The
+# clean run deleted before it is a missing run, which only a run used follows (section 10.2)
 rm .machinery/receipts
 exec machinery run -- sh e2e/orders.sh
 exec mrun 1 verify
 stdout 'ERROR  working tree has uncommitted changes'
-stdout '^failed: 1 finding\(s\)$'
+stdout '^  ERROR  receipts: \.machinery/receipts/[^ ]+\.jsonl: recorded by machinery run and no longer present; run the tests again through machinery run$'
+stdout '^failed: 2 finding\(s\)$'
 exec machinery verify --allow-dirty
 stdout '^  warn   dirty evidence: not valid for acceptance$'
+! stdout 'no longer present'
 stdout '^passed$'
 
-# back on a clean tree the dirty run is not used
+# back on a clean tree the dirty run is not used, and no run used follows the deleted one
 exec git checkout -- internal/api/handlers.go
 exec mrun 1 verify
-stdout '^not demonstrated: no evidence at [0-9a-f]{7}$'
-! stdout 'ERROR'
+stdout '^  ERROR  receipts: \.machinery/receipts/[^ ]+\.jsonl: recorded by machinery run and no longer present; '
+! stdout 'checked:'
+stdout '^failed: 1 finding\(s\)$'
 
 # the owed file and the receipts directory do not count as changes
 exec machinery run -- sh e2e/orders.sh
