@@ -55,8 +55,10 @@ adopt: wrote 3 file(s)
 note: add .machinery/ to .gitignore; receipts are evidence of one run and are not committed
 gate: from now on the project's own check runs this line; machinery status says when no check is recorded at HEAD:
   machinery check
+tiers: no tier declared and machinery assess finds 0 tier candidate(s); declare the areas in a risk file named by design.risk, or state in it that no area is tiered (none: "<why>")
 -- want-wrote-nothing.txt --
 adopt: wrote 0 file(s)
 note: add .machinery/ to .gitignore; receipts are evidence of one run and are not committed
 gate: from now on the project's own check runs this line; machinery status says when no check is recorded at HEAD:
   machinery check
+tiers: no tier declared and machinery assess finds 0 tier candidate(s); declare the areas in a risk file named by design.risk, or state in it that no area is tiered (none: "<why>")

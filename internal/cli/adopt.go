@@ -79,6 +79,9 @@ func runAdopt(e *Env, args []string) int {
 		for _, l := range adopt.GateLines() {
 			fmt.Fprintln(e.Stdout, l)
 		}
+		if l := res.TierLine(); l != "" {
+			fmt.Fprintln(e.Stdout, l)
+		}
 	}
 	return 0
 }

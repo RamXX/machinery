@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/RamXX/machinery/v2/internal/report"
+	"github.com/RamXX/machinery/v2/internal/tiers"
 )
 
 func list(vs []string, none string) string {
@@ -41,6 +42,15 @@ func GateLines() []string {
 		"gate: from now on the project's own check runs this line; machinery status says when no check is recorded at HEAD:",
 		"  machinery check",
 	}
+}
+
+// TierLine is the last line of adopt --write in a project without
+// design.risk, and "" with one (section 17.2).
+func (r *Result) TierLine() string {
+	if !r.Untiered {
+		return ""
+	}
+	return tiers.AdoptLine(r.TierCandidates)
 }
 
 // FactLines are the lines of the report that describe the project: scope,

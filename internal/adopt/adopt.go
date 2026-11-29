@@ -17,6 +17,7 @@ import (
 	"github.com/RamXX/machinery/v2/internal/report"
 	"github.com/RamXX/machinery/v2/internal/stages"
 	"github.com/RamXX/machinery/v2/internal/tags"
+	"github.com/RamXX/machinery/v2/internal/tiers"
 )
 
 // Options are the arguments of machinery adopt.
@@ -78,6 +79,10 @@ type Result struct {
 	Blocked   []*report.Stage
 	Next      []string
 	Write     bool
+	// Untiered is true without design.risk, and TierCandidates counts the
+	// candidates of section 23.5 then (section 17.2).
+	Untiered       bool
+	TierCandidates int
 }
 
 // Run plans, and with Write applies, the adoption of the project at o.Root.
@@ -229,6 +234,10 @@ func Run(o Options) (*Result, error) {
 	}
 	if err := w.owed(); err != nil {
 		return nil, err
+	}
+	if p.Cfg.Design.Risk == "" { // adopt writes nothing about tiers; it counts the candidates
+		res.Untiered = true
+		res.TierCandidates = len(tiers.Candidates(design.Load(p)))
 	}
 	res.Next = next(res, o)
 	for f := range w.written {

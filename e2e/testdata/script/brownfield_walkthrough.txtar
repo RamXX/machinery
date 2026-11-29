@@ -31,6 +31,8 @@ stdout '^note: add \.machinery/ to \.gitignore; receipts are evidence of one run
 stdout 'warn   baselined: unit-test: internal/shipping/shipment_test.go'
 # every adopt --write that is not blocked ends with the line the project's own gate runs
 stdout -count=3 '^gate: from now on the project.s own check runs this line; machinery status says when no check is recorded at HEAD:\n  machinery check$'
+# without a risk file each ends with the tier candidates; the depot has none
+stdout -count=3 '^  machinery check\ntiers: no tier declared and machinery assess finds 0 tier candidate\(s\); '
 # the modeled area is owed in full: what a test already claims apart from what none names
 stdout '^tc:SHIP-422414  claimed at adoption \([0-9a-f]+\)$'
 stdout '^tc:SHIP-58b48e  claimed at adoption \([0-9a-f]+\)$'
