@@ -68,8 +68,14 @@ func claimantKey(cl *claims, r Receipt) string {
 	if r.Source == SourceAdapter {
 		return claimantOf(r).String()
 	}
-	file, name, has := strings.Cut(r.Test, "::")
-	if resolved := cl.fileOf(r.Test); resolved != "" {
+	return testKey(cl, r.Test)
+}
+
+// testKey names the claimant of a test as a receipt writes it: its file
+// resolved as the claim rule resolves it, and the name after "::".
+func testKey(cl *claims, test string) string {
+	file, name, has := strings.Cut(test, "::")
+	if resolved := cl.fileOf(test); resolved != "" {
 		file = resolved
 	}
 	if has {

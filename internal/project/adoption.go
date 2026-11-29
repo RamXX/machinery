@@ -186,6 +186,12 @@ func Raw(data, adoption []byte) (*Config, error) {
 		}
 		cfg.Evidence.Platforms = &[]string{}
 	}
+	if nullSettle(data) { // no value, null or ~ is no count: a config error (section 2)
+		if cfg.Evidence == nil {
+			cfg.Evidence = &Evidence{}
+		}
+		cfg.Evidence.Settle = &Count{Raw: "null"}
+	}
 	if adoption == nil {
 		return &cfg, nil
 	}

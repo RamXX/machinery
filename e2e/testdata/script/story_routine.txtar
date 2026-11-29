@@ -77,7 +77,7 @@ exec mrun 1 story shop-r1
 stdout '^  ERROR  failed: tc:ORDE-2e883d$'
 ! stdout 'inv:terminal-is-final'
 exec mrun 1 proof --story shop-r1
-stdout '^  tc:ORDE-2e883d -> fail\.sh -> FAIL: stayed Pending$'
+stdout '^  tc:ORDE-2e883d -> fail\.sh -> FAIL: stayed Pending \(inconsistent: 1 failing and 1 passing run\(s\): pass, fail\)$'
 exec machinery status
 stdout '^proven: 13  partial: 1  failed: 1  '
 exec mrun 1 verify --story shop-r1
@@ -90,7 +90,7 @@ exec sh -c 'echo >> "$(ls .machinery/receipts/*.jsonl | tail -n 1)"'
 exec mrun 1 story shop-r1
 stdout '^  ERROR  receipts: \.machinery/receipts/[^ ]+\.jsonl: changed after the run; delete the file and run the tests again through machinery run$'
 exec mrun 1 proof --story shop-r1 --post
-stdout '^result:   1 receipts file\(s\) refused: delete them and run the tests through machinery run$'
+stdout '^result:   1 receipts file\(s\) refused: machinery verify names each and what to do$'
 ! stdout '0 failed'
 exec bd show shop-r1 --json
 stdout '1 receipts file\(s\) refused'
@@ -103,7 +103,7 @@ exec sh -c 'f=$(ls .machinery/receipts/*.jsonl | tail -n 1); sed "\$d" "$f" > "$
 exec mrun 1 story shop-r1
 stdout '^  ERROR  receipts: \.machinery/receipts/[^ ]+\.jsonl: changed after the run; delete the file and run the tests again through machinery run$'
 exec mrun 1 proof --story shop-r1
-stdout '^result:   1 receipts file\(s\) refused: delete them and run the tests through machinery run$'
+stdout '^result:   1 receipts file\(s\) refused: machinery verify names each and what to do$'
 ! stdout '0 failed'
 
 # nor does a failing run that machinery run never ended
@@ -113,7 +113,7 @@ exec machinery run -- sh e2e/orders.sh
 exec mrun 1 story shop-r1
 stdout '^  ERROR  incomplete run: \.machinery/receipts/[^ ]+\.jsonl$'
 exec mrun 1 proof --story shop-r1
-stdout '^result:   1 receipts file\(s\) refused: delete them and run the tests through machinery run$'
+stdout '^result:   1 receipts file\(s\) refused: machinery verify names each and what to do$'
 exec machinery status
 stdout '^refused: \.machinery/receipts/[^ ]+\.jsonl: incomplete run$'
 
@@ -125,7 +125,7 @@ exec sh -c 'f=$(ls .machinery/receipts/*.jsonl | tail -n 1); sed "1s/\"commit\":
 exec mrun 1 story shop-r1
 stdout '^  ERROR  receipts: \.machinery/receipts/[^ ]+\.jsonl: changed after the run; delete the file and run the tests again through machinery run$'
 exec mrun 1 proof --story shop-r1
-stdout '^result:   1 receipts file\(s\) refused: delete them and run the tests through machinery run$'
+stdout '^result:   1 receipts file\(s\) refused: machinery verify names each and what to do$'
 exec sh -c 'f=$(ls .machinery/receipts/*.jsonl | tail -n 1); sed "1s/^/x/" "$f" > "$f.new" && mv "$f.new" "$f"'
 exec mrun 1 story shop-r1
 stdout '^  ERROR  receipts: \.machinery/receipts/[^ ]+\.jsonl: changed after the run; delete the file and run the tests again through machinery run$'
@@ -148,14 +148,18 @@ stdout '^  ERROR  receipts: \.machinery/receipts/[^ ]+\.jsonl: recorded by machi
 exec mrun 1 verify
 stdout '^  ERROR  receipts: \.machinery/receipts/[^ ]+\.jsonl: recorded by machinery run and no longer present; run the tests again through machinery run$'
 exec mrun 1 proof --story shop-r1
-stdout '^result:   1 receipts file\(s\) refused: delete them and run the tests through machinery run$'
+stdout '^result:   1 receipts file\(s\) refused: machinery verify names each and what to do$'
 exec machinery status
 stdout '^refused: \.machinery/receipts/[^ ]+\.jsonl: recorded by machinery run and no longer present$'
 exec machinery run -- sh e2e/orders.sh
 exec machinery status
 ! stdout '^refused'
-exec machinery story shop-r1
-stdout '^passed$'
+# the ledger entry records that fail.sh failed tc:ORDE-2e883d: a pass of another test outweighs
+# nothing, and the story stays refused until fail.sh passes it again (section 10.2)
+exec mrun 1 story shop-r1
+stdout '^  ERROR  run missing: tc:ORDE-2e883d: 0 of 1 passes since the last missing run: run its tests again at this commit through machinery run$'
+# every earlier failing run of fail.sh, edited and deleted above, is still named
+stdout '^  warn   ledger: 4 run\(s\) '
 
 -- r1.txt --
 machinery:ids inv:terminal-is-final tc:ORDE-2e883d

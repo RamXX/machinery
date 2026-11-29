@@ -8,6 +8,7 @@ fixture shop
 cp $WORK/suite.sh e2e/suite.sh
 cp $WORK/flaky.sh e2e/flaky.sh
 cp $WORK/rmlast.sh rmlast.sh
+cp $WORK/oldentry.sh oldentry.sh
 exec machinery gen
 gitinit
 
@@ -36,8 +37,8 @@ exec mrun 1 verify
 stdout '^  ERROR  receipts: \.machinery/receipts/[^ ]+\.jsonl: recorded by machinery run and no longer present; run the tests again through machinery run$'
 stdout '^  warn   ledger: 1 run\(s\) at a commit valid at HEAD have no receipts file that matches what machinery run recorded: \.machinery/receipts/[^ ]+\.jsonl; their verdicts are unknown, and a fail may have been removed: run the tests again at this commit through machinery run$'
 
-# moved: the deleted run is still known, and a run after it that passes nothing holds back every id
-# the earlier pass proved: no id reads as proven with no pass after its fail
+# moved: the deleted run is still known, and a run after it that passes nothing holds back the id
+# its entry records it failed: no id reads as proven with no pass after its fail
 cd $WORK
 rm link
 mv repo moved
@@ -49,7 +50,7 @@ exec mrun 1 verify
 ! stdout 'no longer present'
 stdout '^  warn   ledger: 1 run\(s\) at a commit valid at HEAD have no receipts file that matches what machinery run recorded: \.machinery/receipts/[^ ]+\.jsonl; their verdicts are unknown, and a fail may have been removed: run the tests again at this commit through machinery run$'
 stdout '^  ERROR  run missing: inv:customer-email-unique: 0 of 1 passes since the last missing run: run its tests again at this commit through machinery run$'
-stdout '^checked: 16 obligations, 0 proven, 1 partial, 14 run missing, 2 owed, 16 receipts$'
+stdout '^checked: 16 obligations, 13 proven, 1 partial, 1 run missing, 2 owed, 16 receipts$'
 
 # the suite again, in the moved repository: every id passes after the missing run, which is
 # outweighed and prints nothing
@@ -58,6 +59,31 @@ exec machinery verify
 ! stdout 'ledger: '
 stdout '^passed$'
 
+# an entry of the old shape, which names its receipts directory by an absolute path, as a linked
+# work tree wrote it: its place is unknown, and it is reported as such, never as this directory's
+# run; it holds back every id until a run after it passes them
+exec sh oldentry.sh
+exec mrun 1 verify
+stdout '^  ERROR  receipts: [0-9]{8}T[0-9]{6}\.000Z-0000000\.jsonl: recorded by machinery run in an entry of unknown place, and not in this receipts directory; run the tests again through machinery run$'
+! stdout 'no longer present'
+stdout '^  warn   ledger: 2 run\(s\) [^\n]*, [0-9]{8}T[0-9]{6}\.000Z-0000000\.jsonl; '
+exec machinery run -- sh e2e/flaky.sh
+exec mrun 1 verify
+stdout '^  ERROR  run missing: inv:paid-before-shipped: 0 of 1 passes since the last missing run: '
+! stdout 'run missing: inv:customer-email-unique'
+exec machinery run -- sh e2e/suite.sh
+exec machinery verify
+! stdout 'ledger: '
+stdout '^passed$'
+
+-- oldentry.sh --
+#!/bin/sh
+# Writes a ledger entry of the old shape, an absolute receipts directory and no place, for a run of
+# a linked work tree whose file is not here. Its name starts at the current time.
+set -eu
+sleep 1
+name="$(date -u +%Y%m%dT%H%M%S).000Z-0000000.jsonl"
+printf '{"v":1,"commit":"%s","dir":"/elsewhere/wt/.machinery/receipts","file":"%s"}\n' "$(git rev-parse HEAD)" "0000000000000000000000000000000000000000000000000000000000000000" > "$(git rev-parse --git-common-dir)/machinery/runs/$name"
 -- flaky.sh --
 #!/bin/sh
 # machinery:verifies inv:customer-email-unique

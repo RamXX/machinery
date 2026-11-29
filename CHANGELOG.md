@@ -97,8 +97,13 @@ Notable changes to machinery, newest first. v1, the 0.x releases, keeps its hist
   receipts is a named limit. `status` names the first ten inconsistent ids as `verify` does.
 - After a fail, a pass counts toward `evidence.settle` only from a run in which every test that
   failed the id passed again, and `proof` shows the fail and pass counts of an id whose fails are
-  outweighed. `evidence.settle` must be a YAML integer: `2.5`, a string or a boolean is a config
-  error with the remedy.
+  outweighed, or the history of a failed or settling id. `evidence.settle` must be a YAML integer:
+  `2.5`, a string, a boolean, no value, `null`, `~`, a list or a mapping is a config error with the
+  remedy, a list or a mapping printed in flow form.
+- A finished ledger entry records the ids each test failed. A missing run with that record holds
+  back only those ids, each until the test that failed it passes again; an older entry, or a run
+  that never ended, holds back every id as before. An old entry whose file is not here, which may
+  be another work tree's, is reported as an entry of unknown place, never as this directory's.
 - A claiming file with no test function of its own that is a candidate of a package of the run
   (a helper) is judged by its set: it passes only when every test function of that package
   passed in one run, a fail of the set fails it, and `verify` says `by its set`. A helper that

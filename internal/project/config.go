@@ -676,8 +676,10 @@ type Count struct {
 // UnmarshalYAML keeps the value as written, whatever its kind.
 func (c *Count) UnmarshalYAML(n *yaml.Node) error {
 	switch {
-	case n.Kind != yaml.ScalarNode:
-		c.Raw = map[yaml.Kind]string{yaml.SequenceNode: "a list", yaml.MappingNode: "a mapping"}[n.Kind]
+	case n.Kind != yaml.ScalarNode: // a list or a mapping, in YAML flow form
+		c.Raw = flowText(n)
+	case n.ShortTag() == "!!null":
+		c.Raw = "null"
 	case n.ShortTag() == "!!str":
 		c.Raw = strconv.Quote(n.Value)
 	default:
@@ -687,6 +689,27 @@ func (c *Count) UnmarshalYAML(n *yaml.Node) error {
 		c.Int = true
 	}
 	return nil
+}
+
+// flowText writes a node in YAML flow form, on one line: [1], {a: 1}.
+func flowText(n *yaml.Node) string {
+	c := *n
+	var flow func(*yaml.Node)
+	flow = func(x *yaml.Node) {
+		x.Style = yaml.FlowStyle
+		for i, k := range x.Content {
+			kc := *k
+			x.Content[i] = &kc
+			flow(x.Content[i])
+		}
+	}
+	c.Content = append([]*yaml.Node(nil), n.Content...)
+	flow(&c)
+	out, err := yaml.Marshal(&c)
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(out))
 }
 
 // MarshalYAML writes the count back as it was read.

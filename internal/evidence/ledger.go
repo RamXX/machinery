@@ -8,6 +8,8 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
+	"sort"
 	"strings"
 
 	"github.com/RamXX/machinery/v2/internal/gitx"
@@ -29,6 +31,9 @@ type ledgerEntry struct {
 	Dir      string `json:"dir,omitempty"`
 	Platform string `json:"platform,omitempty"` // the platform the header records
 	File     string `json:"file,omitempty"`     // sha256 of the finished file; absent until the run ends
+	// Failed records, once the run ended, the ids each test failed, by the
+	// test as its receipt names it (section 10.2); nil in an entry without it
+	Failed *map[string][]string `json:"failed,omitempty"`
 }
 
 // place is where a receipts directory is: the work tree by its git
@@ -79,6 +84,8 @@ const (
 	changed    = "changed after the run"
 	unfinished = "unfinished" // machinery run started the file and never ended it
 	gone       = "recorded by machinery run and no longer present"
+	// an entry without a place whose file is not here (section 10.2)
+	unknownPlace = "recorded by machinery run in an entry of unknown place, and not in this receipts directory"
 )
 
 func digest(data []byte) string {
@@ -114,13 +121,35 @@ func forget(p *project.Project, file string) {
 	}
 }
 
-// finishEntry adds the digest of the finished receipts file to its entry.
+// finishEntry adds to its entry the digest of the finished receipts file
+// and the ids each test failed in it (section 10.2).
 func finishEntry(p *project.Project, file string, e ledgerEntry) error {
 	data, err := os.ReadFile(file)
 	if err != nil {
 		return err
 	}
 	e.File = digest(data)
+	fd, err := parseFile(file, file)
+	if err != nil {
+		return err
+	}
+	failed := map[string][]string{}
+	for _, r := range fd.Receipts {
+		if r.Outcome != Fail {
+			continue
+		}
+		test := r.Test
+		if r.Source == SourceAdapter && r.Granularity == project.GranularityFile {
+			test, _, _ = strings.Cut(test, "::")
+		}
+		if !slices.Contains(failed[test], r.ID) {
+			failed[test] = append(failed[test], r.ID)
+		}
+	}
+	for _, ids := range failed {
+		sort.Strings(ids)
+	}
+	e.Failed = &failed
 	return writeEntry(p, file, e)
 }
 

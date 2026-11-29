@@ -9,7 +9,7 @@ cp flaky.sh e2e/flaky.sh
 exec machinery gen
 gitinit
 exec bd init --stealth --non-interactive -p shop
-exec bd create --id shop-m1 --title 'Ship only what is paid' --body-file m1.txt --silent
+exec bd create --id shop-m1 --title 'Refuse a second customer with the same email' --body-file m1.txt --silent
 
 # a pass, then a fail, and the failing file deleted by hand
 exec machinery run -- sh e2e/suite.sh
@@ -26,47 +26,46 @@ exec machinery status
 stdout '^refused: \.machinery/receipts/[^ ]+\.jsonl: recorded by machinery run and no longer present$'
 stdout '^ledger: 1 run\(s\) at a commit valid at HEAD have no receipts file that matches what machinery run recorded: \.machinery/receipts/[^ ]+\.jsonl; their verdicts are unknown, and a fail may have been removed: run the tests again at this commit through machinery run$'
 exec mrun 1 proof --ids inv:customer-email-unique
-stdout '^result:   1 receipts file\(s\) refused: delete them and run the tests through machinery run\nledger: 1 run\(s\) at a commit valid at HEAD have no receipts file that matches what machinery run recorded: \.machinery/receipts/[^ ]+\.jsonl; their verdicts are unknown, and a fail may have been removed: run the tests again at this commit through machinery run$'
+stdout '^result:   1 receipts file\(s\) refused: machinery verify names each and what to do\nledger: 1 run\(s\) at a commit valid at HEAD have no receipts file that matches what machinery run recorded: \.machinery/receipts/[^ ]+\.jsonl; their verdicts are unknown, and a fail may have been removed: run the tests again at this commit through machinery run$'
 exec mrun 1 owed sync --prune-only
 stdout '^ERROR  receipts: \.machinery/receipts/[^ ]+\.jsonl: recorded by machinery run and no longer present; '
 
-# a run after it that runs one test: machinery run does not forget the missing run, and every id
-# but the one that run passed is held back
-exec machinery run -- sh e2e/flaky.sh
-exec mrun 1 verify
+# a run after it of the other test of inv:customer-email-unique: the ledger entry of the deleted run
+# records that flaky.sh failed that id and nothing else, so only that id is held back, until
+# flaky.sh passes it again; machinery run does not forget the missing run
+exec machinery run -- sh e2e/orders.sh
+exec machinery verify
 ! stdout 'no longer present'
 stdout '^  warn   ledger: 1 run\(s\) at a commit valid at HEAD have no receipts file that matches what machinery run recorded: \.machinery/receipts/[^ ]+\.jsonl; their verdicts are unknown, and a fail may have been removed: run the tests again at this commit through machinery run$'
-stdout '^  ERROR  run missing: inv:paid-before-shipped: 0 of 1 passes since the last missing run: run its tests again at this commit through machinery run$'
-stdout '^  warn   run missing: inv:terminal-is-final: 0 of 1 passes since the last missing run: '
-! stdout 'run missing: inv:customer-email-unique'
+stdout '^  warn   run missing: inv:customer-email-unique: 0 of 1 passes since the last missing run: run its tests again at this commit through machinery run$'
+stdout -count=1 'run missing: '
 ! stdout 'stale owed entry'
-stdout -count=12 '^  ERROR  run missing: '
-stdout '^checked: 16 obligations, 1 proven, 1 partial, 13 run missing, 3 owed, 17 receipts$'
+stdout '^checked: 16 obligations, 13 proven, 1 partial, 1 run missing, 3 owed, 31 receipts$'
+stdout '^passed$'
 exec machinery status
-stdout '^proven: 1  partial: 1  failed: 0  owed: 3  unproven and not owed: 12$'
-stdout '^run missing: 13 \(tc 9, sc 2, inv 2\)$'
+stdout '^proven: 13  partial: 1  failed: 0  owed: 3  unproven and not owed: 0$'
+stdout '^run missing: 1 \(inv 1\)$'
 stdout '^ledger: 1 run\(s\) at a commit valid at HEAD have no receipts file that matches what machinery run recorded: \.machinery/receipts/[^ ]+\.jsonl; their verdicts are unknown, and a fail may have been removed: run the tests again at this commit through machinery run$'
 ! stdout '^refused'
-exec mrun 1 proof --ids inv:paid-before-shipped
-stdout '^result:   1 passed / 0 failed / 0 skipped\nledger: 1 run\(s\) at a commit valid at HEAD have no receipts file that matches what machinery run recorded: \.machinery/receipts/[^ ]+\.jsonl; their verdicts are unknown, and a fail may have been removed: run the tests again at this commit through machinery run$'
-stdout '^  inv:paid-before-shipped \(run missing: 0 of 1 passes since the last missing run\)$'
+exec mrun 1 proof --ids inv:customer-email-unique
+stdout '^result:   3 passed / 0 failed / 0 skipped\nledger: 1 run\(s\) at a commit valid at HEAD have no receipts file that matches what machinery run recorded: \.machinery/receipts/[^ ]+\.jsonl; their verdicts are unknown, and a fail may have been removed: run the tests again at this commit through machinery run$'
+stdout '^  inv:customer-email-unique \(run missing: 0 of 1 passes since the last missing run, owed\)$'
 
 # owed sync does not prune an id held back, and the story gate refuses one and names the run
 exec machinery owed sync --prune-only
 stdout '^owed: 3 kept, 0 added, 0 removed$'
 exec mrun 1 proof --story shop-m1 --post
 exec mrun 1 story shop-m1
-stdout '^  ERROR  run missing: inv:paid-before-shipped: 0 of 1 passes since the last missing run: run its tests again at this commit through machinery run$'
+stdout '^  ERROR  run missing: inv:customer-email-unique: 0 of 1 passes since the last missing run: run its tests again at this commit through machinery run$'
 stdout '^  warn   ledger: 1 run\(s\) at a commit valid at HEAD have no receipts file that matches what machinery run recorded: \.machinery/receipts/[^ ]+\.jsonl; their verdicts are unknown, and a fail may have been removed: run the tests again at this commit through machinery run$'
-exec mrun 1 verify --story shop-m1
-stdout '^checked: 1 obligations, 0 proven, 0 partial, 1 run missing, 0 owed, 1 receipts$'
+exec machinery verify --story shop-m1
+stdout '^checked: 1 obligations, 0 proven, 0 partial, 1 run missing, 1 owed, 3 receipts$'
 stdout -count=1 'run missing: inv:'
 
-# the whole suite again: every id is proven, the missing run is outweighed and, resolved, prints
-# nothing (section 10.2)
-exec machinery run -- sh e2e/suite.sh
+# flaky.sh passes it again: the missing run is outweighed and, resolved, prints nothing
+exec machinery run -- sh e2e/flaky.sh
 exec mrun 1 verify
-stdout '^  ERROR  stale owed entry: inv:terminal-is-final is proven$'
+stdout '^  ERROR  stale owed entry: inv:customer-email-unique is proven$'
 ! stdout 'run missing: '
 ! stdout 'ledger: '
 exec machinery status
@@ -126,7 +125,7 @@ env FLAKY=
 exec sh rmlast.sh
 exec machinery run -- sh e2e/suite.sh
 exec mrun 1 verify
-stdout '^  ERROR  run missing: inv:paid-before-shipped: 1 of 2 passes since the last missing run: '
+stdout '^  ERROR  run missing: inv:customer-email-unique: 1 of 2 passes since the last missing run: '
 stdout '^  warn   ledger: 1 run\(s\) '
 exec machinery run -- sh e2e/suite.sh
 exec machinery verify
@@ -196,12 +195,12 @@ version: 1
 owed:
   - id: fm:payment-provider-down
     reason: "no test induces a provider outage yet"
-  - id: inv:terminal-is-final
-    reason: "the final states are not checked yet"
+  - id: inv:customer-email-unique
+    reason: "the email check is not trusted yet"
   - id: tc:ORDE-8bd6e7
     reason: "effect recordCharge is a noop in the skeleton"
 -- m1.txt --
-machinery:ids inv:paid-before-shipped
+machinery:ids inv:customer-email-unique
 -- flaky.sh --
 #!/bin/sh
 # machinery:verifies inv:customer-email-unique

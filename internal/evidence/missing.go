@@ -2,6 +2,7 @@ package evidence
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/RamXX/machinery/v2/internal/design"
 	"github.com/RamXX/machinery/v2/internal/project"
@@ -34,7 +35,27 @@ func (h Hold) Finding(id string) string {
 // valid for the current one, whose file is gone or no longer matches what the
 // entry bound (section 10.2), with the platform the entry records ("" in an
 // entry written before entries recorded it).
-type missingRun struct{ Rel, State, Platform string }
+type missingRun struct {
+	// Rel orders it among the runs; Show names it in a line: Rel, or the
+	// name of the file alone for an entry of unknown place
+	Rel, Show, State, Platform string
+	Failed                     *map[string][]string // the ids each test failed; nil: not recorded
+}
+
+// failedBy returns, for a missing run that records what it failed, the tests
+// that failed the id, and whether the run holds the id back: every id when it
+// records nothing, else only an id a test failed in it (section 10.2).
+func (m missingRun) failedBy(id string) (tests []string, holds bool) {
+	if m.Failed == nil {
+		return nil, true
+	}
+	for _, test := range sortedKeys(*m.Failed) {
+		if slices.Contains((*m.Failed)[test], id) {
+			tests = append(tests, test)
+		}
+	}
+	return tests, len(tests) > 0
+}
 
 // LedgerLine returns the line that names the missing runs that are not
 // outweighed, and false when none is left (section 10.2).
@@ -97,7 +118,7 @@ func groupsOf(p *project.Project, m missingRun) []string {
 // complete run that passes the id counts: a missing run names no claimant. A
 // missing run that holds back no id is outweighed and leaves the ledger line;
 // every other one stays in it.
-func (e *Evaluation) holdBack(p *project.Project, d *design.Design, missing, holding []missingRun, vs map[string][]runVerdict) {
+func (e *Evaluation) holdBack(p *project.Project, d *design.Design, cl *claims, missing, holding []missingRun, vs map[string][]runVerdict) {
 	e.holds = map[string]Hold{}
 	holds := map[string]bool{} // the missing runs that hold back an id
 	listed := len(p.Cfg.EvidencePlatforms()) > 0
@@ -122,10 +143,18 @@ func (e *Evaluation) holdBack(p *project.Project, d *design.Design, missing, hol
 		}
 		least := need
 		for _, m := range holding {
+			tests, held := m.failedBy(o.ID)
+			if !held {
+				continue
+			}
+			owed := map[string]bool{} // the tests that must pass the id again
+			for _, t := range tests {
+				owed[testKey(cl, t)] = true
+			}
 			for _, g := range groupsOf(p, m) {
 				k := 0
 				for _, rv := range vs[o.ID] {
-					if !rv.Fail && rv.File > m.Rel && group[rv.File] == g {
+					if !rv.Fail && rv.File > m.Rel && group[rv.File] == g && covers(rv.Passed, owed) {
 						k++
 					}
 				}
@@ -145,7 +174,7 @@ func (e *Evaluation) holdBack(p *project.Project, d *design.Design, missing, hol
 	// one is refused, else those that hold back an id
 	for _, m := range missing {
 		if len(holding) < len(missing) || holds[m.Rel] {
-			e.missing = append(e.missing, m.Rel)
+			e.missing = append(e.missing, m.Show)
 		}
 	}
 }

@@ -106,6 +106,18 @@ func nullPlatforms(data []byte) bool {
 	return v != nil && v.Kind == yaml.ScalarNode && v.ShortTag() == "!!null"
 }
 
+// nullSettle reports whether a machinery.yaml writes evidence.settle with no
+// value (settle:, settle: null or settle: ~), which YAML decodes as no key and
+// section 2 refuses.
+func nullSettle(data []byte) bool {
+	var doc yaml.Node
+	if yaml.Unmarshal(data, &doc) != nil || len(doc.Content) == 0 {
+		return false
+	}
+	v := mappingValue(mappingValue(doc.Content[0], "evidence"), "settle")
+	return v != nil && v.Kind == yaml.ScalarNode && v.ShortTag() == "!!null"
+}
+
 // mappingValue returns the value of a key of a mapping node, nil when the
 // node is no mapping or has no such key.
 func mappingValue(n *yaml.Node, key string) *yaml.Node {

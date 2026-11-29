@@ -477,8 +477,9 @@ ledger: 1 run(s) at a commit valid at HEAD have no receipts file that matches wh
 ```
 
 Until a run after it passes an id, the id is `run missing: <id>: 0 of 1 passes since the last
-missing run`, refused by the story gate and kept by `owed sync`; once every id has passed again
-the missing run is outweighed and the line goes, so deleting `.machinery/receipts` before each run
+missing run`, refused by the story gate and kept by `owed sync`. The ledger entry records which test
+failed which id, so only those ids are held, each until the test that failed it passes again;
+once they have, the missing run is outweighed and the line goes, so deleting `.machinery/receipts` before each run
 leaves no warning behind a complete run. With `evidence.platforms` only passes on the platform of
 the deleted run count. The ledger names the receipts directory by the work tree, the project and
 the directory relative to it, so a moved or copied repository, or one reached through a symlink,

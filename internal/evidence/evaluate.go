@@ -192,7 +192,8 @@ func Evaluate(p *project.Project, d *design.Design, allowDirty bool) (*Evaluatio
 			refuse(rel, state, "delete the file and run the tests through machinery run")
 			continue
 		case changed:
-			missing = append(missing, missingRun{Rel: rel, State: changed, Platform: entries[path.Base(rel)].Platform})
+			e := entries[path.Base(rel)]
+			missing = append(missing, missingRun{Rel: rel, Show: rel, State: changed, Platform: e.Platform, Failed: e.Failed})
 			continue
 		}
 		for _, pr := range fd.Problems {
@@ -243,7 +244,11 @@ func Evaluate(p *project.Project, d *design.Design, allowDirty bool) (*Evaluatio
 	}
 	for name, e := range entries {
 		if !present[name] && e.names(mine) && v.valid(e.Commit) {
-			missing = append(missing, missingRun{Rel: Dir(p) + "/" + name, State: gone, Platform: e.Platform})
+			m := missingRun{Rel: Dir(p) + "/" + name, Show: Dir(p) + "/" + name, State: gone, Platform: e.Platform, Failed: e.Failed}
+			if !e.placed() { // it may be a run of another work tree or project
+				m.Show, m.State = name, unknownPlace
+			}
+			missing = append(missing, m)
 		}
 	}
 	if v.err != nil { // a git failure decides nothing (section 10.1)
@@ -262,9 +267,9 @@ func Evaluate(p *project.Project, d *design.Design, allowDirty bool) (*Evaluatio
 		case m.Rel < lastRun:
 			holding = append(holding, m)
 		case m.State == changed:
-			refuse(m.Rel, changed, "delete the file and run the tests again through machinery run")
+			refuse(m.Show, changed, "delete the file and run the tests again through machinery run")
 		default:
-			refuse(m.Rel, gone, "run the tests again through machinery run")
+			refuse(m.Show, m.State, "run the tests again through machinery run")
 		}
 	}
 	if len(holding) < len(missing) {
@@ -318,7 +323,7 @@ func Evaluate(p *project.Project, d *design.Design, allowDirty bool) (*Evaluatio
 			add(report.Warn, "adapter: %s not counted: a test that names it passed (%s granularity); %s", id, n.Granularity, n.Why)
 		}
 	}
-	ev.holdBack(p, d, missing, holding, all.verdicts) // section 10.2
+	ev.holdBack(p, d, cl, missing, holding, all.verdicts) // section 10.2
 	if line, ok := ev.LedgerLine(); ok {
 		add(report.Warn, "%s", line)
 	}

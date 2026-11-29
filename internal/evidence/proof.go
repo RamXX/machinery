@@ -148,7 +148,7 @@ func ProofFor(w io.Writer, d *design.Design, ev *Evaluation, ids, tierIDs, extra
 	if n := len(ev.Refused); n > 0 {
 		// what a file that is not used holds is unknown: no count stands (section 13)
 		exit = 1
-		fmt.Fprintf(w, "result:   %d receipts file(s) refused: delete them and run the tests through machinery run\n", n)
+		fmt.Fprintf(w, "result:   %d receipts file(s) refused: machinery verify names each and what to do\n", n)
 	} else if ev.HasEvidence {
 		fmt.Fprintf(w, "result:   %d passed / %d failed / %d skipped%s\n", p, f, s, against(ev.Runs))
 	} else {
@@ -258,8 +258,12 @@ func criterion(d *design.Design, ev *Evaluation, id, st string) string {
 			line += fmt.Sprintf(" (by adapter at %s granularity)", g)
 		}
 	}
-	if fl, ok := ev.inconsistent[id]; ok && st == Proven && ev.outweighed[id] { // section 10.5: the history
-		line += " (outweighed: " + fl.Text() + ")"
+	if fl, ok := ev.inconsistent[id]; ok { // section 10.5: the history its counts leave out
+		if st == Proven && ev.outweighed[id] {
+			line += " (outweighed: " + fl.Text() + ")"
+		} else {
+			line += " (inconsistent: " + fl.Text() + ")"
+		}
 	}
 	if st == Proven && d.IsOver(id) {
 		line += " " + design.ProofAwaited // section 23.2

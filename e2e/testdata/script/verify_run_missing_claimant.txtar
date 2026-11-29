@@ -1,0 +1,100 @@
+# deleting a failing run's file does not skip the rule of which pass counts (sections 10.2 and
+# 10.5): the ledger entry records the ids each test failed, so the missing run still says which
+# test must pass again. inv:customer-email-unique has two claimants, orders.sh and flaky.sh; with
+# evidence.settle 2, flaky.sh fails alone, its file is deleted, and runs of orders.sh alone outweigh
+# nothing. The suite runs for real; its test fails on demand
+fixture shop
+cp settle.yaml machinery.yaml
+cp suite.sh e2e/suite.sh
+cp flaky.sh e2e/flaky.sh
+exec machinery gen
+gitinit
+
+exec machinery run -- sh e2e/suite.sh
+env FLAKY=fail
+exec mrun 1 run -- sh e2e/flaky.sh
+env FLAKY=
+exec sh failed.sh
+stdout '^\{"flaky\.sh":\["inv:customer-email-unique"\]\}\}$'
+exec sh rmlast.sh
+
+# two runs of the other claimant: the id is held back, and only it
+exec machinery run -- sh e2e/orders.sh
+exec machinery run -- sh e2e/orders.sh
+exec mrun 1 verify
+stdout '^  ERROR  run missing: inv:customer-email-unique: 0 of 2 passes since the last missing run: run its tests again at this commit through machinery run$'
+stdout -count=1 'run missing: '
+stdout '^  warn   ledger: 1 run\(s\) '
+
+# flaky.sh passes twice: the second outweighs the missing run, and the line goes
+exec machinery run -- sh e2e/flaky.sh
+exec mrun 1 verify
+stdout '^  ERROR  run missing: inv:customer-email-unique: 1 of 2 passes since the last missing run: '
+exec machinery run -- sh e2e/flaky.sh
+exec machinery verify
+! stdout 'run missing: '
+! stdout 'ledger: '
+stdout '^passed$'
+
+# a run that failed nothing records it: deleted, it holds back no id once a run follows, and the
+# ledger does not name it; its pass no longer counts for the missing run before it
+exec sh failed.sh
+stdout '^\{\}\}$'
+exec sh rmlast.sh
+exec machinery run -- sh e2e/orders.sh
+exec mrun 1 verify
+stdout '^  ERROR  run missing: inv:customer-email-unique: 1 of 2 passes since the last missing run: '
+stdout '^  warn   ledger: 1 run\(s\) '
+
+-- settle.yaml --
+version: 2
+design:
+  models:
+    - design/model/shop.modelith.yaml
+  machines: design/machines
+  failure_modes: design/failure-modes.yaml
+contracts:
+  - kind: openapi
+    path: contracts/openapi.yaml
+trace:
+  code: ["internal/**/*.go"]
+  tests: ["e2e/**"]
+constraints:
+  layers:
+    - {name: domain, paths: ["internal/domain/**"]}
+    - {name: api, paths: ["internal/api/**"]}
+  size:
+    max_file_lines: 200
+    max_func_lines: 40
+waivers:
+  - {rule: action-event, id: "act:Order.place", reason: "creation enters the initial state Pending"}
+evidence:
+  settle: 2
+-- flaky.sh --
+#!/bin/sh
+# machinery:verifies inv:customer-email-unique
+# A test whose stack does not always start: it fails while FLAKY is fail.
+set -eu
+[ -n "${MACHINERY_RECEIPTS:-}" ] || exit 0
+outcome=pass
+observed='a second customer with the same email refused'
+if [ "${FLAKY:-}" = fail ]; then outcome=fail observed='the stack did not start'; fi
+printf '{"v":1,"type":"receipt","id":"inv:customer-email-unique","outcome":"%s","test":"flaky.sh","observed":"%s"}\n' "$outcome" "$observed" >> "$MACHINERY_RECEIPTS"
+[ "$outcome" = pass ]
+-- suite.sh --
+#!/bin/sh
+# The project's suite: the fixture's emitter, then the test that fails on demand.
+set -eu
+sh e2e/orders.sh
+sh e2e/flaky.sh
+-- rmlast.sh --
+#!/bin/sh
+# Deletes the newest receipts file, as a hand would delete a failing run.
+set -eu
+rm "$(ls .machinery/receipts/*.jsonl | tail -n 1)"
+-- failed.sh --
+#!/bin/sh
+# Prints what the newest ledger entry records as failed.
+set -eu
+dir="$(git rev-parse --git-common-dir)/machinery/runs"
+sed 's/.*"failed"://' "$dir/$(ls "$dir" | tail -n 1)"

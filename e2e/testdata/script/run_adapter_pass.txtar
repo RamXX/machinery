@@ -33,7 +33,7 @@ exec sh -c 'tail -n 1 .machinery/receipts/*.jsonl'
 stdout '^\{"v":1,"type":"end","exit":0,"finished":"[^"]+","adapter_receipts":5\}$'
 # the file is bound by the ledger like any run (section 10.2)
 exec sh -c 'cat .git/machinery/runs/$(ls .machinery/receipts)'
-stdout '^\{"v":1,"commit":"[0-9a-f]{40}","worktree":"\.","project":"\.","receipts":"\.machinery/receipts","platform":"[a-z0-9]+/[a-z0-9]+","file":"[0-9a-f]{64}"\}$'
+stdout '^\{"v":1,"commit":"[0-9a-f]{40}","worktree":"\.","project":"\.","receipts":"\.machinery/receipts","platform":"[a-z0-9]+/[a-z0-9]+","file":"[0-9a-f]{64}","failed":\{\}\}$'
 
 # verify, status and proof count adapter evidence as a class of its own
 exec mrun 1 verify

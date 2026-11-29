@@ -12,20 +12,24 @@ exec mrun 1 proof --ids tc:ORDE-2e883d
 stdout '^  tc:ORDE-2e883d -> order_test\.go::TestPay -> FAIL: stayed Pending$'
 stdout '^result:   1 passed / 1 failed / 0 skipped$'
 
-# a failed id prints even when it is owed
+# a failed id prints even when it is owed. The run deleted with the directory recorded that TestPay
+# failed tc:ORDE-2e883d: a pass of orders.sh does not outweigh it (section 10.2)
 rm .machinery/receipts
 exec machinery run -- sh -c 'sh e2e/orders.sh && cat fail-owed.jsonl >> "$MACHINERY_RECEIPTS"'
 exec mrun 1 verify
 stdout '^  ERROR  failed: tc:ORDE-8bd6e7 \(order_test\.go::TestCharge\)$'
-stdout '^failed: 1 finding\(s\)$'
+stdout '^  ERROR  run missing: tc:ORDE-2e883d: 0 of 1 passes since the last missing run: '
+stdout '^failed: 2 finding\(s\)$'
 
-# a skip receipt proves nothing: the owed id stays unproven, so its entry is not stale
+# a skip receipt proves nothing: the owed id stays unproven, so its entry is not stale. The deleted
+# run of TestPay still holds back its id
 rm .machinery/receipts
 exec machinery run -- sh -c 'sh e2e/orders.sh && cat skip.jsonl >> "$MACHINERY_RECEIPTS"'
-exec machinery verify
-stdout '^checked: 16 obligations, 14 proven, 1 partial, 2 owed, 16 receipts$'
+exec mrun 1 verify
+stdout '^checked: 16 obligations, 13 proven, 1 partial, 1 run missing, 2 owed, 16 receipts$'
 ! stdout 'stale owed entry'
-stdout '^passed$'
+! stdout 'payment-provider-down'
+stdout '^failed: 1 finding\(s\)$'
 
 -- e2e/order_test.go --
 package e2e
