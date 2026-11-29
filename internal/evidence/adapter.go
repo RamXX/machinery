@@ -734,6 +734,9 @@ func (a *GoTest) Receipts() [][]byte {
 	// verdict in a run where its package failed (section 10.3), by file, and by
 	// package for the summary; explicit: a function with a fail event
 	silent, explicit := map[string]map[string]bool{}, map[string]map[string]bool{}
+	// unnamedSilent: a silent fail only events that name no package gave, where
+	// no package failed and no run's end was asked (section 10.3)
+	unnamedSilent := map[string]map[string]bool{}
 	mark := func(m map[string]map[string]bool, file, fn string) {
 		if m[file] == nil {
 			m[file] = map[string]bool{}
@@ -1034,6 +1037,9 @@ func (a *GoTest) Receipts() [][]byte {
 					mark(explicit, file, fn)
 				} else {
 					mark(silent, file, fn)
+					if len(failedIn[fn]) == 1 && failedIn[fn][""] {
+						mark(unnamedSilent, file, fn)
+					}
 				}
 				reached = append(reached, file)
 			}
@@ -1119,7 +1125,7 @@ func (a *GoTest) Receipts() [][]byte {
 				st = stBlocked
 			}
 		}
-		var failedFns, startedFns, unranFns, skippedFns []string
+		var failedFns, startedFns, namelessFns, unranFns, skippedFns []string
 		cut := false // a function of the set has no verdict here: the set did not run in full
 		for _, ff := range funcs {
 			file, fn := ff.file, ff.fn
@@ -1142,6 +1148,8 @@ func (a *GoTest) Receipts() [][]byte {
 			switch {
 			case fst == stFail && explicit[file][fn]:
 				failedFns = append(failedFns, fn)
+			case fst == stFail && unnamedSilent[file][fn]:
+				namelessFns = append(namelessFns, fn)
 			case fst == stFail && silent[file][fn]:
 				startedFns = append(startedFns, fn)
 			case fst == stFail && unrun[file][fn]:
@@ -1191,6 +1199,8 @@ func (a *GoTest) Receipts() [][]byte {
 				r.Observed = "go test: " + nameList(failedFns) + ofSet + " failed"
 			case len(startedFns) > 0:
 				r.Observed = "go test: " + nameList(startedFns) + ofSet + ": started, no verdict; the package failed"
+			case len(namelessFns) > 0:
+				r.Observed = "go test: " + nameList(namelessFns) + ofSet + ": started, no verdict, in events that name no package"
 			default:
 				r.Observed = "go test: " + nameList(unranFns) + ofSet + ": the package did not run its tests"
 			}

@@ -211,14 +211,16 @@ exec mrun 1 run --adapter go-test-json --streams -- sh nameless.sh
 env EXTRA_EXITS_IN=
 stderr '^machinery run: adapter: receipts written: 0 pass, 2 fail, 0 skip$'
 stderr '^machinery run: adapter: TestExtra: failed in events that name no package, so read as failed in e2e/testdata/staged/extra_test\.go: a fail goes by name to every file of evidence\.adapter\.sources that defines it; rename one of the functions if they are unrelated$'
-# a function those events started and gave no verdict, in a run of them that did not end with
-# pass, fails by name too
+# a function those events started and gave no verdict (more run events than verdicts) fails by
+# name too. No package failed and how the run of those events ended is not asked: the receipt
+# says where the start without a verdict was seen
 rm .machinery/receipts
 exec mrun 1 run --adapter go-test-json --streams -- sh nameless.sh cut
 stderr '^machinery run: adapter: receipts written: 0 pass, 2 fail, 0 skip$'
 stderr '^machinery run: adapter: TestExtra: failed in events that name no package, so read as failed in e2e/testdata/staged/extra_test\.go: a fail goes by name to every file of evidence\.adapter\.sources that defines it; rename one of the functions if they are unrelated$'
 exec sh -c 'grep -h inv:terminal-is-final .machinery/receipts/*.jsonl'
-stdout '"outcome":"fail","test":"e2e/testdata/staged/extra_test\.go::TestExtra","observed":"go test: TestExtra: started, no verdict; the package failed"'
+stdout '"outcome":"fail","test":"e2e/testdata/staged/extra_test\.go::TestExtra","observed":"go test: TestExtra: started, no verdict, in events that name no package"'
+! stdout 'the package failed'
 # the events that name no package are one whole, never split into runs: a run of them cut after
 # it started TestExtra, followed in the same file by a run of the same binary that passes it, is
 # still a function with more run events than verdicts. It fails by name, and no pass of it counts
@@ -229,7 +231,7 @@ stderr '^machinery run: adapter: TestExtra: failed in events that name no packag
 stderr '^machinery run: adapter: 1 verdict\(s\) name no package: a pass or a skip of them counts nothing, a fail goes by name; run the test binary under go tool test2json -p <import path>$'
 exec sh -c 'grep -h inv:terminal-is-final .machinery/receipts/*.jsonl'
 stdout -count=1 receipt
-stdout '"outcome":"fail","test":"e2e/testdata/staged/extra_test\.go::TestExtra","observed":"go test: TestExtra: started, no verdict; the package failed"'
+stdout '"outcome":"fail","test":"e2e/testdata/staged/extra_test\.go::TestExtra","observed":"go test: TestExtra: started, no verdict, in events that name no package"'
 exec mrun 1 verify
 stdout '^  ERROR  failed: inv:terminal-is-final \(e2e/testdata/staged/extra_test\.go::TestExtra\)$'
 # and two whole runs of it in one file, each with its verdict, fail nothing: the counts add up
@@ -242,6 +244,9 @@ stderr '^machinery run: adapter: 2 verdict\(s\) name no package: a pass or a ski
 rm .machinery/receipts
 exec mrun 1 run --adapter go-test-json --streams -- sh nameless.sh both
 stderr '^machinery run: adapter: TestExtra: failed in package\(s\) example\.test/shop/stage/y and in events that name no package, so read as failed in e2e/testdata/staged/extra_test\.go: a fail goes by name to every file of evidence\.adapter\.sources that defines it; rename one of the functions if they are unrelated$'
+# a package failed with it: the receipt says so
+exec sh -c 'grep -h inv:terminal-is-final .machinery/receipts/*.jsonl'
+stdout '"observed":"go test: TestExtra: started, no verdict; the package failed"'
 
 # an entry whose package has no wildcard names one package and maps every file to it: the
 # staged copy's pass in e2e/suite goes to the file under testdata

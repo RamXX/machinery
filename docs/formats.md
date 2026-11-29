@@ -2825,7 +2825,8 @@ package whose candidate files have no test function gives the file no set. The r
 the file at `granularity: file`, and its `observed` says so:
 `go test: all <n> test function(s) of its set passed (package <import path>)`
 (`packages <a>, <b>` for several), and `go test: <functions> of its set failed` (`skipped`,
-`: started, no verdict; the package failed`, `: the package did not run its tests`). The end line
+`: started, no verdict; the package failed`, `: started, no verdict, in events that name no package`,
+`: the package did not run its tests`). The end line
 of the run says of every such file whether its set passed, skipped, failed or did not run in full
 (below). A file with no test function that is
 a candidate of no package of a run, or only of packages with no test function, is judged by no
@@ -2982,7 +2983,9 @@ An adapter receipt is a receipt line with three more keys:
   `go test: <functions> failed` (`skipped`) with the names of those functions, sorted, the
   first five and then `and <n> more`. A fail that is no `fail` event, only a package that
   failed ("A package that failed", above), reads `go test: <functions>: started, no verdict; the package failed`
-  for the functions a failure stopped, and
+  for the functions a failure stopped, `go test: <functions>: started, no verdict, in events that name no package`
+  for those that only events naming no package started and gave no verdict, where no package
+  failed and how their run ended is not asked ("A fail goes by name", above), and
   `go test: <functions>: the package did not run its tests` when there are none, at file
   granularity when no function of the file has a `fail` event. A `pass` whose functions ran
   subtests ends with ` (subtests: <k>)`, `<k>` as in `subtests` (below).
