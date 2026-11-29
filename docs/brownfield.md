@@ -473,21 +473,26 @@ or after it. Deleting the failing run's file does not forget it: the run ledger,
 directory, keeps the run as a missing run, and `verify`, `status` and `proof` print
 
 ```
-ledger: 1 run(s) at a commit valid at HEAD have no receipts file that matches what machinery run recorded: .machinery/receipts/<file>; their verdicts are unknown, and a fail may have been removed
+ledger: 1 run(s) at a commit valid at HEAD have no receipts file that matches what machinery run recorded: .machinery/receipts/<file>; their verdicts are unknown, and a fail may have been removed: run the tests again at this commit through machinery run
 ```
 
-until a commit voids it. Until a run after it passes an id, the id is `run missing: <id>: 0 of 1
-passes since the last missing run`, refused by the story gate and kept by `owed sync`. Removing
-`.machinery` leaves the ledger; only removing the ledger with it, as a fresh clone has none, goes
-unseen. To recover from a fail without a commit, say how many passing runs outweigh it:
+Until a run after it passes an id, the id is `run missing: <id>: 0 of 1 passes since the last
+missing run`, refused by the story gate and kept by `owed sync`; once every id has passed again
+the missing run is outweighed and the line goes, so deleting `.machinery/receipts` before each run
+leaves no warning behind a complete run. With `evidence.platforms` only passes on the platform of
+the deleted run count. The ledger names the receipts directory by the work tree, the project and
+the directory relative to it, so a moved or copied repository, or one reached through a symlink,
+keeps it. Removing `.machinery` leaves the ledger; only removing the ledger with it, as a fresh
+clone has none, goes unseen. To recover from a fail without a commit, say how many passing runs outweigh it:
 
 ```yaml
 evidence:
   settle: 3
 ```
 
-Fewer passes after the last fail leave the id `settling: tc:SHIP-422414: 1 of 3 passes since the
-last fail`, neither proven nor failed: `owed sync` keeps it owed and the story gate refuses it. An
+A pass counts only from a run in which every test that failed the id passed again: another test
+of the id passing outweighs nothing. Fewer passes after the last fail leave the id
+`settling: tc:SHIP-422414: 1 of 3 passes since the last fail`, neither proven nor failed: `owed sync` keeps it owed and the story gate refuses it. An
 id of a critical or vital area needs 3 passes whatever the value. With `evidence.platforms`, only
 passes on the platform of the fail count. A run that exits non-zero without a `fail` receipt says
 nothing of an id: have the test emit `fail` when it cannot reach its stack, so that the failure is

@@ -84,14 +84,21 @@ Notable changes to machinery, newest first. v1, the 0.x releases, keeps its hist
 - A deleted or changed receipts file no longer goes unseen after the next run. `machinery run`
   deletes a ledger entry only once its commit is no longer valid at HEAD, so the run stays a
   missing run, and `verify`, `status`, `proof` and the story gate print one `ledger:` line with the
-  count and the first five files, saying their verdicts are unknown and a fail may have been
-  removed. With no complete run after it, it is refused as before. After one, the ledger records
-  nothing per id, so every id the runs would prove is `run missing` until runs after the latest
-  missing run pass it: 1 by default, the trust a fresh clone gives its first run, or what
-  `evidence.settle` asks of a fail. `owed sync` keeps such ids and the story gate fails them.
-  Removing `.machinery` leaves the ledger, which is in the git directory; a fresh clone or CI
-  machine has neither, as before, and a ledger removed with the receipts is a named limit.
-  `status` names the first ten inconsistent ids as `verify` does.
+  count, the first five files and the remedy. With no complete run after it, it is refused as
+  before. After one, every id the runs would prove is `run missing` until runs after it pass the
+  id: 1 by default, the trust a fresh clone gives its first run, or what `evidence.settle` asks of
+  a fail; with `evidence.platforms`, passes on the platform the entry records. Once every id has
+  passed, the run is outweighed and prints nothing, so deleting the receipts directory before each
+  run stays clean. `owed sync` keeps held ids and the story gate fails them. A ledger entry names
+  its receipts directory by the work tree, the project and the directory relative to it, never an
+  absolute path, so a moved or copied repository or a symlinked path keeps its missing runs; an
+  older entry is read as this directory's. Removing `.machinery` leaves the ledger, which is in the
+  git directory; a fresh clone or CI machine has neither, as before, and a ledger removed with the
+  receipts is a named limit. `status` names the first ten inconsistent ids as `verify` does.
+- After a fail, a pass counts toward `evidence.settle` only from a run in which every test that
+  failed the id passed again, and `proof` shows the fail and pass counts of an id whose fails are
+  outweighed. `evidence.settle` must be a YAML integer: `2.5`, a string or a boolean is a config
+  error with the remedy.
 - A claiming file with no test function of its own that is a candidate of a package of the run
   (a helper) is judged by its set: it passes only when every test function of that package
   passed in one run, a fail of the set fails it, and `verify` says `by its set`. A helper that
