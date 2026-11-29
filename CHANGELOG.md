@@ -183,13 +183,17 @@ Notable changes to machinery, newest first. v1, the 0.x releases, keeps its hist
 - The commit of a proof, prediction or verdict line is a commit id, a full sha or a prefix of at
   least four hex digits in either case, resolved alike by the gate and by `status`. A name that
   moves (a branch, a tag, `HEAD`, `HEAD~1`) is not a commit id and counts for nothing, so a
-  verdict with `commit=HEAD` no longer counts; neither does an id that names no object, several commits, or
-  no commit. When `bd` cannot run or list the backlog, `status` says the closed stories were not
-  judged.
+  verdict with `commit=HEAD` no longer counts; neither does an id that names no object, several
+  commits, or no commit, nor a hex prefix that a ref of that name shadows. A value that is no
+  commit id is printed as it is written. When `bd` cannot run or list the backlog, `status` says
+  the closed stories were not judged.
 - The contract states a limit of the gate: the proof, prediction and verdict lines are backlog
   text, so whoever can write the backlog can write them by hand; the evidence they cannot fake
   still needs receipts made by `machinery run`.
 
+- `waves` warns for open stories in the design's name whose acceptance criteria are empty, with
+  the `bd` command that fills them, the first ten and then how many more (`--criteria` names
+  every one), and counts the stories outside machinery that lack them.
 ### Design
 
 - `design.rendering: tool|project|off` (default `tool`) says who keeps the Markdown beside a model.
@@ -234,12 +238,6 @@ Notable changes to machinery, newest first. v1, the 0.x releases, keeps its hist
   written there is lost on the next adopt.
 - `init` refuses, exit 2 and before anything is written, in a directory that holds a
   `design/adoption.yaml` and no `machinery.yaml`, as `adopt` does.
-
-### Backlog
-
-- `waves` warns for open stories in the design's name whose acceptance criteria are empty, with
-  the `bd` command that fills them, the first ten and then how many more (`--criteria` names
-  every one), and counts the stories outside machinery that lack them.
 
 ### Failure modes
 

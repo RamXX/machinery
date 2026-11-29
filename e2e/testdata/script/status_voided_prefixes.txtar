@@ -2,8 +2,9 @@
 # not when several commits do, when only other objects do, or when a ref of that name shadows it;
 # the story gate, status and stage intake say the same of each. Another verdict that counts, a
 # reject or a hand-written ACCEPT, is named as the gate names it. A git command that fails while
-# the stories are judged stops status and fails stage intake. The lines are written by hand and the
-# stories imported in one bd call per batch (sections 14, 15.6 and 15.7)
+# the stories are judged stops status and fails stage intake. shop-rej goes through the real proof,
+# predict and accept commands; the other lines are written by hand and their stories imported in
+# one bd call per batch (sections 14, 15.6 and 15.7)
 fixture shop
 cp machinery-bd.yaml machinery.yaml
 cp risk.yaml design/risk.yaml
@@ -14,6 +15,18 @@ cp stdout .home/A.sha
 exec git rev-parse HEAD
 cp stdout .home/A.full
 exec bd init --stealth --non-interactive -p shop
+
+# shop-rej through the real commands at A: the builder's proof, then the verifier's prediction and
+# accept, which closes it
+exec bd create --id shop-rej --title 'Only a clerk ships, by the commands' --body-file c1.txt --silent
+exec machinery run -- sh e2e/orders.sh
+exec machinery proof --story shop-rej --post
+env BEADS_ACTOR=verifier
+exec machinery predict shop-rej --observation 'a Customer asks to ship a paid order' --expect 'FORBIDDEN, still Paid'
+exec machinery accept shop-rej --verdict accept --observed 'FORBIDDEN, the order stayed Paid' --close
+stdout '^passed$'
+stdout '^closed: shop-rej$'
+env BEADS_ACTOR=builder
 
 # B changes the code
 exec sh append.sh internal/api/handlers.go '// shipping'
@@ -28,7 +41,7 @@ exec cut -c1-6 .home/A.full
 cp stdout .home/S.sha
 exec sh objects.sh
 
-# batch 1: the prefixes; the shadowed prefix after a proof and a prediction at B; two accepts of A
+# batch 1: the prefixes; the shadowed prefix after a proof and a prediction at B; an accept of A
 exec sh mk.sh 1
 cp stdout .home/b1.jsonl
 exec bd import .home/b1.jsonl
@@ -52,17 +65,26 @@ exec sh has.sh .home/status.txt 'closed, acceptance void at HEAD: shop-ambc: acc
 exec sh has.sh .home/status.txt 'closed, acceptance void at HEAD: shop-sha: accepted at @S by verifier: @S is ambiguous in this repository'
 exec sh has.sh .home/status.txt 'closed, acceptance void at HEAD: shop-rej: accepted at @A by verifier: internal/api/handlers.go (a file under trace.code) changed since'
 exec sh has.sh .home/status.txt 'closed, acceptance void at HEAD: shop-up2: accepted at @A by verifier: internal/api/handlers.go (a file under trace.code) changed since'
+exec machinery status
+stdout '^closed, acceptance void at HEAD: 5 \(shop-amb, shop-ambc, shop-rej and 2 more\)$'
+! stdout 'closed without acceptance'
 exec machinery check --stage intake
 stdout '^  warn   closed, acceptance void at HEAD: 5 \(shop-amb, shop-ambc, shop-rej and 2 more\); machinery status --voided says what voids each$'
 stdout '^checked: 0 intake items, 5 closed stories$'
 
-# batch 2, after a proof and a prediction at B: a reject counts, and so does an ACCEPT, which is no
-# accept; status names each as the gate does
+# at B, after a proof and a prediction: a reject by the real accept command counts, and so does
+# an ACCEPT by hand, which is no accept; status names each as the gate does
+exec machinery run -- sh e2e/orders.sh
+exec machinery proof --story shop-rej --post
+env BEADS_ACTOR=verifier
+exec machinery predict shop-rej --observation 'a Customer asks to ship a paid order' --expect 'FORBIDDEN, still Paid'
+exec machinery accept shop-rej --verdict reject --observed 'a Customer shipped the order'
+env BEADS_ACTOR=builder
 exec sh mk.sh 2
 cp stdout .home/b2.jsonl
 exec bd import .home/b2.jsonl
 exec mrun 1 story shop-rej
-stdout '^  ERROR  verdict reject by verifier at [0-9a-f]{7}: shipped$'
+stdout '^  ERROR  verdict reject by verifier at [0-9a-f]{7}: a Customer shipped the order$'
 ! stdout 'acceptance is for'
 exec mrun 1 story shop-up2
 stdout '^  ERROR  verdict ACCEPT by verifier at [0-9a-f]{7}: byhand$'
@@ -122,6 +144,9 @@ areas:
     tier: consequential
     why: "authorization: only a Clerk ships"
     ids: ["act:Order.ship", "tc:ORDE-e6d28f"]
+-- c1.txt --
+machinery:ids tc:ORDE-e6d28f
+machinery:scope internal/api/**
 -- mk.sh --
 # mk.sh <batch>: stories as JSONL for bd import, closed, each with its proof, prediction and
 # verdict lines written by hand, A and B being the commits of the history
@@ -141,11 +166,9 @@ case "$1" in
   story shop-ambc "$ids" "$(lines "$A")\n$(v "$(cat .home/ambc.txt)")"
   story shop-one "$ids" "$(lines "$A")\n$(v "$(cat .home/one.txt)")"
   story shop-sha "$ids" "$(lines "$B")\n$(v "$(cut -c1-6 .home/A.full)")"
-  story shop-rej "$ids" "$(lines "$A")\n$(v "$A")"
   story shop-up2 "$ids" "$(lines "$A")\n$(v "$A")"
   ;;
 2)
-  story shop-rej "$ids" "$(lines "$A")\n$(v "$A")\n$(lines "$B")\n$(v "$B" shipped reject)"
   story shop-up2 "$ids" "$(lines "$A")\n$(v "$A")\n$(lines "$B")\n$(v "$B" byhand ACCEPT)"
   ;;
 esac

@@ -509,13 +509,13 @@ func isCommitID(v string) bool {
 }
 
 // Name is how a message names the commit of a line (section 15.6): the short
-// sha of the commit it resolves to, else the value as written, a run of hex
-// digits cut to seven.
+// sha of the commit it resolves to, a commit id that resolves to none by its
+// first seven digits, and any other value as it is written.
 func (r Reach) Name(value string) string {
 	if r.Commit != "" {
 		return gitx.Short(r.Commit)
 	}
-	if strings.Trim(value, "0123456789abcdefABCDEF") == "" {
+	if isCommitID(value) {
 		return gitx.Short(value)
 	}
 	return value

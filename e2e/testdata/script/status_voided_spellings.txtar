@@ -56,6 +56,9 @@ exec sh has.sh .home/status.txt 'closed, acceptance void at HEAD: shop-mis: acce
 exec sh has.sh .home/status.txt 'closed, acceptance void at HEAD: shop-tree: accepted at @T by verifier: @T is not a commit'
 exec sh has.sh .home/status.txt 'closed without acceptance: shop-cap: consequential, no accept verdict'
 exec sh has.sh .home/status.txt 'closed without acceptance: shop-nc: consequential, no accept verdict'
+exec machinery status
+stdout '^closed, acceptance void at HEAD: 5 \(shop-mis, shop-sh, shop-su and 2 more\)$'
+stdout '^closed without acceptance: 2 \(shop-cap, shop-nc\)$'
 exec machinery check --stage intake
 stdout '^  warn   closed, acceptance void at HEAD: 5 \(shop-mis, shop-sh, shop-su and 2 more\); machinery status --voided says what voids each$'
 stdout '^  warn   closed without acceptance: 2 \(shop-cap, shop-nc\); their tier asks for a verifier: machinery status --voided lists each$'
