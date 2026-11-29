@@ -5,6 +5,9 @@ Notable changes to machinery, newest first. v1, the 0.x releases, keeps its hist
 
 ## [Unreleased]
 
+- Adopted projects can waive inherited unlinked failure modes. Waived rows still count as
+  unlinked and cover no subject. The ratchet rejects waivers for failure modes added since the base.
+
 - `machinery check --base` warns about each cross-reference waiver added since the base, with
   its reason. Moving a waiver between configuration files or rewording its reason is silent.
 

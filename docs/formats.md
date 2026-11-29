@@ -1204,8 +1204,8 @@ the catalog id, compared case-insensitively.
 - **Values.** `subject` is required; `required` and `kind` are optional (default `fault`),
   with the value rules of section 5.4 and its messages. An entry that names a subject and gives
   no `required`, for a row whose own cell gives none either, is no finding: the row **names a
-  subject and no required value** (section 6.6). It is unlinked for the verdict of stage
-  `xref-failure` and counted there and by stage `failure-modes`, and it stops neither
+  subject and no required value** (section 6.6). It counts as unlinked in stages
+  `xref-failure` and `failure-modes`, and it stops neither
   `machinery gen` nor `machinery adopt` (sections 7 and 17.2): it is owed and generated like
   any row. A `required` that is given and is none of the four stays an ERROR, with the message
   of section 5.4. `no_subject: "<reason>"` in place of `subject` declares the rows subject-less
@@ -1254,8 +1254,8 @@ Every imported row is then one of three:
   entry is never a link by being there. It is an obligation all the same: `fm:<id>` is owed,
   claimed and traced like any failure mode. It names nothing, so it takes part in no subject
   rule of `xref-failure`: it neither resolves nor covers an invoke, a dependency, an action, a
-  failure state or a failure event. While one row is unlinked, stage `xref-failure` is not
-  demonstrated (section 6.6).
+  failure state or a failure event. While one unlinked row has no `unlinked` waiver, stage
+  `xref-failure` is not demonstrated unless it fails on a finding (section 6.6).
 
 ### 5.5 Risk file
 
@@ -1597,31 +1597,33 @@ reason and there is no `subject`. Every other failure mode is **unaccounted for*
 empty or malformed; a subject that resolves to nothing; a missing or invalid `required`; a
 `no_subject` with a blank reason or beside a `subject`. Only a linked failure mode covers an
 invoke, a dependency, an action, a failure state or a failure event. Stage `failure-modes` has
-the ERROR of a malformed entry; this stage counts it as `unlinked` all the same, so that it
-never passes over one, run alone, in `check`, in `assess` or in a rehearsal. A failure mode
+the ERROR of a malformed entry; this stage counts it as `unlinked` all the same. A failure mode
 that **names a subject and no required value** is an unaccounted one that somebody did look at:
 its subject has one of the forms of section 5.4 and resolves, it has no `no_subject` key, and its
 `required` is missing or not one of the four. It is counted on its own, as a part of
 `unlinked`, so that the rows that only wait for the value are told apart from the rows nobody
-linked. It stays unlinked for every rule and for the result. In the links file a missing value
+linked. It stays unlinked for every rule. In the links file a missing value
 is no finding of stage `failure-modes` and stops neither generation nor adoption (section
 5.4.1); a value that is given and is none of the four is an ERROR there, and in the failure-mode
 file a missing one is too (section 5.4). A subject of one of the forms of section 5.4 that names
 nothing is a `subject-resolves` finding (or `unknown-system`) whatever its `required` value:
-such a failure mode is unlinked, and is not counted as naming a subject. While one failure mode
-is unaccounted for, the stage did not compare every failure mode with the design: one linked
-row among many is no pass. Its result is
+such a failure mode is unlinked, and is not counted as naming a subject. While one unlinked
+failure mode has no `unlinked` waiver, one linked row among many is no pass. Its result is
 `not demonstrated: <n> of <m> failure modes name no subject; link each in <links file> or declare it there with no_subject and a reason`,
-where `<n>` counts those unaccounted for, `<m>` every failure mode, and `<links file>` is
+where `<n>` counts unlinked rows without that waiver, `<m>` every failure mode, and `<links file>` is
 `a links file (import.failure_modes.links)` when none is configured; when none of them is an
 imported row the middle part is `give each a subject in <failure-mode file>`. When some of them
 name a subject and no required value the result ends
-`; <k> of them name a subject and no required value: add required to each`. When none is
-unaccounted for and still no failure mode names a subject (every one is declared subject-less), it compared none:
-`not demonstrated: no failure mode names a subject` (`nothing to check` when there is nothing at
-all to compare). Neither is ever passed, waivers or not; with findings the stage is failed
-(section 3.2). A waiver does not link a row: a waived `subject-resolves` finding prints as a
-warning and its failure mode stays unlinked.
+`; <k> of them name a subject and no required value: add required to each`. When every unlinked
+row is waived and there is at least one linked row, the stage passes unless it has a blocking
+finding (section 3.2). When every unlinked row is waived and no row is linked, the stage
+compared none and is `not demonstrated: no failure mode names a subject` (`nothing to check`
+when there is nothing at all to compare). Blocking findings still fail the stage.
+A waiver does not link a row. An `unlinked` waiver prints
+`warn   waived: unlinked: fm:<id>: <failure> (<reason>)` using the row's own failure text, and
+the row still counts as unlinked in `checked:` and covers no subject. A waived
+`subject-resolves` finding prints as a warning and leaves the row unlinked. Line breaks in an
+`unlinked` warning print as `\n` or `\r`.
 
 ### 6.7 Waivers
 
@@ -1634,14 +1636,17 @@ waivers:
   - {rule: action-event, id: "act:Order.place", reason: "creation enters the initial state"}
 ```
 
-`rule` is a rule name from the tables above. `id` is the subject the finding names: an `act:` id;
+`rule` is a rule name from the tables above or `unlinked`. `id` is the subject the finding names: an `act:` id;
 `<machine id>.<event>` for `event-action` (`entity:<Name>` for an entity that declares no
 action, the machine id for an operational machine that serves only such entities); the machine id for `machine-binding` and `state-enum` (`entity:<Name>` for an entity
 with no enum-typed attribute); `entity:<Name>` for `entity-machine`;
 `<METHOD> <path>` or `RPC <Service>/<Rpc>` for `operation-id`; the failure-mode subject for
 `subject-resolves`; `invoke:<machine id>.<src>`, `dependency:<name>`, `state:<machine id>.<State>`
-or `event:<machine id>.<event>` for the failure rules. A
-finding prints as `<rule>: <subject>: <what is wrong>`. `reason` is
+or `event:<machine id>.<event>` for the failure rules; the obligation id `fm:<id>` for `unlinked`,
+which matches only an unlinked row (section 6.6). The rule `unlinked` is only for projects
+brought in by `machinery adopt`, using the definition of adopted in section 14. Otherwise it is
+the configuration error `config: waivers: unlinked <id>: this rule is for a project brought in by machinery adopt; link the row or declare it with no_subject and a reason`.
+A finding prints as `<rule>: <subject>: <what is wrong>`. `reason` is
 required. A waived finding prints as `warn   waived: <message> (<reason>)`. A waiver that matches
 no finding is an ERROR `stale waiver`, so the list only shrinks. Only cross-reference rules can be
 waived; a waiver of rule `trace` is refused with what to do instead (section 8, "Symbolic links").
@@ -3765,7 +3770,7 @@ that was established at the base may quietly stop being established:
 | `tier-lowered` | An id has a lower tier than at the base: `ERROR  ratchet: tier lowered: <id> <old> -> <new>`, unless the risk file records the lowering under `lowered:` (section 23), which prints as `warn` with the recorded reason. |
 | `baseline-grew` | An architecture or tests baseline has an entry the base did not have: `ERROR  ratchet: baseline grew: <rule> <subject>`, unless the entry's file is newly in scope (it matches a scope glob the base did not have and was outside the base's scope). |
 | `spec-weakened` | A formal baseline acceptance (section 16.6) that the base did not have prints as `warn   ratchet: weakened since <ref>: <spec>: <change> (<reason>)`. |
-| `waiver-added` | A waiver (section 6.7) whose rule and id pair the base's merged `machinery.yaml` and `design/adoption.yaml` did not have prints as `warn   ratchet: waiver added since <ref>: <rule> <id> (<reason>)`, one warning line per added waiver, sorted by rule then id. Line breaks within a value print as `\n` or `\r`. A waiver records a reviewed decision with its reason. Moving a waiver between the files, removing it, or changing only its reason prints nothing. With no configuration at the base, the ratchet stage is not applicable, so this rule prints nothing. |
+| `waiver-added` | A waiver (section 6.7) whose rule and id pair the base's merged `machinery.yaml` and `design/adoption.yaml` did not have prints as `warn   ratchet: waiver added since <ref>: <rule> <id> (<reason>)`, one warning line per added waiver, sorted by rule then id. An added `unlinked` waiver whose `fm:<id>` is absent from the base's generated obligation list is `ERROR  ratchet: unlinked waiver for a new failure mode since <ref>: fm:<id>; link it or declare it with no_subject and a reason: only a failure mode the base already had may be waived`. With no generated obligation list at the base it is the usual warning. Line breaks within a value print as `\n` or `\r`. A waiver records a reviewed decision with its reason. Moving a waiver between the files, removing it, or changing only its reason prints nothing. With no configuration at the base, the ratchet stage is not applicable, so this rule prints nothing. |
 | `rendering-off` | The tool compared the rendering beside a model at the base (`design.rendering` `tool`, which a base without the key had) and does not now: `warn   ratchet: rendering switched off: design.rendering was tool at <ref> and is <project|off> now`. A project whose house-style pass rewrites the Markdown changes it on purpose; the ratchet makes the change seen. |
 | `review-off` | A review gate (section 15.10) that was required at the base is off now: `warn   ratchet: review switched off: review.<kind> was required at <ref> and is off now`. A project being adopted switches a gate off on purpose; the ratchet makes the change seen. |
 | `adapter-widened` | The policy `evidence.adapter` (section 10.3) lets adapter evidence prove an id it could not prove at the base, or at a weaker granularity. Policies are compared by what they admit, not by how they are written: for each tier and each kind among `inv`, `sc`, `fm` and `ck`, the least granularity an adapter pass needs to prove such an id, `function`, `file`, or `never` (the kind is not in `allow` or the tier not in `tiers`). One finding per tier and change, `<kinds>` in the order `inv`, `sc`, `fm`, `ck`, separated by `, `: `ERROR  ratchet: adapter widened: <tier> <kinds> ids: never -> <granularity>; an id of a critical or vital area needs a receipt its test emits after its own assertions` for a critical or vital tier, and `warn   ratchet: adapter widened: <tier> <kinds> ids: <old> -> <new>` for every other change that admits more (`never -> function`, `never -> file`, `function -> file`, in this order within a tier, the tiers from routine to vital). For `evidence.adapter.sources`, compared as pairs of a `package` glob and a `files` glob: `warn   ratchet: adapter widened: evidence.adapter.sources: <package> <- <files> added`, one per package glob in the order written, with the file globs the base did not map from it; an entry with `dir: true` is the pair of its pattern and `dir: true`, which prints in the place of the file globs. `evidence.adapter.claims` `all` at the base and `any` now lets one claimant prove an id several claim: one finding per tier for which adapter evidence may now prove some kind, `<kinds>` those kinds, `ERROR  ratchet: adapter widened: <tier> <kinds> ids: claims all -> any; an id of a critical or vital area needs a receipt its test emits after its own assertions` for a critical or vital tier and `warn   ratchet: adapter widened: <tier> <kinds> ids: claims all -> any` for the others. For `evidence.adapter.excused`, compared as pairs of a `tests` glob and a `functions` pattern (none for an entry without `functions`): an entry with a pair the base did not have is `ratchet: adapter widened: evidence.adapter.excused: entry <n> <added|widened>: <pairs>: <reason>`, `widened` when the base had a pair of one of its `tests` globs and `added` otherwise, `<pairs>` the new ones as `tests <glob>[, functions <pattern>]` joined by `; `; it is an ERROR, followed by `; it covers a claimant of <id>, in a <tier> area (<areas>)` (the first such id, sorted), when the new pairs cover a claimant (section 10.3) of an id of a critical or vital area, and a warn otherwise. An entry of `design/excused.yaml` (section 2.2) is named `design/excused.yaml: entry <n>` in place of `evidence.adapter.excused: entry <n>`, and the pairs of the base are those of both files at the base: moving an entry from one file to the other raises nothing. A base without the block had the defaults. Narrowing raises nothing, and neither does a policy written another way that admits the same. |

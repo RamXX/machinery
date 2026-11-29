@@ -2,10 +2,13 @@ package stages
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/RamXX/machinery/v2/internal/project"
 	"github.com/RamXX/machinery/v2/internal/report"
 )
+
+var waiverLine = strings.NewReplacer("\n", `\n`, "\r", `\r`)
 
 // waivers applies the waivers of machinery.yaml (section 6.7) to the findings
 // of the rules one stage owns.
@@ -33,15 +36,26 @@ func waiversFor(p *project.Project, rules ...string) *waivers {
 // find reports a finding "<rule>: <subject>: <what>". A waiver naming the rule
 // and the subject turns it into a warning that carries the reason.
 func (w *waivers) find(s *report.Stage, rule, subject, format string, a ...any) {
-	msg := fmt.Sprintf("%s: %s: %s", rule, subject, fmt.Sprintf(format, a...))
+	what := fmt.Sprintf(format, a...)
+	if !w.waive(s, rule, subject, what) {
+		s.Errorf("%s: %s: %s", rule, subject, what)
+	}
+}
+
+// waive reports a matching waiver and marks it used.
+func (w *waivers) waive(s *report.Stage, rule, subject, what string) bool {
 	for i, wv := range w.list {
 		if wv.Rule == rule && wv.ID == subject {
 			w.used[i] = true
-			s.Warnf("waived: %s (%s)", msg, wv.Reason)
-			return
+			msg := fmt.Sprintf("waived: %s: %s: %s (%s)", rule, subject, what, wv.Reason)
+			if rule == project.RuleUnlinked {
+				msg = waiverLine.Replace(msg)
+			}
+			s.Warnf("%s", msg)
+			return true
 		}
 	}
-	s.Errorf("%s", msg)
+	return false
 }
 
 // stale reports every waiver that matched no finding.

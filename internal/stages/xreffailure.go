@@ -13,7 +13,7 @@ import (
 func init() { Bind("xref-failure", XrefFailure) }
 
 var xrefFailureRules = []string{"subject-resolves", "invoke-failure-mode", "dependency-failure-mode", "tiered-action-abuse",
-	"failure-state-mode", "failure-event-mode"}
+	"failure-state-mode", "failure-event-mode", project.RuleUnlinked}
 
 // The rules that hold the failure states and failure events of the machines.
 const (
@@ -29,11 +29,12 @@ func XrefFailure(ctx *Context) *report.Stage {
 	fstates, fevents := failureSubjects(d)
 	if !d.HasFailureModes() {
 		if len(fstates) == 0 && len(fevents) == 0 {
+			waiversFor(p, project.RuleUnlinked).stale(s)
 			return s.NotApplicable("no design.failure_modes configured")
 		}
 		// the machines declare failures and nothing says what to do about
 		// them: only the two rules that ask for it run
-		w := waiversFor(p, ruleFailureState, ruleFailureEvent)
+		w := waiversFor(p, ruleFailureState, ruleFailureEvent, project.RuleUnlinked)
 		failureGaps(s, w, fstates, fevents, nil, func(_, what, when string) string {
 			return "no failure mode names this " + what + "; configure design.failure_modes and declare what the system must do when it " + when
 		})
@@ -81,6 +82,17 @@ func XrefFailure(ctx *Context) *report.Stage {
 	failureGaps(s, w, fstates, fevents, named, func(id, what, when string) string {
 		return a.gap(p, d, id, what, "declare what the system must do when it "+when+" in "+d.FailureModeTarget())
 	})
+	unwaived, imported, noRequired := 0, false, 0
+	for _, row := range a.unlinked {
+		if w.waive(s, project.RuleUnlinked, "fm:"+row.mode.ID, row.mode.Failure) {
+			continue
+		}
+		unwaived++
+		imported = imported || row.mode.Imported
+		if row.noRequired {
+			noRequired++
+		}
+	}
 	w.stale(s)
 	s.Count(len(d.FailureModes), "failure modes")
 	a.count(s, d.ImportsFM)
@@ -90,21 +102,21 @@ func XrefFailure(ctx *Context) *report.Stage {
 		s.NotDemonstrated("nothing to check")
 	}
 	switch {
-	case a.unlinked > 0:
+	case unwaived > 0:
 		// a row that names nothing and does not say why was not compared
 		// with the design: one linked row among many is no pass
 		todo := "give each a subject in " + d.FailureModeTarget()
-		if a.unlinkedRows > 0 {
+		if imported {
 			todo = "link each in " + linksTarget(p)
 		}
 		reason := fmt.Sprintf("%d of %d failure modes name no subject; %s or declare it there with no_subject and a reason",
-			a.unlinked, len(d.FailureModes), todo)
-		if a.noRequired > 0 {
-			reason += fmt.Sprintf("; %d of them name a subject and no required value: add required to each", a.noRequired)
+			unwaived, len(d.FailureModes), todo)
+		if noRequired > 0 {
+			reason += fmt.Sprintf("; %d of them name a subject and no required value: add required to each", noRequired)
 		}
 		s.NotDemonstrated(reason)
 	case len(d.FailureModes) > 0 && a.linked == 0:
-		// every failure mode is declared subject-less: none was compared
+		// every row is subject-less or waived: none was compared
 		s.NotDemonstrated("no failure mode names a subject")
 	}
 	return s

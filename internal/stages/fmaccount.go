@@ -15,12 +15,11 @@ import (
 // computed once per command; stages failure-modes and xref-failure print it
 // with count, and xref-failure reports the subjects that name nothing.
 type failureAccount struct {
-	linked, unlinked, subjectLess int
+	linked, subjectLess int
+	unlinked            []unlinkedFailure
 	// noRequired counts the unlinked ones whose subject resolves and that
 	// only lack a valid required value.
 	noRequired int
-	// unlinkedRows counts the imported rows among the unlinked.
-	unlinkedRows int
 	// named holds the subjects of the linked failure modes, abused those of
 	// kind abuse.
 	named, abused map[string]bool
@@ -33,6 +32,11 @@ type failureAccount struct {
 	// waiting holds, per subject, the failure modes that name it and no
 	// required value, in the order of the failure modes.
 	waiting map[string][]design.FailureMode
+}
+
+type unlinkedFailure struct {
+	mode       design.FailureMode
+	noRequired bool
 }
 
 // unresolvedSubject is a subject of one of the forms of section 5.4 that
@@ -94,7 +98,8 @@ func accountFailures(p *project.Project, d *design.Design) *failureAccount {
 				a.unresolved = append(a.unresolved, unresolvedSubject{fm: fm.ID, subject: fm.Subject, why: why})
 			}
 		}
-		if resolves && !dialect.ValidRequired(fm.Required) {
+		noRequired := resolves && !dialect.ValidRequired(fm.Required)
+		if noRequired {
 			// it names something of the design and does not say what the
 			// system must do: counted on its own, and still not linked
 			a.noRequired++
@@ -102,10 +107,7 @@ func accountFailures(p *project.Project, d *design.Design) *failureAccount {
 			resolves = false
 		}
 		if !resolves {
-			a.unlinked++
-			if fm.Imported {
-				a.unlinkedRows++
-			}
+			a.unlinked = append(a.unlinked, unlinkedFailure{mode: fm, noRequired: noRequired})
 			continue
 		}
 		a.linked++
@@ -122,8 +124,8 @@ func accountFailures(p *project.Project, d *design.Design) *failureAccount {
 // unaccounted for, then those that name a subject and no required value and
 // the subject-less ones, each when there is one.
 func (a *failureAccount) count(s *report.Stage, imports bool) {
-	if imports || a.unlinked > 0 {
-		s.Count(a.linked, "linked").Count(a.unlinked, "unlinked")
+	if imports || len(a.unlinked) > 0 {
+		s.Count(a.linked, "linked").Count(len(a.unlinked), "unlinked")
 	}
 	if a.noRequired > 0 {
 		s.Count(a.noRequired, "name a subject and no required value")

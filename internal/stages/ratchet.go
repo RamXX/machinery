@@ -65,9 +65,15 @@ func Ratchet(ctx *Context) *report.Stage {
 	d := ctx.Design()
 
 	var inv baseInventory
+	var baseIDs map[string]bool
 	if data, ok := show(s, p.Root, ref, strings.TrimSuffix(bcfg.Design.Gen, "/")+"/obligations.json"); ok {
 		if err := json.Unmarshal(data, &inv); err != nil {
 			s.Errorf("obligations.json at %s: %v", ref, err)
+		} else {
+			baseIDs = make(map[string]bool, len(inv.Obligations))
+			for _, o := range inv.Obligations {
+				baseIDs[o.ID] = true
+			}
 		}
 	}
 	baseOwed := map[string]bool{}
@@ -166,7 +172,7 @@ func Ratchet(ctx *Context) *report.Stage {
 
 	// spec-weakened
 	entries += ratchetSpecs(s, p, bp, ref)
-	ratchetWaivers(s, bcfg.Waivers, p.Cfg.Waivers, ref)
+	ratchetWaivers(s, bcfg.Waivers, p.Cfg.Waivers, ref, baseIDs)
 
 	s.Count(len(inv.Obligations), "obligations").Count(len(bcfg.Scope), "scope globs").
 		Count(tiered, "tiered ids").Count(entries, "baseline entries")
@@ -177,22 +183,26 @@ func Ratchet(ctx *Context) *report.Stage {
 }
 
 // ratchetWaivers compares merged waivers by rule and id (section 11.3).
-func ratchetWaivers(s *report.Stage, base, now []project.Waiver, ref string) {
+func ratchetWaivers(s *report.Stage, base, now []project.Waiver, ref string, baseIDs map[string]bool) {
 	type waiverKey struct{ rule, id string }
 	had := make(map[waiverKey]bool, len(base))
 	for _, w := range base {
 		had[waiverKey{w.Rule, w.ID}] = true
 	}
 	prefix := fmt.Sprintf("ratchet: waiver added since %s: ", ref)
-	line := strings.NewReplacer("\n", `\n`, "\r", `\r`)
 	for _, w := range now {
 		if had[waiverKey{w.Rule, w.ID}] {
+			continue
+		}
+		if w.Rule == project.RuleUnlinked && baseIDs != nil && !baseIDs[w.ID] {
+			msg := fmt.Sprintf("ratchet: unlinked waiver for a new failure mode since %s: %s; link it or declare it with no_subject and a reason: only a failure mode the base already had may be waived", ref, w.ID)
+			s.Errorf("%s", waiverLine.Replace(msg))
 			continue
 		}
 		key := prefix + w.Rule + " " + w.ID
 		s.Findings = append(s.Findings, report.Finding{
 			Sev: report.Warn,
-			Msg: line.Replace(key + " (" + w.Reason + ")"),
+			Msg: waiverLine.Replace(key + " (" + w.Reason + ")"),
 			Key: key,
 		})
 	}

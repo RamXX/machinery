@@ -1,0 +1,54 @@
+# Section 11.3 lets an adopted project waive only rows the base already owed or proved.
+fixture library
+cp adopted.yaml design/adoption.yaml
+exec sed '/RISK-4/d' design/risk-links.yaml
+cp stdout design/risk-links.yaml
+gitinit
+exec git tag without-inventory
+! exists design/gen/obligations.json
+exec machinery gen
+exists design/gen/obligations.json
+grep '"id": "fm:risk-4"' design/gen/obligations.json
+gitcommit 'generate the base obligation list'
+exec git tag inventoried
+
+cp waive-existing.yaml design/adoption.yaml
+exec mrun 0 check --stage ratchet --base inventoried
+stdout '^  warn   ratchet: waiver added since inventoried: unlinked fm:risk-4 \(shelf list review pending\)$'
+stdout '^passed$'
+
+# A newly cataloged row can be unlinked, but the branch may not waive it against this base.
+exec cat docs/risks.md new-row.md
+cp stdout docs/risks.md
+cp waive-new.yaml design/adoption.yaml
+exec mrun 1 check --stage ratchet --base inventoried
+stdout '^  ERROR  ratchet: unlinked waiver for a new failure mode since inventoried: fm:risk-5; link it or declare it with no_subject and a reason: only a failure mode the base already had may be waived$'
+! stdout 'waiver added since'
+stdout '^failed: 1 finding\(s\)$'
+
+# A base without generated obligations provides no inventory for the comparison.
+exec mrun 0 check --stage ratchet --base without-inventory
+stdout '^  warn   ratchet: waiver added since without-inventory: unlinked fm:risk-5 \(return review pending\)$'
+stdout '^passed$'
+
+-- adopted.yaml --
+version: 1
+tests:
+  baseline: design/tests-baseline.yaml
+-- waive-existing.yaml --
+version: 1
+tests:
+  baseline: design/tests-baseline.yaml
+waivers:
+  - {rule: unlinked, id: "fm:risk-4", reason: "shelf list review pending"}
+-- waive-new.yaml --
+version: 1
+tests:
+  baseline: design/tests-baseline.yaml
+waivers:
+  - {rule: unlinked, id: "fm:risk-5", reason: "return review pending"}
+-- design/tests-baseline.yaml --
+version: 1
+baseline: []
+-- new-row.md --
+RISK-5 | low | A return is recorded twice. | The desk records the return once.
