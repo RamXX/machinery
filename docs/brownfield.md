@@ -469,8 +469,17 @@ warn   inconsistent: tc:SHIP-422414: 1 failing and 2 passing run(s): pass, fail,
 
 and `status` prints the count (`verify --inconsistent` names every id past the first ten). By
 default the fail stands: the id is `failed` while its run is valid at HEAD, whatever passed before
-or after it. Deleting the failing run's file gets past it by forgetting the failure; do not. To
-recover without a commit, say how many passing runs outweigh a fail:
+or after it. Deleting the failing run's file does not forget it: the run ledger, in the git
+directory, keeps the run as a missing run, and `verify`, `status` and `proof` print
+
+```
+ledger: 1 run(s) at a commit valid at HEAD have no receipts file that matches what machinery run recorded: .machinery/receipts/<file>; their verdicts are unknown, and a fail may have been removed
+```
+
+until a commit voids it. Until a run after it passes an id, the id is `run missing: <id>: 0 of 1
+passes since the last missing run`, refused by the story gate and kept by `owed sync`. Removing
+`.machinery` leaves the ledger; only removing the ledger with it, as a fresh clone has none, goes
+unseen. To recover from a fail without a commit, say how many passing runs outweigh it:
 
 ```yaml
 evidence:
