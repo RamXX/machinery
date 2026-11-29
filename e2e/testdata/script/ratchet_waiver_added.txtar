@@ -1,0 +1,93 @@
+# The ratchet compares the merged waiver lists by rule and id (section 11.3).
+gitinit
+exec git tag before-config
+fixture shop
+exec machinery gen
+cp machinery.yaml with-waiver.yaml
+
+# The initial setup reports no added waiver against a base without configuration.
+exec mrun 0 check --stage ratchet --base before-config
+stdout '^not applicable: no machinery\.yaml at before-config: nothing was established there$'
+! stdout 'waiver added since'
+
+exec sed '/^waivers:$/,$d' machinery.yaml
+cp stdout no-waiver.yaml
+cp no-waiver.yaml machinery.yaml
+gitcommit 'configure the project without waivers'
+exec git tag no-waiver
+
+# The same waiver is reported when added to either file, with the current reason.
+cp with-waiver.yaml machinery.yaml
+exec mrun 0 check --stage ratchet --base no-waiver
+stdout '^  warn   ratchet: waiver added since no-waiver: action-event act:Order\.place \(creation enters the initial state Pending\)$'
+stdout -count=1 'waiver added since'
+gitcommit 'waive the creation action in the main configuration'
+exec git tag primary-waiver
+
+cp no-waiver.yaml machinery.yaml
+cp adopted.yaml design/adoption.yaml
+exec mrun 0 check --stage ratchet --base no-waiver
+stdout '^  warn   ratchet: waiver added since no-waiver: action-event act:Order\.place \(creation enters the initial state Pending\)$'
+stdout -count=1 'waiver added since'
+
+# Moving to the adoption file and back prints nothing.
+exec mrun 0 check --stage ratchet --base primary-waiver
+! stdout 'waiver added since'
+gitcommit 'move the waiver to the adoption file'
+exec git tag adoption-waiver
+rm design/adoption.yaml
+cp with-waiver.yaml machinery.yaml
+exec mrun 0 check --stage ratchet --base adoption-waiver
+! stdout 'waiver added since'
+
+# Removal and reason-only edits print nothing.
+cp no-waiver.yaml machinery.yaml
+exec mrun 0 check --stage ratchet --base primary-waiver
+! stdout 'waiver added since'
+exec sed 's/creation enters the initial state Pending/placing an order starts it in Pending/' with-waiver.yaml
+cp stdout machinery.yaml
+exec mrun 0 check --stage ratchet --base primary-waiver
+! stdout 'waiver added since'
+
+# Two added waivers are printed in id order even when the files list them in reverse.
+exec sed -f add-archive.sed design/model/shop.modelith.yaml
+cp stdout design/model/shop.modelith.yaml
+cp with-waiver.yaml machinery.yaml
+cp archive.yaml design/adoption.yaml
+exec mrun 0 check --stage ratchet --base no-waiver
+cp stdout ratchet-output.txt
+exec grep 'waiver added since' ratchet-output.txt
+cmp stdout sorted.txt
+
+# Rule order takes precedence over id order.
+cp no-waiver.yaml machinery.yaml
+exec sed 's/invoke:order\.chargePayment/dependency:billing/' design/failure-modes.yaml
+cp stdout design/failure-modes.yaml
+cp failure-waivers.yaml design/adoption.yaml
+exec mrun 0 check --stage ratchet --base no-waiver
+cp stdout ratchet-output.txt
+exec grep 'waiver added since' ratchet-output.txt
+cmp stdout sorted-rules.txt
+
+-- adopted.yaml --
+version: 1
+waivers:
+  - {rule: action-event, id: "act:Order.place", reason: "creation enters the initial state Pending"}
+-- archive.yaml --
+version: 1
+waivers:
+  - {rule: action-event, id: "act:Order.archive", reason: "archiving is recorded outside the lifecycle\nreviewed with operations"}
+-- add-archive.sed --
+/name: place, actor:/a\
+      - {name: archive, actor: Clerk}
+-- sorted.txt --
+  warn   ratchet: waiver added since no-waiver: action-event act:Order.archive (archiving is recorded outside the lifecycle\nreviewed with operations)
+  warn   ratchet: waiver added since no-waiver: action-event act:Order.place (creation enters the initial state Pending)
+-- failure-waivers.yaml --
+version: 1
+waivers:
+  - {rule: subject-resolves, id: "dependency:billing", reason: "billing is described separately"}
+  - {rule: invoke-failure-mode, id: "invoke:order.chargePayment", reason: "the provider is being replaced"}
+-- sorted-rules.txt --
+  warn   ratchet: waiver added since no-waiver: invoke-failure-mode invoke:order.chargePayment (the provider is being replaced)
+  warn   ratchet: waiver added since no-waiver: subject-resolves dependency:billing (billing is described separately)

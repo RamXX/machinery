@@ -5,6 +5,9 @@ Notable changes to machinery, newest first. v1, the 0.x releases, keeps its hist
 
 ## [Unreleased]
 
+- `machinery check --base` warns about each cross-reference waiver added since the base, with
+  its reason. Moving a waiver between configuration files or rewording its reason is silent.
+
 ### Tiers
 
 - Tier candidates (docs/formats.md section 23.5): the ids the structured design flags as needing
