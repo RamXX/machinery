@@ -1458,9 +1458,12 @@ The findings of `event-action` about one that does not hold:
   transition between two states inside it that are not tagged `failure` themselves). Every
   other one is: a move from a state that is not tagged `failure`, and a move from one state
   tagged `failure` into a different one, directly or by a branch followed after the event,
-  because the event then records a new failure. The rule is held per transition: a transition
-  that stays in its failure state does not excuse another one on the same event that moves into
-  it from elsewhere.
+  because the event then records a new failure. A state tagged `failure` nested inside the one
+  the machine is in is such a different one: in `held`, tagged `failure`, a transition on the
+  event from `held.waiting` into `held.stuck`, tagged `failure` too, comes to `held.stuck`,
+  which is a ground, while `held`, which the machine was in, is none. The rule is held per
+  transition: a transition that stays in its failure state does not excuse another one on the
+  same event that moves into it from elsewhere.
 
 `<where>` is `remove it from _refusal_events in <file>`, or
 `remove the refusal from import.machines.annotate <key> (for <file>)`. As for an alias, a
@@ -1598,18 +1601,16 @@ is no finding of stage `failure-modes` and stops neither generation nor adoption
 5.4.1); a value that is given and is none of the four is an ERROR there, and in the failure-mode
 file a missing one is too (section 5.4). A subject of one of the forms of section 5.4 that names
 nothing is a `subject-resolves` finding (or `unknown-system`) whatever its `required` value:
-such a failure mode is unlinked, and is not counted as naming a subject. While one failure mode is unaccounted for,
-the stage did
-not compare every failure mode with the design: one linked row among many is no pass. Its result
-is
+such a failure mode is unlinked, and is not counted as naming a subject. While one failure mode
+is unaccounted for, the stage did not compare every failure mode with the design: one linked
+row among many is no pass. Its result is
 `not demonstrated: <n> of <m> failure modes name no subject; link each in <links file> or declare it there with no_subject and a reason`,
 where `<n>` counts those unaccounted for, `<m>` every failure mode, and `<links file>` is
 `a links file (import.failure_modes.links)` when none is configured; when none of them is an
 imported row the middle part is `give each a subject in <failure-mode file>`. When some of them
 name a subject and no required value the result ends
 `; <k> of them name a subject and no required value: add required to each`. When none is
-unaccounted for and
-still no failure mode names a subject (every one is declared subject-less), it compared none:
+unaccounted for and still no failure mode names a subject (every one is declared subject-less), it compared none:
 `not demonstrated: no failure mode names a subject` (`nothing to check` when there is nothing at
 all to compare). Neither is ever passed, waivers or not; with findings the stage is failed
 (section 3.2). A waiver does not link a row: a waived `subject-resolves` finding prints as a
@@ -6057,10 +6058,9 @@ it works with an existing `machinery.yaml` that has one: `design:` counts the fi
    the first after `machinery: `, and exit 1. The line is that of the invariant's statement, of the
    scenario's description or of the catalog row. A catalog row whose links entry names a subject
    and no required value is no finding of these stages (section 5.4.1): it is owed like any row,
-   and stage `xref-failure` counts it. When a stage fails the config and the baselines
-   are still
-   written, no owed entry is written and the exit code is 1. The report then says exactly what
-   blocks, and nothing else (warnings do not block and are not printed):
+   and stage `xref-failure` counts it. When a stage fails the config and the baselines are
+   still written, no owed entry is written and the exit code is 1. The report then says exactly
+   what blocks, and nothing else (warnings do not block and are not printed):
 
    ```
    blocked: machinery gen refuses while <n> finding(s) stand; no owed entry is written until they are fixed

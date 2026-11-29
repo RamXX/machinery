@@ -39,12 +39,12 @@ EOF
 machinery assess --config ../depot.machinery.yaml --out ../depot-assessment
 ```
 
-`assess` runs on a snapshot of `HEAD` (`git archive`): the inventory, every lint stage, the tier
-candidates, `gen`, the trace, tests and arch stages, the formal tools, the history of the model, a
-census of decision records (`assess.decisions`) and agent instruction files, and the tracker
-export, read as a file. `report.md` is for the team, `report.json` for tools, `stages/` holds
-every output.
-Here the tests section fails with two `unit-test` findings: what adoption will baseline.
+`assess` runs on a snapshot of `HEAD`, read with `git ls-tree` and `git cat-file` and never
+checked out: the inventory, every lint stage, the tier candidates, `gen`, the trace, tests and
+arch stages, the formal tools, the history of the model, a census of decision records
+(`assess.decisions`) and agent instruction files, and the tracker export, read as a file.
+`report.md` is for the team, `report.json` for tools, `stages/` holds every output. Here the
+tests section fails with two `unit-test` findings: what adoption will baseline.
 
 ## 2. Say where your design already lives
 
@@ -317,8 +317,7 @@ function of its package passed in the same run, and a `-run` filter or a build t
 one out gives it nothing, even when one that ran skipped: `verify` then says `no test function;
 its set did not run in full`. A set that ran in full with a skip gives the helper a skip, which
 `verify` names as a skip: it says `by its set` only of a helper whose set ran in full and
-passed. A pass
-through a parent test records how many subtests ran (`subtests: 2`).
+passed. A pass through a parent test records how many subtests ran (`subtests: 2`).
 
 **Every claimant.** An id that several tests claim is proven by the adapter only when every one
 of them passed at the commit, in this run or another one. One that did not leaves the id
