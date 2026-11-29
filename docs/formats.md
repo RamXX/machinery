@@ -145,7 +145,7 @@ receipts:
   dir: .machinery/receipts      # optional, this is the default
 evidence:                       # optional
   exempt: ["docs/**", "*.md"]   # optional: paths a run of an earlier commit stays valid across (section 10.1)
-  platforms: [darwin/arm64, linux/amd64]   # optional: the platforms on which an id needs a pass (section 10.4)
+  platforms: [darwin/arm64, linux/amd64]   # optional: judged once per platform over its own runs; an id must be proven on each (section 10.4)
   adapter:                      # optional: what a pass written by a run adapter proves (section 10.3)
     allow: [inv, sc, fm, ck]    # optional, this is the default: the kinds an adapter pass may prove
     tiers: [routine, consequential]   # optional, this is the default: the tiers it may prove an id of
@@ -355,8 +355,10 @@ Rules:
   expanded, each segment of `<path>` is matched by the segment of the glob in its place and the
   glob goes on after them, or a `**` segment comes before their end: `third_party/**` and
   `**/*.md` reach below `third_party/lib`, `docs/**` and `third_party/*.md` do not.
-- `evidence.platforms` lists the platforms on which an id needs a pass (section 10.4), each
-  written `<os>/<arch>` exactly as `go tool dist list` prints it (`linux/amd64`,
+- `evidence.platforms` lists the platforms on which an id must be proven: with it set, the
+  judgment of sections 10.3 and 12 is made once for each listed platform, over the runs of that
+  platform only, and an id is proven only when it is proven on every listed platform (section
+  10.4). Each is written `<os>/<arch>` exactly as `go tool dist list` prints it (`linux/amd64`,
   `darwin/arm64`, `windows/arm64`). The comparison is exact: `Linux/amd64` is an unknown os.
   Config errors, the first four followed by
   `; write os/arch as go tool dist list prints it, such as linux/amd64 or darwin/arm64`:
@@ -365,8 +367,8 @@ Rules:
   `evidence.platforms: "<value>": unknown arch "<arch>"`,
   `evidence.platforms: "<value>": Go does not build for <os>/<arch>` (an os and an arch Go knows
   that no port of Go pairs), `evidence.platforms: "<value>" is listed twice: list each platform once`,
-  and for a list with no entry
-  `evidence.platforms: the list is empty: list the platforms on which an id needs a pass, or leave the key out`.
+  and for a list with no entry, the key with no value (`platforms:`) and `platforms: null` included,
+  `evidence.platforms: the list is empty: list the platforms on which an id must be proven, or leave the key out`.
 - `plan.wire_max_files` is a count; `0` or unset is the default, 20, and a negative one is a
   config error (`plan.wire_max_files must not be negative`).
 - `review.backlog` and `review.design` are `required` or `off`
@@ -2120,9 +2122,13 @@ under test. Older receipts files without `tool` remain valid.
 
 The header's `platform` says where the run ran, as `<os>/<arch>` in the names
 `go tool dist list` prints (`linux/amd64`, `darwin/arm64`): the operating system and the
-architecture the machinery binary that ran the command was built for, for a run of the adapter
-(section 10.3) as for any other. A command that runs the tests elsewhere (in a container, a
-virtual machine, on another host) runs them on a platform machinery does not see. Its caller
+architecture the machinery binary that ran the command was built for. A run of the adapter in
+direct mode (section 10.3), where machinery runs `go test` itself, records instead the
+`GOOS`/`GOARCH` that `go env` gives, which the adapter holds to the host's; a `MACHINERY_PLATFORM`
+that states another platform is refused there (section 10.3), so the header of a direct-mode run
+never records a platform other than the `GOOS`/`GOARCH` of its `environment`, and such a mismatch
+never counts as a pass on the platform stated. A command that runs the tests elsewhere (in a
+container, a virtual machine, on another host) runs them on a platform machinery does not see. Its caller
 states that platform in the environment variable `MACHINERY_PLATFORM`, and the header records
 the value stated and `"platform_stated":true`. A stated platform is a claim by whoever runs the
 tool, like every receipt: machinery records it as stated and checks nothing of it. An unset or
@@ -2552,6 +2558,7 @@ what to do:
 | `--adapter go-test-json: <word> in GOFLAGS: not accepted by the adapter in direct mode; run the command through --streams` | A word of `GOFLAGS` outside the list, a count other than 1 excepted (above). |
 | `--adapter go-test-json: go env GOMOD is "<value>", not the go.mod of the project root: run the command through --streams` | Another module, or none. |
 | `--adapter go-test-json: go env GOOS/GOARCH is <GOOS>/<GOARCH>, not the host's <GOHOSTOS>/<GOHOSTARCH>: go would run the test binary through go_<GOOS>_<GOARCH>_exec; unset GOOS and GOARCH, or run the command through --streams` | A test binary built for another system. |
+| `--adapter go-test-json: MACHINERY_PLATFORM states <platform>, and go env GOOS/GOARCH is <GOOS>/<GOARCH>: in direct mode machinery runs go test here, for that platform; unset MACHINERY_PLATFORM, or run the command through --streams` | A stated platform (section 10) other than the one `go test` builds for in direct mode. |
 | `--streams needs --adapter go-test-json: add it before --streams` | `--streams` alone. |
 | `--adapter go-test-json: trace.tests is not set: the adapter joins the run to the claims of the test files; list them in machinery.yaml` | No `trace.tests`. |
 | `--adapter go-test-json: evidence.adapter.sources: entry <n> (package <glob>) matches <import path>, the package of <directory>: entries are read only with --streams; remove the entry, or run the suite through --streams` | Without `--streams`, an entry whose `package` matches the import path of a directory that holds files under `trace.tests` ("Whose verdict", below). The first such entry, and for it the first such import path in sorted order. An entry with `dir: true` is named `entry <n> (package <pattern>, dir: true)` here and below, and its pattern is matched as `go` matches one. |
@@ -3316,29 +3323,59 @@ records none. `<k> stated` counts the runs whose platform `MACHINERY_PLATFORM` s
 prints only when it is not 0. `verify` prints the line as a warn (section 12), `status` after
 its `evidence` line (section 14). It is a record, not a judgment.
 
-**When a project lists its platforms.** With `evidence.platforms` set, an id that the rest of
-section 12 proves is proven only when every listed platform has a run used at the commit that
-holds a receipt proving the id on its own: a `pass` the judgment uses (one whose test claims the
-id, section 10.2, and for an adapter pass one the policy lets count, section 10.3), for a `tc`
-id one whose `effects` equal the case's, for a `cx` id one whose `replay` equals the trace's
-`expect`. Otherwise the id is **not on every platform**: never proven and never failed. An `fv`
-id is proven by the formal stage (section 16.9), no run is involved, and the list does not apply
-to it. A run on a platform the list does not name, and a run on `unknown`, is evidence like any
-other: a fail in it fails the id, its passes count for everything else section 12 asks, and it
-is no pass on a listed platform. A fail on any platform fails the id, as before. The rule of
-every claimant (section 10.3) is held over the runs of all platforms together: each claimant
-that is not excused needs a pass in some run, and each listed platform needs a pass that proves
-the id, not a pass of every claimant.
+**When a project lists its platforms.** With `evidence.platforms` set, the judgment of
+sections 10.3 and 12 is made once for each listed platform, over the runs of that platform only,
+and an id is proven only when it is proven on every listed platform. Each of these judgments is
+the whole one: which receipts count (sections 10.2 and 10.3), every claimant, the sets, the
+excused entries, the granularity the policy asks, fail and skip, all over the runs of that
+platform. A run of an earlier commit that is valid at HEAD (section 10.1) counts
+for its platform as a run of HEAD does, so the passes on different platforms may come from runs
+of different commits. Then the id is:
 
-`verify` names such an id once (section 12):
-`ERROR  not on every platform: <id>: passed on <platforms>; no pass on <platforms>: run its tests on <platforms> at this commit through machinery run`,
-where the first `<platforms>` are those of the runs with a receipt that proves the id on its own
-and the others the listed platforms without one, each list sorted and separated by `, `, with
-`unknown` last; for an owed id the same line is a warn. It is the only line of the id about why it
-is not proven. The state is decided once, where `verify` decides every state, and every command
-reads it from there: `status` counts it (section 14), `proof` lists it (section 13), `owed sync`
-keeps and adds its entry (section 11.2), the story gate fails it (section 15.6), and
-`verify --story` and `verify --affected` keep its line for their ids only.
+- `failed` when the judgment over all the runs used, of every platform, listed or not, fails it:
+  a fail on any platform fails the id, as without the list;
+- `proven` when it is proven on every listed platform;
+- otherwise in the weakest state it has on a listed platform, `unproven` the weakest, then
+  `partial` and `partly run` (no id is both: the adapter never proves a `tc` id). An id whose
+  weakest state is `unproven` is **not on every platform** when the judgment over all the runs
+  gives it another state, that is when some run holds evidence of it, and `unproven` otherwise,
+  as without the list.
+
+An `fv` id is proven by the formal stage (section 16.9), no run is involved, and the list does
+not apply to it. A run on a platform the list does not name, and a run on `unknown`, is in the
+judgment over all the runs and in the judgment of no listed platform: a fail in it fails the id,
+and a pass in it proves the id on no listed platform.
+
+`verify` names an id that this leaves neither proven nor failed, and that has evidence on some
+platform, once, with its state on each listed platform (section 12):
+
+```
+ERROR  <state>: <id>: <state> on <platform>[ (<n> of <m> claimants passed)], <state> on <platform>: <what to do>
+```
+
+the platforms sorted and separated by `, `, a platform on which the id is partly run followed by
+` (<n> of <m> claimants passed)`, with ` (<k> claimant(s) excused)` after `passed` when some are.
+`<what to do>` names `<platforms>`, the listed platforms on which the id is not proven: for
+`not on every platform` it is `run its tests on <platforms> at this commit through machinery run`,
+for `partly run`
+`run the claimants without a pass on <platforms> at this commit, or excuse those that cannot run there in <excused place>`
+(`<excused place>` as in section 10.3), and for `partial`
+`observe every effect of the case on <platforms> at this commit`. Two claimants of one id, one
+that passed on darwin/arm64 and the other on linux/amd64, give:
+
+```
+ERROR  partly run: inv:x: partly run on darwin/arm64 (1 of 2 claimants passed), partly run on linux/amd64 (1 of 2 claimants passed): run the claimants without a pass on darwin/arm64, linux/amd64 at this commit, or excuse those that cannot run there in evidence.adapter.excused
+```
+
+For an owed id the line is a warn. It is the only line of the id about why it is not proven:
+`unproven: <id>`, `partly run: <id>: <n> of <m> claimants passed: ...` and
+`adapter: <id> not counted` do not print for it. Its claimants without a pass on a platform where
+it is partly run print as section 12 says, with `on <platform>: ` before what each lacks:
+`warn   partly run: <id>: on <platform>: no verdict: <claimant>`. The state is decided once, where
+`verify` decides every state, and every command reads it from there: `status` counts it (section
+14), `proof` lists it (section 13), `owed sync` keeps and adds its entry (section 11.2), the story
+gate fails it for every kind of id it judges (section 15.6), and `verify --story` and
+`verify --affected` keep its line for their ids only.
 
 **Evidence of another platform.** Receipts are read from the receipts directory only, and a file
 there counts only when `machinery run` produced it in this repository and nothing changed it
@@ -3367,7 +3404,11 @@ ratchet reports (section 11.3).
 read as a pass on every machine: a project that lists the platforms it ships on sees each id that
 no run on one of them proved. It does not defend against a stated platform that is false, an
 emulator or a container that behaves otherwise than the real machine, or a test that passes on a
-platform without exercising what differs there.
+platform without exercising what differs there. **A named limit: the ratchet reads the owed reason,
+not evidence.** When it lets an id owed for a platform added since the base pass as a warning
+(section 11.3), it reads the text of the entry's reason, `no pass on <platforms> at <short sha>`,
+and no run: an entry written by hand with a reason of that shape passes as a warning all the same.
+The owed list is read in review, like an `evidence.exempt` glob.
 
 ## 11. The owed list
 
@@ -3447,12 +3488,12 @@ prints the finding `verify` has for each such file as `ERROR  <finding>` and exi
 whose test claims nothing proves nothing here either. Otherwise it rewrites `owed.yaml`:
 
 - removes every entry whose id is proven; a partly run id, and an id no claimant of which can
-  run here, are not proven (section 10.3), nor is an id not on every platform (section 10.4),
-  and their entries stay;
+  run here, are not proven (section 10.3), nor is an id the judgment per platform leaves not
+  proven (section 10.4), and their entries stay;
 - unless `--prune-only`, adds every obligation that is neither proven nor listed, with the reason
-  `unproven at <short sha>`, and an id not on every platform (section 10.4) with the reason
-  `no pass on <platforms> at <short sha>`, `<platforms>` the listed platforms it lacks, as
-  `verify` names them;
+  `unproven at <short sha>`, and an id not on every platform (section 10.4) that every other
+  listed platform proves with the reason `no pass on <platforms> at <short sha>`, `<platforms>`
+  the listed platforms on which it is unproven, sorted and separated by `, `;
 - keeps existing reasons and story fields.
 
 It prints `owed: <n> kept, <n> added, <n> removed` and exits 0. It refuses with
@@ -3472,7 +3513,7 @@ that was established at the base may quietly stop being established:
 
 | Rule | Finding |
 |---|---|
-| `proven-to-owed` | An id that was an obligation at the base and was not owed there is owed now: `ERROR  ratchet: <id> was proven at <ref> and is owed now`. New obligations may be owed. An id whose entry has the reason `owed sync` gives an id not on every platform, `no pass on <platforms> at <short sha>` (section 11.2), each of whose platforms `evidence.platforms` lists now and did not list at the base, lacks only a platform the base did not ask for: it is `warn   ratchet: <id> was proven at <ref> and is owed now for a platform added since: <platforms>`. A base without `evidence.platforms` listed none. |
+| `proven-to-owed` | An id that was an obligation at the base and was not owed there is owed now: `ERROR  ratchet: <id> was proven at <ref> and is owed now`. New obligations may be owed. An id whose entry has exactly the reason `owed sync` gives an id not on every platform, `no pass on <platforms> at <short sha>` (section 11.2), lacks only platforms the base did not ask for and is `warn   ratchet: <id> was proven at <ref> and is owed now for a platform added since: <platforms>`. Exactly means: `<platforms>` is one or more platform names separated by `, `, sorted, each once, each listed in `evidence.platforms` now and not at the base, and `<short sha>` is hex that names a commit of this repository; any other reason is the ERROR. A base without `evidence.platforms` listed none. The ratchet reads the reason, not evidence: an entry written by hand with a reason of that shape passes as a warning too (a named limit, section 10.4). |
 | `scope-narrowed` | A scope glob of the base is missing now: `ERROR  ratchet: scope narrowed: <glob>`. |
 | `stage-disabled` | A stage that applied at the base no longer applies because its config key is gone: `ERROR  ratchet: stage disabled: <stage> applied at <ref> and <key> is gone now`. Deleting a block of `machinery.yaml` or of `design/adoption.yaml`, or that file, does not switch a gate off. Stage `machines` applies with `design.machines` or `import.machines`, and stage `failure-modes` with `design.failure_modes` or `import.failure_modes`: moving from one to the other keeps it on. |
 | `obligation-removed` | An obligation of the base the design no longer declares: `warn   ratchet: obligation removed since <ref>: <id>`. A design may retire a promise; it may not do so unseen. |
@@ -3485,7 +3526,7 @@ that was established at the base may quietly stop being established:
 | `review-off` | A review gate (section 15.10) that was required at the base is off now: `warn   ratchet: review switched off: review.<kind> was required at <ref> and is off now`. A project being adopted switches a gate off on purpose; the ratchet makes the change seen. |
 | `adapter-widened` | The policy `evidence.adapter` (section 10.3) lets adapter evidence prove an id it could not prove at the base, or at a weaker granularity. Policies are compared by what they admit, not by how they are written: for each tier and each kind among `inv`, `sc`, `fm` and `ck`, the least granularity an adapter pass needs to prove such an id, `function`, `file`, or `never` (the kind is not in `allow` or the tier not in `tiers`). One finding per tier and change, `<kinds>` in the order `inv`, `sc`, `fm`, `ck`, separated by `, `: `ERROR  ratchet: adapter widened: <tier> <kinds> ids: never -> <granularity>; an id of a critical or vital area needs a receipt its test emits after its own assertions` for a critical or vital tier, and `warn   ratchet: adapter widened: <tier> <kinds> ids: <old> -> <new>` for every other change that admits more (`never -> function`, `never -> file`, `function -> file`, in this order within a tier, the tiers from routine to vital). For `evidence.adapter.sources`, compared as pairs of a `package` glob and a `files` glob: `warn   ratchet: adapter widened: evidence.adapter.sources: <package> <- <files> added`, one per package glob in the order written, with the file globs the base did not map from it; an entry with `dir: true` is the pair of its pattern and `dir: true`, which prints in the place of the file globs. `evidence.adapter.claims` `all` at the base and `any` now lets one claimant prove an id several claim: one finding per tier for which adapter evidence may now prove some kind, `<kinds>` those kinds, `ERROR  ratchet: adapter widened: <tier> <kinds> ids: claims all -> any; an id of a critical or vital area needs a receipt its test emits after its own assertions` for a critical or vital tier and `warn   ratchet: adapter widened: <tier> <kinds> ids: claims all -> any` for the others. For `evidence.adapter.excused`, compared as pairs of a `tests` glob and a `functions` pattern (none for an entry without `functions`): an entry with a pair the base did not have is `ratchet: adapter widened: evidence.adapter.excused: entry <n> <added|widened>: <pairs>: <reason>`, `widened` when the base had a pair of one of its `tests` globs and `added` otherwise, `<pairs>` the new ones as `tests <glob>[, functions <pattern>]` joined by `; `; it is an ERROR, followed by `; it covers a claimant of <id>, in a <tier> area (<areas>)` (the first such id, sorted), when the new pairs cover a claimant (section 10.3) of an id of a critical or vital area, and a warn otherwise. An entry of `design/excused.yaml` (section 2.2) is named `design/excused.yaml: entry <n>` in place of `evidence.adapter.excused: entry <n>`, and the pairs of the base are those of both files at the base: moving an entry from one file to the other raises nothing. A base without the block had the defaults. Narrowing raises nothing, and neither does a policy written another way that admits the same. |
 | `exempt-widened` | A glob of `evidence.exempt` (section 10.1) that the base did not list, compared as written: `ratchet: evidence exempt widened: "<base glob>" -> "<glob>": a run stays valid across a change to the files it matches` when it takes the place of a glob the base listed and that is gone now, whose fixed prefix (the part before its first wildcard, up to the last `/` there) begins with the fixed prefix of the new one, and `ratchet: evidence exempt added: "<glob>": a run stays valid across a change to the files it matches` otherwise, one finding per glob in the order written. Each is a warn, and an ERROR followed by `; the risk file has a critical or vital area (<areas>)` while the risk file has one, `<areas>` in the order of the file. Removing or narrowing a glob raises nothing. |
-| `platform-removed` | A platform that `evidence.platforms` listed at the base and does not list now, the key removed included (section 10.4): `ratchet: evidence platform removed: <platform>: an id is proven now without a pass on it`, one finding per platform. Each is a warn, and an ERROR followed by `; the risk file has a critical or vital area (<areas>)` while the risk file has one, `<areas>` in the order of the file. Adding a platform raises nothing here: the ids it leaves without a pass are owed (`proven-to-owed`, above). |
+| `platform-removed` | A platform that `evidence.platforms` listed at the base and does not list now, the key removed included (section 10.4): `ratchet: evidence platform removed: <platform>: an id is now proven without being proven on it`, one finding per platform. Each is a warn, and an ERROR followed by `; the risk file has a critical or vital area (<areas>)` while the risk file has one, `<areas>` in the order of the file. Adding a platform raises nothing here: the ids it leaves without a pass are owed (`proven-to-owed`, above). |
 | `vital-weakened` | A vital area of the base (section 23.1) states less now: `ERROR  ratchet: vital weakened: <area>: <what>; record it under lowered: in the risk file with a reason`, unless the risk file records that area and that `<what>` under `lowered:` (section 23), which prints as `warn   ratchet: vital weakened: <area>: <what> (<reason>)`. Adding or strengthening raises nothing. |
 
 The `<what>` of `vital-weakened`, one finding per change, in the order the base's area lists its
@@ -3546,7 +3587,7 @@ Per obligation:
 | `proven` | Not failed, at least one `pass` receipt, and for a `tc` id at least one `pass` receipt whose `effects` equal the case's effects as a set. For a `cx` id: a receipt whose `replay` equals the trace's `expect`. For an `fv` id: the formal stage finds nothing against the area (section 16.9); no receipt is involved. |
 | `partial` | A `tc` id that is not failed, has a `pass` receipt, but no `pass` receipt observed every effect. |
 | `partly run` | Not failed, an adapter pass that counts is used for the id, and a claimant of the id, not excused, is not satisfied at the commit (section 10.3, "Every claimant"). |
-| `not on every platform` | `evidence.platforms` is set, the id would be `proven`, and a listed platform has no run used at the commit with a receipt that proves the id on its own (section 10.4). |
+| `not on every platform` | `evidence.platforms` is set, the id is unproven on a listed platform, and some run used at the commit holds evidence of it (section 10.4). With `evidence.platforms` set, every state of this table is the one section 10.4 combines from the judgment of each listed platform. |
 | `unproven` | Anything else, an id every claimant of which is excused included. `skip` receipts never count. |
 
 A `pass` a run adapter wrote (`source: adapter`, section 10.3) is a `pass` receipt of this table
@@ -3622,10 +3663,14 @@ Findings:
 - `ERROR  no claimant can run here: <id>: <k> claimant(s) excused: run a claimant of it here and narrow <excused place>, or prove it with a receipt a test emits`
   for an id every claimant of which is excused and that is not proven otherwise, in place of
   `unproven: <id>`, and the same line as a `warn` for one that is owed (section 10.3).
-- `ERROR  not on every platform: <id>: passed on <platforms>; no pass on <platforms>: run its tests on <platforms> at this commit through machinery run`
-  for an id not on every platform that is not owed, and the same line as a `warn` for one that
-  is owed (section 10.4, with the platforms it names).
-- For a partly run id, an id no claimant of which can run here and an id not on every platform,
+- With `evidence.platforms` set, for an id that the judgment per platform leaves neither proven
+  nor failed and that has evidence on some platform, one line,
+  `ERROR  <state>: <id>: <state> on <platform>[ (<n> of <m> claimants passed)], ...: <what to do>`
+  (section 10.4, with the texts), for one that is not owed, and the same line as a `warn` for one
+  that is owed, in place of `unproven: <id>` and of `partly run: <id>: <n> of <m> ...`. Its
+  claimants without a pass on a platform where it is partly run print as below, with
+  `on <platform>: ` before what each lacks.
+- For a partly run id, an id no claimant of which can run here and an id judged per platform,
   the line of that state is
   the only line of the id about why it is not proven: `unproven: <id>` and
   `adapter: <id> not counted` do not print for it, whatever its adapter passes and the policy
@@ -3689,7 +3734,7 @@ makes the effect real and the test observes it, the case becomes `proven` and le
 ignored except for `failed` ones, which always print. A refused receipts file, an incomplete
 run and `receipt: <id>: <test> does not claim it` (section 10.2) always print too, whatever id
 they name. The `adapter: <id> not counted` warning, the `partly run`, `no claimant can run here`,
-`not on every platform`,
+`not on every platform`, `partial` (section 10.4),
 `excused: <id>` and `by its set: <id>` lines and the claimants without a pass print for the ids of
 the story only;
 the lines of the excused entries always print.
@@ -3722,7 +3767,7 @@ With nothing touched it prints nothing and exits 0.
 `machinery run --affected --base <ref> -- <command>` computes the same list and exports it as
 `MACHINERY_ONLY`; when the list is empty it runs nothing and exits 0. `--affected` and `--base`
 go together. `machinery verify --affected --base <ref>` reports `unproven`, `partly run`,
-`no claimant can run here` and `not on every platform` as ERRORs only for those ids, and names the claimants without a pass
+`no claimant can run here`, `not on every platform` and `partial` (section 10.4) as ERRORs only for those ids, and names the claimants without a pass
 of those ids only; the lines of the excused entries always print. A targeted verify is a check for one change; only a full `verify` supports a landing.
 
 ### 12.2 The end gate: `machinery landing`
@@ -3820,9 +3865,9 @@ left out when no run names a stack. An owed id prints under `not proven` as
 `<id> (partly run: <n> of <m> claimants passed)`, with ` (<k> claimant(s) excused)` after
 `passed` when some are and `, owed` after it when it is owed; an id that is not proven because
 every claimant of it is excused ends with `, no claimant can run here` after the other parts:
-`<id> (unproven, owed, no claimant can run here)`. An id not on every platform (section 10.4)
-prints as `<id> (not on every platform: no pass on <platforms>)`, with `, owed` after it when it
-is owed. When a receipts file is refused (section 10.2) or a run is incomplete
+`<id> (unproven, owed, no claimant can run here)`. An id the judgment per platform leaves not
+proven (section 10.4) prints as `<id> (<state>: <state> on <platform>[ (<n> of <m> claimants passed)], ...)`,
+with `, owed` after it when it is owed. When a receipts file is refused (section 10.2) or a run is incomplete
 (section 12), no count stands: the line is
 `result:   <n> receipts file(s) refused: delete them and run the tests through machinery run`
 and the exit code is 1, whatever the other runs prove. `--post` posts that block as it is.
@@ -3874,7 +3919,7 @@ proven: <n> (<n> by adapter at function granularity, <n> by adapter at file gran
 adapter, not counted: <n> (<kind> <n>, ...)
 partly run: <n> (<kind> <n>, ...): <n> of <n> claimants passed
 excused: <n> id(s) proven with <n> claimant(s) excused, <n> id(s) with no claimant that can run here
-not on every platform: <n> (<kind> <n>, ...): no pass on <platform> (<n>), <platform> (<n>)
+not on every platform: <n> (<kind> <n>, ...): not proven on <platform> (<n>), <platform> (<n>)
 proofs awaiting: <n>
 vital: <id> proven (by test and model; proof awaited)
 assumed, unproven: <area> <name>: <statement>
@@ -3907,8 +3952,10 @@ that are not excused; `verify` names them and their claimants (section 12). The 
 with claimants excused and how many claimants that is, and the ids that are not proven because
 every claimant of them is excused. A partly run id that is not owed counts in
 `unproven and not owed`. The line `not on every platform` prints only when an id is in that state
-(section 10.4): those ids by kind, then each listed platform some of them lack, sorted, with how
-many of them lack it. Such an id that is not owed counts in `unproven and not owed` too.
+(section 10.4): those ids by kind, then each listed platform on which some of them are not
+proven, sorted, with how many. Such an id that is not owed counts in `unproven and not owed` too.
+An id that the judgment per platform leaves partly run counts in the `partly run` line, with the
+claimants of every listed platform on which it is partly run.
 The `tiers` line counts obligations by the tier of their area and is omitted when there is no
 risk file; its `vital` part, and the `proofs awaiting`, `vital` and `assumed, unproven` lines, print only when the
 risk file has a vital area (section 23.2): the number of proof obligations, one `vital` line per
@@ -4479,8 +4526,10 @@ that is not proven and has an adapter pass which does not count is
 is not proven because every claimant of it is excused is
 `ERROR  unproven: <id>; no claimant can run here: <k> claimant(s) excused: run a claimant of it here and narrow <excused place>, or prove it with a receipt a test emits`
 (section 10.3), `<excused place>` as in `verify` (section 12): `design/excused.yaml` when the
-project has that file, `evidence.adapter.excused` otherwise. An id not on every platform
-(section 10.4) is `ERROR  not on every platform: <id>: ...`, the line `verify` prints for it. An id that a file the adapter cannot judge leaves partly run is partly run here
+project has that file, `evidence.adapter.excused` otherwise. An id the judgment per platform
+leaves not proven (section 10.4) is `ERROR  <state>: <id>: ...`, the line `verify` prints for it,
+for every kind of id the gate judges: the ids of the story, and the `cx` ids of the formal models
+of a critical or vital area. An id that a file the adapter cannot judge leaves partly run is partly run here
 too; `machinery verify` names the file and says what it needs. A refused receipts file or an incomplete run fails the gate of every
 story with the finding `verify` has for it (`ERROR  receipts: <file>: ...`,
 `ERROR  incomplete run: <file>`; sections 10.2 and 12): the failure of the story may be in it.
