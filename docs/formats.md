@@ -4312,8 +4312,8 @@ reads the backlog once, in the list the other backlog lines are read from, and g
 the number of stories: one `rev-list` from HEAD, which stops once it has met every commit an
 accept verdict names, and one `diff-tree --stdin` that compares each of those commits with HEAD.
 A git command that fails stops `status`, as section 10.1 says. `--voided` needs the backlog:
-without `backlog.tool` or with a `bd` that cannot be run it is a config error (section 15.1), and
-under `--no-backlog` or `MACHINERY_NO_BACKLOG=1` it is refused before anything runs:
+without `backlog.tool` or with a `bd` that cannot be run it is a config error (section 15.1), a
+`bd list` that fails stops it, and under `--no-backlog` or `MACHINERY_NO_BACKLOG=1` it is refused before anything runs:
 `usage: --voided reads the backlog, which --no-backlog or MACHINERY_NO_BACKLOG=1 says not to read`.
 
 **Checks recorded.** A check of the tool leaves a record, so that `status` can say what the tool
