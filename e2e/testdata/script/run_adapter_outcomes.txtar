@@ -63,6 +63,9 @@ exec mrun 1 run --adapter go-test-json -- go test -count=1 ./e2e/suite
 stderr '^machinery run: adapter: receipts written: 0 pass, 2 fail, 0 skip$'
 exec sh -c 'grep "\"type\":\"receipt\"" .machinery/receipts/*.jsonl'
 cmp stdout want-file-fail.jsonl
+# the ledger entry records the ids the run failed, by the claimant at file granularity: the file
+exec sh failed.sh
+stdout '^\{"e2e/suite/scenario_test\.go":\["sc:cancelled-order-refuses-payment","sc:customer-pays-and-the-order-ships"\]\}\}$'
 rm .machinery/receipts
 env SHOP_SCENARIO=skip
 exec machinery run --adapter go-test-json -- go test -count=1 ./e2e/suite
@@ -215,3 +218,9 @@ func TestBroken(t *testing.T) {
 -- want-file-fail.jsonl --
 {"v":1,"type":"receipt","id":"sc:cancelled-order-refuses-payment","outcome":"fail","test":"e2e/suite/scenario_test.go","observed":"go test: TestCancelledRefusesPay failed","source":"adapter","granularity":"file","tags":[]}
 {"v":1,"type":"receipt","id":"sc:customer-pays-and-the-order-ships","outcome":"fail","test":"e2e/suite/scenario_test.go","observed":"go test: TestCancelledRefusesPay failed","source":"adapter","granularity":"file","tags":[]}
+-- failed.sh --
+#!/bin/sh
+# Prints what the newest ledger entry records as failed.
+set -eu
+dir="$(git rev-parse --git-common-dir)/machinery/runs"
+sed 's/.*"failed"://' "$dir/$(ls "$dir" | tail -n 1)"

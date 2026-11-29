@@ -35,6 +35,8 @@ stdout '^settling: 1 \(inv 1\)$'
 stdout '^inconsistent: 1 \(inv 1\): failed in some runs and passed in others$'
 exec mrun 1 proof --ids inv:customer-email-unique
 stdout '^not proven:\n  inv:customer-email-unique \(settling: 1 of 2 passes since the last fail\)$'
+# its line shows the history its counts leave out
+stdout '^  inv:customer-email-unique -> (orders|flaky)\.sh -> pass: [^\n]* \(inconsistent: 1 failing and 2 passing run\(s\): pass, fail, pass\)$'
 
 # the story gate refuses it and names the state; verify --story counts it
 exec mrun 1 proof --story shop-p1 --post

@@ -46,6 +46,18 @@ exec mrun 1 verify
 stdout '^  ERROR  run missing: inv:customer-email-unique: 1 of 2 passes since the last missing run: '
 stdout '^  warn   ledger: 1 run\(s\) '
 
+# a run that never ended has no record of what it failed: deleted, it holds back every id the runs
+# prove, the ones it never ran included, until runs after it pass each
+! exec machinery run -- sh killed.sh
+exec sh failed.sh
+! stdout '"failed"'
+exec sh rmlast.sh
+exec machinery run -- sh e2e/flaky.sh
+exec mrun 1 verify
+stdout '^  ERROR  run missing: inv:paid-before-shipped: 0 of 2 passes since the last missing run: run its tests again at this commit through machinery run$'
+stdout '^  ERROR  run missing: inv:customer-email-unique: 1 of 2 passes since the last missing run: '
+stdout '^  warn   ledger: 1 run\(s\) '
+
 -- settle.yaml --
 version: 2
 design:
@@ -98,3 +110,8 @@ rm "$(ls .machinery/receipts/*.jsonl | tail -n 1)"
 set -eu
 dir="$(git rev-parse --git-common-dir)/machinery/runs"
 sed 's/.*"failed"://' "$dir/$(ls "$dir" | tail -n 1)"
+-- killed.sh --
+#!/bin/sh
+# Runs the fixture's emitter, then kills the machinery run that started it: a run that never ended.
+sh e2e/orders.sh
+kill -9 $PPID
