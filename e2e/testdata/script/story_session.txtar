@@ -15,6 +15,7 @@ exec bd create --id shop-s4 --title 'Only a clerk ships, one session' --body-fil
 exec bd create --id shop-s5 --title 'Only a clerk ships, no agents' --body-file c1.txt --silent
 exec bd create --id shop-s6 --title 'Only a clerk ships, one agent missing' --body-file c1.txt --silent
 exec bd create --id shop-s7 --title 'Only a clerk ships, the other agent missing' --body-file c1.txt --silent
+exec bd create --id shop-s8 --title 'Only a clerk ships, one session missing' --body-file c1.txt --silent
 exec machinery run -- sh e2e/orders.sh
 
 # a value that is not one word is refused before anything is written
@@ -139,6 +140,22 @@ stdout '^  warn   no session recorded for prediction: independence rests on the 
 stdout '^  warn   no session recorded for proof: independence rests on the actor name$'
 ! stdout 'no agent is recorded'
 stdout '^passed$'
+
+# a session on the prediction only: nothing to compare, and the gate warns of the proof alone
+env BEADS_ACTOR=builder
+exec machinery proof --story shop-s8 --post
+env BEADS_ACTOR=verifier
+env MACHINERY_SESSION=sess-verify
+env MACHINERY_AGENT=agent-verify
+exec machinery predict shop-s8 --observation 'a Customer ships' --expect 'refused'
+exec machinery accept shop-s8 --verdict accept --observed 'refused'
+stdout '^  warn   no session recorded for proof: independence rests on the actor name$'
+! stdout 'no session recorded for prediction'
+! stdout 'share session'
+! stdout 'ERROR'
+stdout '^passed$'
+env MACHINERY_SESSION=
+env MACHINERY_AGENT=
 
 # a routine story has no verifier: no session lines
 exec bd create --id shop-r1 --title 'Pay an order' --body-file r1.txt --silent
