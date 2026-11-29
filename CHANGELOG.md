@@ -27,6 +27,12 @@ Notable changes to machinery, newest first. v1, the 0.x releases, keeps its hist
   candidate, not demonstrated without a risk file while there is a candidate.
 - `adopt --write` without `design.risk` ends, after the gate, with one line that counts the
   candidates and says where tiers are declared; it writes nothing about tiers.
+- A risk file that lists an area: stage `risk` names the tier candidates in no area in one warn
+  line (rule `untiered`), and the section `tiers` of `assess` counts them (`<n> in no area`), without
+  failing either. The remedies of stage `formal` and `adopt` spell out the smallest file:
+  `design.risk: design/risk.yaml` in `machinery.yaml`, and that file with `version: 1` and the
+  areas or `none:`. The section `tiers` prints the vocabulary, and a match through `subtypeOf`
+  names the supertype.
 - The ratchet rule `tiers-weakened`: a risk file of the base that listed areas, or stated that
   none is tiered, and is gone or empty now is an ERROR; areas replaced by the statement are a
   warning with its reason, beside the `tier lowered` finding of each id.

@@ -197,7 +197,7 @@ this clone, which every worktree shares, and `machinery status` says what the ne
 Without a risk file, the last line counts the tier candidates of the design:
 
 ```
-tiers: no tier declared and machinery assess finds 0 tier candidate(s); declare the areas in a risk file named by design.risk, or state in it that no area is tiered (none: "<why>")
+tiers: no tier declared and machinery assess finds 0 tier candidate(s); add design.risk: design/risk.yaml to machinery.yaml and write that file with version: 1 and the areas (docs/formats.md section 23), or with version: 1 and none: "<why no area is tiered>"
 ```
 
 A tier candidate is an id that the structured design flags as access control, audit, money or
@@ -216,7 +216,8 @@ none: "<why no area of this design needs more than routine formality>"
 ```
 
 The statement is recorded and reviewed like a tier, and the ratchet reports it when it takes the
-place of areas. The depot has no candidate: the shipment lifecycle names no access control, audit
+place of areas. Once the file lists an area, stage `risk` names in one warning the candidates in
+no area, which stay routine by your choice and in view. The depot has no candidate: the shipment lifecycle names no access control, audit
 or money, so `formal` stays not applicable.
 
 Now model the riskiest stateful resource, the shipment, from the code as it is (fixture
