@@ -1,7 +1,8 @@
-# assess and the rehearsal list the lines of the project's gate files (Makefiles, make includes,
-# workflows) that run the tracker or a machinery command that reads it: a clone without bd and
-# its database cannot run them, and the evidence they make is out of reach there (docs/formats.md
-# sections 17.3 and 18.8)
+# assess and the rehearsal list the lines of the project's gate files (the makefiles at its root,
+# its workflows) whose command word is the tracker or a machinery command that reads it: a clone
+# without bd and its database cannot run them, and the evidence they make is out of reach there.
+# A comment, prose, a quoted word, a command that runs without the tracker and a makefile below
+# the root are not listed (docs/formats.md sections 17.3 and 18.8)
 fixture library proj
 cd proj
 gitinit
@@ -13,49 +14,68 @@ grep '^gates needing the backlog: none in 0 gate file\(s\)$' out0/stages/backlog
 grep '^open issues without acceptance criteria: 3 of 4$' out0/stages/backlog.txt
 grep '"open_without_acceptance": 3' out0/report.json
 
-# gate files committed: each line that runs bd, or a machinery command that reads the backlog,
-# is listed; the commands that run without the tracker are not, and neither is a comment, a
-# word that only says bd, a file that is no gate file or a workflow below .github/workflows
+# gate files committed, and makefiles and workflows where no gate file is read
 cp Makefile proj/Makefile
-mkdir proj/mk proj/.github/workflows/old proj/scripts
-cp extra.mk proj/mk/extra.mk
+cp extra.mk proj/extra.mk
+mkdir proj/.github/workflows/old proj/scripts proj/mk proj/vendor/tool
 cp ci.yml proj/.github/workflows/ci.yml
 cp ci.yml proj/.github/workflows/old/ci.yml
 cp ci.yml proj/scripts/ci.yml
+cp extra.mk proj/mk/extra.mk
+cp Makefile proj/vendor/tool/Makefile
 cd proj
 gitcommit 'the project gates'
 cd $WORK
 exec machinery -C proj assess --out out1
 stdout '^backlog: passed; '
-grep '^gates needing the backlog: 6 line\(s\) in 3 of 3 gate file\(s\): they cannot run in a clone without bd and its database$' out1/stages/backlog.txt
-grep '^  \.github/workflows/ci\.yml:7: - run: machinery story lib-2$' out1/stages/backlog.txt
-grep '^  \.github/workflows/ci\.yml:10: bd list --json \| jq length$' out1/stages/backlog.txt
-grep '^  Makefile:5: @bd ready --json > /dev/null && machinery waves$' out1/stages/backlog.txt
-grep '^  Makefile:6: MACHINERY_AGENT=x \.bin/machinery -C sub verify --story lib-2$' out1/stages/backlog.txt
-grep '^  Makefile:9: machinery plan --apply$' out1/stages/backlog.txt
-grep '^  mk/extra\.mk:2: \$\(TOOLS\)/machinery intake status lib-1$' out1/stages/backlog.txt
+grep '^gates needing the backlog: 10 line\(s\) in 3 of 3 gate file\(s\): they cannot run in a clone without bd and its database$' out1/stages/backlog.txt
+# a recipe line, after its make prefix, an assignment, -C, a variable the file assigns, if, then,
+# sudo and do
+grep '^  Makefile:8: @bd ready --json > /dev/null && machinery waves$' out1/stages/backlog.txt
+grep '^  Makefile:9: MACHINERY_AGENT=x \.bin/machinery -C sub verify --story lib-2$' out1/stages/backlog.txt
+grep '^  Makefile:12: machinery plan --apply$' out1/stages/backlog.txt
+grep '^  Makefile:14: \$\(BD\) list --json$' out1/stages/backlog.txt
+grep '^  Makefile:16: if bd ready; then +sudo machinery story lib-2; fi$' out1/stages/backlog.txt
+grep '^  Makefile:18: for f in a; do machinery waves; done$' out1/stages/backlog.txt
+# a variable the file does not assign, before the command's own name
+grep '^  extra\.mk:2: \$\(TOOLS\)/machinery intake status lib-1$' out1/stages/backlog.txt
+# a run value on its line, quoted or not, and a line of a run block
+grep '^  \.github/workflows/ci\.yml:8: - run: machinery story lib-2$' out1/stages/backlog.txt
+grep '^  \.github/workflows/ci\.yml:11: bd list --json \| jq length$' out1/stages/backlog.txt
+grep '^  \.github/workflows/ci\.yml:19: - run: "sudo bd sync"$' out1/stages/backlog.txt
 exec grep -c '^  [^ ]*:[0-9]*: ' out1/stages/backlog.txt
-stdout '^6$'
-! grep 'old/ci\.yml' out1/stages/backlog.txt
-! grep 'scripts/ci\.yml' out1/stages/backlog.txt
-grep '^gates needing the backlog: 6 line' out1/report.md
+stdout '^10$'
+# not listed: an assignment that only says bd, a trailing comment that names --story, a comment
+# line, a quoted word, a variable that is not the tracker, prose in a workflow, a check without
+# --story, and the files below the root or below the workflow directory
+! grep 'NOTE = bd' out1/stages/backlog.txt
+! grep 'use --story later' out1/stages/backlog.txt
+! grep 'not run by a comment' out1/stages/backlog.txt
+! grep 'echo' out1/stages/backlog.txt
+! grep 'TOOL\) bd' out1/stages/backlog.txt
+! grep 'is slow' out1/stages/backlog.txt
+! grep 'needs bd' out1/stages/backlog.txt
+! grep 'bd sync runs nightly' out1/stages/backlog.txt
+! grep 'machinery (landing|status|plan --summary|decisions import)' out1/stages/backlog.txt
+! grep 'old/ci\.yml|scripts/|mk/extra|vendor/' out1/stages/backlog.txt
+grep '^gates needing the backlog: 10 line' out1/report.md
 grep '"command": "machinery plan --apply",' out1/report.json
 grep '"files": 3,' out1/report.json
 
 # the rehearsal reads the same gates from its snapshot, and says so on stdout, in rehearsal.md
 # and in rehearsal.json; it never runs the tracker
 exec machinery -C proj adopt --rehearse --out reh
-stdout '^gates needing the backlog: 6 line\(s\) in 3 of 3 gate file\(s\): they cannot run in a clone without bd and its database$'
-grep '^- gates needing the backlog: 6 line\(s\) in 3 of 3 gate file\(s\): ' reh/rehearsal.md
-grep '^  - Makefile:9: machinery plan --apply$' reh/rehearsal.md
+stdout '^gates needing the backlog: 10 line\(s\) in 3 of 3 gate file\(s\): they cannot run in a clone without bd and its database$'
+grep '^- gates needing the backlog: 10 line\(s\) in 3 of 3 gate file\(s\): ' reh/rehearsal.md
+grep '^  - Makefile:12: machinery plan --apply$' reh/rehearsal.md
 grep '"backlog_gates": \{' reh/rehearsal.json
-grep '"line": 9$' reh/rehearsal.json
+grep '"line": 12$' reh/rehearsal.json
 ! exists proj/.beads/beads.db
 
-# an uncommitted gate is not in the snapshot of HEAD, and is not read
-cp more.mk proj/mk/more.mk
+# an uncommitted gate file is not in the snapshot of HEAD, and is not read
+cp more.mk proj/more.mk
 exec machinery -C proj assess --out out2
-grep '^gates needing the backlog: 6 line\(s\) in 3 of 3 gate file\(s\)' out2/stages/backlog.txt
+grep '^gates needing the backlog: 10 line\(s\) in 3 of 3 gate file\(s\)' out2/stages/backlog.txt
 ! grep 'more\.mk' out2/stages/backlog.txt
 
 -- proj/.beads/issues.jsonl --
@@ -65,16 +85,24 @@ grep '^gates needing the backlog: 6 line\(s\) in 3 of 3 gate file\(s\)' out2/sta
 {"_type":"issue","id":"lib-4","title":"Recount the shelves","status":"open","issue_type":"task","acceptance_criteria":"   "}
 {"_type":"issue","id":"lib-5","title":"Archive old loans","status":"blocked","issue_type":"task"}
 -- Makefile --
+BD = bd
+TOOL ?= echo
 .PHONY: check process
+NOTE = bd ready is slow
 check: ## the static gate runs without the tracker
-	machinery check
+	machinery check # use --story later
 process: ## the whole process check
 	@bd ready --json > /dev/null && machinery waves
 	MACHINERY_AGENT=x .bin/machinery -C sub verify --story lib-2
 	machinery plan --summary
 	# bd ready is not run by a comment
 	machinery plan --apply
-	echo "bd" ; true
+	echo "bd ready; machinery story x" ; true
+	$(BD) list --json
+	$(TOOL) bd
+	if bd ready; then \
+	  sudo machinery story lib-2; fi
+	for f in a; do machinery waves; done
 landing:
 	machinery landing --base main
 	machinery status --no-backlog
@@ -88,6 +116,7 @@ later:
 -- ci.yml --
 name: ci
 on: [push]
+# bd sync runs nightly elsewhere
 jobs:
   gate:
     runs-on: ubuntu-latest
@@ -96,4 +125,11 @@ jobs:
       - name: groom
         run: |
           bd list --json | jq length
-      - run: machinery check --base main
+          machinery check  # use --story later
+          echo "bd"
+      - run: machinery check --base main # needs bd? no
+      - name: notes
+        with:
+          items: |
+            - bd ready is slow
+      - run: "sudo bd sync"

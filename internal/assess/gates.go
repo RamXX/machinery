@@ -1,7 +1,6 @@
 package assess
 
 import (
-	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
@@ -19,108 +18,300 @@ type Gate struct {
 	Command string
 }
 
+// workflowDir is where a project keeps its CI workflows.
+const workflowDir = ".github/workflows"
+
 // backlogCommands are the machinery commands that read the backlog whatever
 // their flags (section 15.1); plan, decisions import, verify, check and proof
-// read it only with the flags of needsBacklog.
+// read it only with the flags of machineryReadsBacklog.
 var backlogCommands = map[string]bool{
 	"accept": true, "answer": true, "ask": true, "brief": true, "decide": true, "intake": true,
 	"learnings": true, "observations": true, "predict": true, "questions": true, "review": true,
 	"story": true, "waves": true,
 }
 
-// commandSep splits a line into the commands it runs.
-var commandSep = regexp.MustCompile("&&|\\|\\||[;|(`]|\\$\\(")
-
-var assignment = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*=`)
-
-// IsGateFile reports whether a project-relative path is a gate file: a
-// Makefile, a make include, or a workflow of .github/workflows.
-func IsGateFile(rel string) bool {
-	base := path.Base(rel)
-	switch {
-	case base == "Makefile" || base == "makefile" || base == "GNUmakefile" || strings.HasSuffix(base, ".mk"):
-		return true
-	case path.Dir(rel) == ".github/workflows" && (strings.HasSuffix(base, ".yml") || strings.HasSuffix(base, ".yaml")):
-		return true
-	}
-	return false
+// prefixWords come before the command word and are not it.
+var prefixWords = map[string]bool{
+	"sudo": true, "env": true, "exec": true, "command": true, "nohup": true, "time": true,
+	"if": true, "then": true, "else": true, "elif": true, "do": true, "while": true, "until": true, "!": true,
 }
 
-// BacklogGates reads every gate file of the tree at dir, the .git directory
-// left out and no symbolic link followed, and returns the lines that need the
-// backlog, sorted by file and line, and how many gate files it read.
-func BacklogGates(dir string) ([]Gate, int, error) {
+var (
+	assignment = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*=`)
+	makeAssign = regexp.MustCompile(`^(?:(?:export|override)\s+)*([A-Za-z_][A-Za-z0-9_.-]*)\s*(::=|:=|\?=|\+=|=)\s*(.*)$`)
+	makeRef    = regexp.MustCompile(`\$[({]([A-Za-z_][A-Za-z0-9_.-]*)[)}]`)
+	runKey     = regexp.MustCompile(`^(\s*)(-\s+)?run:\s*(.*)$`)
+	blockMark  = regexp.MustCompile(`^[|>][-+0-9]*$`)
+)
+
+// gateFiles lists the gate files of the tree at dir: Makefile, makefile,
+// GNUmakefile and every *.mk file at the root, and every *.yml and *.yaml file
+// directly under .github/workflows; regular files only, sorted.
+func gateFiles(dir string) ([]string, error) {
 	var files []string
-	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+	for _, d := range []string{".", workflowDir} {
+		entries, err := os.ReadDir(filepath.Join(dir, filepath.FromSlash(d)))
+		if os.IsNotExist(err) {
+			continue
+		}
 		if err != nil {
-			return err
+			return nil, err
 		}
-		if d.IsDir() && d.Name() == ".git" {
-			return filepath.SkipDir
+		for _, e := range entries {
+			if !e.Type().IsRegular() {
+				continue
+			}
+			n := e.Name()
+			switch {
+			case d == "." && (n == "Makefile" || n == "makefile" || n == "GNUmakefile" || strings.HasSuffix(n, ".mk")):
+				files = append(files, n)
+			case d == workflowDir && (strings.HasSuffix(n, ".yml") || strings.HasSuffix(n, ".yaml")):
+				files = append(files, path.Join(d, n))
+			}
 		}
-		if !d.Type().IsRegular() {
-			return nil
-		}
-		rel, rerr := filepath.Rel(dir, p)
-		if rerr != nil {
-			return rerr
-		}
-		if rel = filepath.ToSlash(rel); IsGateFile(rel) {
-			files = append(files, rel)
-		}
-		return nil
-	})
+	}
+	sort.Strings(files)
+	return files, nil
+}
+
+// BacklogGates reads the gate files of the tree at dir and returns the lines
+// that need the backlog, sorted by file and line, and how many gate files it
+// read.
+func BacklogGates(dir string) ([]Gate, int, error) {
+	files, err := gateFiles(dir)
 	if err != nil {
 		return nil, 0, err
 	}
-	sort.Strings(files)
 	gates := []Gate{}
 	for _, rel := range files {
 		data, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(rel)))
 		if err != nil {
 			return nil, 0, err
 		}
-		for n, line := range strings.Split(string(data), "\n") {
-			if cmd := needsBacklog(line); cmd != "" {
-				gates = append(gates, Gate{File: rel, Line: n + 1, Command: cmd})
+		lines := strings.Split(strings.ReplaceAll(string(data), "\r\n", "\n"), "\n")
+		var cmds []commandLine
+		if strings.HasPrefix(rel, workflowDir+"/") {
+			cmds = workflowCommands(lines)
+		} else {
+			cmds = makeCommands(lines)
+		}
+		for _, c := range cmds {
+			if needsBacklog(c.cmd) {
+				gates = append(gates, Gate{File: rel, Line: c.line, Command: c.text})
 			}
 		}
 	}
 	return gates, len(files), nil
 }
 
-// needsBacklog returns the line, trimmed, when it runs bd or a machinery
-// command that reads the backlog, and "" otherwise. A command is a part of the
-// line between ;, &&, ||, |, (, $( and a backquote, with what a make recipe or
-// a workflow step puts before it (@, -, +, "- ", "run:") and leading variable
-// assignments and env, exec and command left out; a comment line runs
-// nothing.
-func needsBacklog(line string) string {
-	if strings.HasPrefix(strings.TrimSpace(line), "#") {
-		return ""
+// commandLine is a line a gate file runs: where it is, how it reads, and the
+// shell text it runs.
+type commandLine struct {
+	line      int
+	text, cmd string
+}
+
+// makeCommands returns the recipe lines of a makefile, each with the
+// variables the file assigns expanded and its comment removed. A recipe line
+// begins with a tab; a line that ends in a backslash goes on in the next one.
+func makeCommands(lines []string) []commandLine {
+	type logical struct {
+		line int
+		text string
 	}
-	for _, part := range commandSep.Split(line, -1) {
-		part = strings.TrimSpace(part)
-		part = strings.TrimSpace(strings.TrimPrefix(part, "- "))
-		part = strings.TrimSpace(strings.TrimPrefix(part, "run:"))
-		part = strings.TrimLeft(part, "@+- ")
+	var all []logical
+	for i := 0; i < len(lines); i++ {
+		start, text := i, lines[i]
+		for strings.HasSuffix(text, "\\") && i+1 < len(lines) {
+			i++
+			text = strings.TrimSuffix(text, "\\") + " " + strings.TrimLeft(lines[i], " \t")
+		}
+		all = append(all, logical{start + 1, text})
+	}
+	vars := map[string]string{}
+	for _, l := range all {
+		if strings.HasPrefix(l.text, "\t") {
+			continue
+		}
+		m := makeAssign.FindStringSubmatch(l.text)
+		if m == nil {
+			continue
+		}
+		v := strings.TrimSpace(cutMakeComment(m[3]))
+		switch m[2] {
+		case "+=":
+			vars[m[1]] = strings.TrimSpace(vars[m[1]] + " " + v)
+		case "?=":
+			if _, ok := vars[m[1]]; !ok {
+				vars[m[1]] = v
+			}
+		default:
+			vars[m[1]] = v
+		}
+	}
+	var res []commandLine
+	for _, l := range all {
+		if !strings.HasPrefix(l.text, "\t") {
+			continue
+		}
+		cmd := strings.TrimLeft(strings.TrimPrefix(l.text, "\t"), "@+- \t")
+		res = append(res, commandLine{l.line, strings.TrimSpace(l.text), cutShellComment(expandMake(cmd, vars))})
+	}
+	return res
+}
+
+// cutMakeComment removes a make comment: from the first # not escaped.
+func cutMakeComment(s string) string {
+	for i := 0; i < len(s); i++ {
+		if s[i] == '#' && (i == 0 || s[i-1] != '\\') {
+			return s[:i]
+		}
+	}
+	return s
+}
+
+// expandMake expands the references to the variables a makefile assigns,
+// leaves the others as written, and reads $$ as $.
+func expandMake(s string, vars map[string]string) string {
+	const dollar = "\x00"
+	s = strings.ReplaceAll(s, "$$", dollar)
+	for n := 0; n < 8 && makeRef.MatchString(s); n++ {
+		next := makeRef.ReplaceAllStringFunc(s, func(ref string) string {
+			if v, ok := vars[makeRef.FindStringSubmatch(ref)[1]]; ok {
+				return v
+			}
+			// a variable the file does not assign stays a word of its own: ${NAME}
+			return dollar + "VAR{" + makeRef.FindStringSubmatch(ref)[1] + "}"
+		})
+		if next == s {
+			break
+		}
+		s = next
+	}
+	return strings.ReplaceAll(strings.ReplaceAll(s, dollar+"VAR", "$"), dollar, "$")
+}
+
+// workflowCommands returns the lines a workflow runs: the value of a run key
+// on its line, or the lines of a block scalar after it (| or >), each with
+// its comment removed.
+func workflowCommands(lines []string) []commandLine {
+	var res []commandLine
+	for i := 0; i < len(lines); i++ {
+		m := runKey.FindStringSubmatch(lines[i])
+		if m == nil {
+			continue
+		}
+		indent := len(m[1]) + len(m[2])
+		val := strings.TrimSpace(cutShellComment(m[3]))
+		if !blockMark.MatchString(val) {
+			if len(val) >= 2 && (val[0] == '"' || val[0] == '\'') && val[len(val)-1] == val[0] {
+				val = val[1 : len(val)-1]
+			}
+			if val != "" {
+				res = append(res, commandLine{i + 1, strings.TrimSpace(lines[i]), val})
+			}
+			continue
+		}
+		for j := i + 1; j < len(lines); j++ {
+			l := lines[j]
+			if strings.TrimSpace(l) == "" {
+				continue
+			}
+			if len(l)-len(strings.TrimLeft(l, " ")) <= indent {
+				break
+			}
+			res = append(res, commandLine{j + 1, strings.TrimSpace(l), cutShellComment(l)})
+			i = j
+		}
+	}
+	return res
+}
+
+// cutShellComment removes a shell comment: from a # that begins a word,
+// outside quotes.
+func cutShellComment(s string) string {
+	var quote byte
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		switch {
+		case quote != 0:
+			if c == quote {
+				quote = 0
+			} else if c == '\\' && quote == '"' {
+				i++
+			}
+		case c == '\\':
+			i++
+		case c == '\'' || c == '"':
+			quote = c
+		case c == '#' && (i == 0 || s[i-1] == ' ' || s[i-1] == '\t'):
+			return s[:i]
+		}
+	}
+	return s
+}
+
+// commands splits shell text into the commands it runs: at ;, &, |, (, ),
+// a backquote and $( outside quotes.
+func commands(s string) []string {
+	var parts []string
+	var cur strings.Builder
+	var quote byte
+	flush := func() {
+		parts = append(parts, cur.String())
+		cur.Reset()
+	}
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		switch {
+		case quote != 0:
+			cur.WriteByte(c)
+			if c == quote {
+				quote = 0
+			}
+		case c == '\'' || c == '"':
+			quote = c
+			cur.WriteByte(c)
+		case c == ';' || c == '&' || c == '|' || c == '(' || c == ')' || c == '`':
+			flush()
+		case c == '$' && i+1 < len(s) && s[i+1] == '(':
+			flush()
+			i++
+		default:
+			cur.WriteByte(c)
+		}
+	}
+	flush()
+	return parts
+}
+
+// needsBacklog reports whether shell text runs bd, or a machinery command
+// that reads the backlog, as the command word of one of its commands.
+func needsBacklog(s string) bool {
+	for _, part := range commands(s) {
 		words := strings.Fields(part)
-		for len(words) > 0 && (assignment.MatchString(words[0]) || words[0] == "env" || words[0] == "exec" || words[0] == "command") {
+		for len(words) > 0 && (assignment.MatchString(words[0]) || prefixWords[words[0]]) {
+			w := words[0]
 			words = words[1:]
+			if w == "sudo" || w == "env" { // their options come before the command
+				for len(words) > 0 && strings.HasPrefix(words[0], "-") {
+					words = words[1:]
+				}
+			}
 		}
 		if len(words) == 0 {
 			continue
 		}
-		switch path.Base(words[0]) {
+		switch path.Base(strings.Trim(words[0], "\"'")) {
 		case "bd":
-			return strings.TrimSpace(line)
+			return true
 		case "machinery":
 			if machineryReadsBacklog(words[1:]) {
-				return strings.TrimSpace(line)
+				return true
 			}
 		}
 	}
-	return ""
+	return false
 }
 
 // machineryReadsBacklog reports whether machinery with these arguments reads

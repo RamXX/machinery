@@ -6487,30 +6487,45 @@ than the current one (`git for-each-ref refs/heads`). A line that is not a JSON 
 Two more lines say what of the project's own work and gates needs the tracker. After the line of
 the open issues that name an obligation id, `open issues without acceptance criteria: <n> of <m>`
 counts the open issues whose `acceptance_criteria` is empty or white space. After the branches
-line, with the export or without it, the **gate files** of the snapshot are read: every
-`Makefile`, `makefile`, `GNUmakefile` and `*.mk` file, the `.git` directory left out and no
-symbolic link followed, and every `*.yml` and `*.yaml` file directly under `.github/workflows/`.
-A line of one of them **needs the backlog** when a command it runs is `bd`, or a `machinery`
-command that reads the backlog (section 15.1): `accept`, `answer`, `ask`, `brief`, `decide`,
-`decisions` (`decisions import` only with `--apply`), `intake`, `learnings`, `observations`,
-`plan` with `--apply` or `--link`, `predict`, `questions`, `review`, `story`, `waves`, and
-`verify`, `check` or `proof` with `--story`, a leading `-C <dir>` skipped. The commands of a line
-are its parts between `;`, `&&`, `||`, `|`, `(`, `$(` and a backquote. Of each, what a recipe or
-a workflow step puts before the command (`@`, `-`, `+`, `- `, `run:`), leading variable
-assignments and the words `env`, `exec` and `command` are left out, and the first word, without
-its directory, is the command. A comment line runs nothing. Then:
+line, with the export or without it, the **gate files** of the snapshot are read: the
+`Makefile`, `makefile`, `GNUmakefile` and every `*.mk` file at the project root, and every
+`*.yml` and `*.yaml` file directly under `.github/workflows/`; regular files only, so no
+symbolic link is followed, and nothing below the root (a vendored makefile, an include kept in a
+directory) is read. What a gate file runs:
+
+- in a makefile, its **recipe lines**, the lines that begin with a tab, a line that ends in a
+  backslash joined to the next one. The make prefixes `@`, `-` and `+` are left out, and a
+  reference `$(NAME)` or `${NAME}` to a variable the same file assigns (`NAME = value`, `:=`,
+  `::=`, `?=`, `+=`, a comment after the value left out) is replaced by its value; one to a
+  variable it does not assign stays a word of its own, and `$$` is `$`. Assignments, rules and
+  every other line run nothing;
+- in a workflow, the value of a `run:` key, on its line (quotes around the whole value removed),
+  or, after `run: |` or `run: >`, each line of the block, the lines indented deeper than the key.
+  Every other line, prose in a list item included, runs nothing.
+
+Of that text, a `#` that begins a word outside quotes starts a comment, which runs nothing. The
+commands are its parts between `;`, `&`, `|`, `(`, `)`, `$(` and a backquote, outside quotes.
+Of each, leading variable assignments (`NAME=value`) and the words `sudo`, `env` (with the
+options after either), `exec`, `command`, `nohup`, `time`, `if`, `then`, `else`, `elif`, `do`,
+`while`, `until` and `!` are left out; the next word, without its directory, is the **command
+word**. A line **needs the backlog** when a command word of it is `bd`, or `machinery` followed
+(after a `-C <dir>`) by a command that reads the backlog (section 15.1): `accept`, `answer`,
+`ask`, `brief`, `decide`, `decisions` (`decisions import` only with `--apply`), `intake`,
+`learnings`, `observations`, `plan` with `--apply` or `--link`, `predict`, `questions`, `review`,
+`story`, `waves`, and `verify`, `check` or `proof` with `--story`. Then:
 
 ```
 gates needing the backlog: <n> line(s) in <k> of <m> gate file(s): they cannot run in a clone without bd and its database
   <file>:<line>: <the line, white space at either end removed>
 ```
 
-one line per such line, sorted by file and line, or `gates needing the backlog: none in <m> gate file(s)`.
-`status`, `adopt` and `check` without `--story` are not listed: they run without the tracker and
-say so (section 15.1). The evidence these lines produce (a story gate, a verdict) is out of reach
-in a clone that has no backlog. What is not read is not listed: a script a recipe calls, a
-command named through a variable (`$(BD)`), a gate defined elsewhere. The list is a floor, not
-the whole; it is no finding and changes no result.
+one line per such line, sorted by file and line (a recipe line joined to the next by a backslash
+under its first line), or `gates needing the backlog: none in <m> gate file(s)`. `status`, `adopt`
+and `check` without `--story` are not listed: they run without the tracker and say so (section
+15.1). The evidence these lines produce (a story gate, a verdict) is out of reach in a clone that
+has no backlog. What is not read is not listed: a script a recipe calls, a gate file below the
+root, a command named through a variable the file does not assign, a command inside quotes. The
+list is a floor, not the whole; it is no finding and changes no result.
 
 ### 18.9 Output and exit codes
 
