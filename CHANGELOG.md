@@ -65,6 +65,22 @@ Notable changes to machinery, newest first. v1, the 0.x releases, keeps its hist
   commit of this repository; it reads that text, not evidence, so a hand-written reason of that
   shape passes as a warning too. It reports a platform removed as a weakening (an ERROR with a
   critical or vital area).
+- Runs that disagree are named (docs/formats.md section 10.5). The runs used at HEAD are read in
+  ledger order, and an id that one run fails and another passes is `inconsistent`, whatever its
+  verdict: `verify` prints the count and the first ten ids with the outcome of each run
+  (`--inconsistent` names every one, `--story` and `--affected` their own ids), and `status`
+  prints the count by kind. Without `evidence.settle` nothing else changes: a fail stands, before
+  or after a pass, while its run is valid at HEAD.
+- `evidence.settle: <N>`, an integer of at least 1, lets a project recover from a fail without a
+  commit: N passing runs after the last fail outweigh it, and the id is judged by the runs after
+  it. Fewer leave it `settling: <id>: <k> of <N> passes since the last fail`, neither proven nor
+  failed, in `verify`, `verify --story`, `verify --affected`, `status`, `proof` and the story
+  gate, and `owed sync` does not prune it. An id of a critical or vital area needs at least 3.
+  With `evidence.platforms` only passes on the platform of the fail outweigh it. A run that exits
+  non-zero without a `fail` receipt fails no id; `run exited` stays its only trace. The ratchet
+  rule `settle-changed` reports a lower value, or the key set where the base had none, as a
+  weakening (an ERROR when it lowers what an id of a critical or vital area needs), and a higher
+  value or the key removed as a warning.
 - A claiming file with no test function of its own that is a candidate of a package of the run
   (a helper) is judged by its set: it passes only when every test function of that package
   passed in one run, a fail of the set fails it, and `verify` says `by its set`. A helper that

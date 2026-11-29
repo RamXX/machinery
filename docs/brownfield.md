@@ -458,6 +458,33 @@ shape passes as a warning too, so read the owed list in review. The ratchet repo
 removed as a weakening. There is no exception per id: an id that cannot run on a listed platform
 stays owed.
 
+**When runs disagree.** A test whose stack does not always start fails on one run and passes on the
+next, at the same commit, with nothing fixed. Every run used at HEAD counts, and an id that one run
+fails and another passes is `inconsistent`: `verify` says so whatever the verdict,
+
+```
+warn   inconsistent: 1 id(s) failed in some runs and passed in others
+warn   inconsistent: tc:SHIP-422414: 1 failing and 2 passing run(s): pass, fail, pass
+```
+
+and `status` prints the count (`verify --inconsistent` names every id past the first ten). By
+default the fail stands: the id is `failed` while its run is valid at HEAD, whatever passed before
+or after it. Deleting the failing run's file gets past it by forgetting the failure; do not. To
+recover without a commit, say how many passing runs outweigh a fail:
+
+```yaml
+evidence:
+  settle: 3
+```
+
+Fewer passes after the last fail leave the id `settling: tc:SHIP-422414: 1 of 3 passes since the
+last fail`, neither proven nor failed: `owed sync` keeps it owed and the story gate refuses it. An
+id of a critical or vital area needs 3 passes whatever the value. With `evidence.platforms`, only
+passes on the platform of the fail count. A run that exits non-zero without a `fail` receipt says
+nothing of an id: have the test emit `fail` when it cannot reach its stack, so that the failure is
+its id's. The ratchet reports a lower value, or the key set where the base had none, as a
+weakening.
+
 ## 7. Sync the owed list, then verify
 
 ```sh
