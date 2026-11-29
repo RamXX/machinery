@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"syscall"
 	"time"
@@ -69,15 +70,19 @@ const ExitNotStarted = 127
 var ownVars = []string{"MACHINERY_RECEIPTS", "MACHINERY_COMMIT", "MACHINERY_ONLY", "MACHINERY_TABLES_DIR", "MACHINERY_PROBE_CASE", StreamsEnv}
 
 type header struct {
-	V       int      `json:"v"`
-	Type    string   `json:"type"`
-	Commit  string   `json:"commit"`
-	Tool    runTool  `json:"tool"`
-	Dirty   bool     `json:"dirty"`
-	Command []string `json:"command"`
-	Stack   string   `json:"stack"`
-	Started string   `json:"started"`
-	Adapter string   `json:"adapter,omitempty"`
+	V      int     `json:"v"`
+	Type   string  `json:"type"`
+	Commit string  `json:"commit"`
+	Tool   runTool `json:"tool"`
+	// Platform is where the run ran, os/arch (section 10); Stated says that
+	// MACHINERY_PLATFORM stated it
+	Platform string   `json:"platform"`
+	Stated   bool     `json:"platform_stated,omitempty"`
+	Dirty    bool     `json:"dirty"`
+	Command  []string `json:"command"`
+	Stack    string   `json:"stack"`
+	Started  string   `json:"started"`
+	Adapter  string   `json:"adapter,omitempty"`
 	// Environment is the go environment of a direct-mode adapter run (section 10.3)
 	Environment any `json:"environment,omitempty"`
 	// StreamsKept is where --keep-streams copies the streams of the run
@@ -115,6 +120,10 @@ func Run(p *project.Project, opts RunOptions, argv []string) (exit int, file str
 	if len(argv) == 0 {
 		return 2, "", errors.New("no command to run")
 	}
+	platform, stated, err := RunPlatform()
+	if err != nil {
+		return 2, "", err
+	}
 	head, err := gitx.Head(p.Root)
 	if err != nil {
 		return 1, "", fmt.Errorf("cannot read the current commit (machinery run needs a git repository with a commit): %v", err)
@@ -149,7 +158,8 @@ func Run(p *project.Project, opts RunOptions, argv []string) (exit int, file str
 		return 1, "", err
 	}
 	h := header{V: 1, Type: "run", Commit: head, Dirty: dirty, Command: argv,
-		Tool:  runTool{Version: version.Version, Commit: version.Commit()},
+		Tool:     runTool{Version: version.Version, Commit: version.Commit()},
+		Platform: platform, Stated: stated,
 		Stack: opts.Stack, Started: now.Format(time.RFC3339)}
 	if opts.Adapter != nil {
 		h.Adapter, h.Environment = opts.Adapter.Name(), opts.Adapter.Environment()
@@ -282,6 +292,34 @@ func displayPath(p *project.Project, abs string) string {
 		return rel
 	}
 	return abs
+}
+
+// PlatformEnv states the platform of a run whose command runs its tests
+// elsewhere (section 10).
+const PlatformEnv = "MACHINERY_PLATFORM"
+
+// StatedPlatform returns the platform MACHINERY_PLATFORM states, "" when it is
+// unset or empty, and an error that names what is wrong and what to do when
+// it is no platform (section 10).
+func StatedPlatform() (string, error) {
+	v := os.Getenv(PlatformEnv)
+	if v == "" {
+		return "", nil
+	}
+	if why := project.PlatformProblem(v); why != "" {
+		return "", fmt.Errorf("%s %s; %s, or unset it", PlatformEnv, why, project.PlatformRemedy)
+	}
+	return v, nil
+}
+
+// RunPlatform returns the platform a run records (section 10): the one
+// MACHINERY_PLATFORM states, or else the os/arch this binary was built for.
+func RunPlatform() (platform string, stated bool, err error) {
+	v, err := StatedPlatform()
+	if err != nil || v != "" {
+		return v, v != "", err
+	}
+	return runtime.GOOS + "/" + runtime.GOARCH, false, nil
 }
 
 func isOwn(kv string) bool {

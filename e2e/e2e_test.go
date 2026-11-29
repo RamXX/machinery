@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -68,6 +69,9 @@ func TestScripts(t *testing.T) {
 			env.Setenv("PATH", path)
 			env.Setenv("HOME", home)
 			env.Setenv("REPO", repoRoot)
+			// the platform a run records when none is stated: TestMain builds
+			// the binary with this toolchain and environment, so for its target
+			env.Setenv("HOSTPLATFORM", runtime.GOOS+"/"+runtime.GOARCH)
 			env.Setenv("MACHINERY_TOOLS", tools)
 			env.Setenv("GIT_CONFIG_GLOBAL", gitcfg)
 			env.Setenv("GIT_CONFIG_NOSYSTEM", "1")

@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"github.com/RamXX/machinery/v2/internal/evidence"
 	"github.com/RamXX/machinery/v2/internal/probe"
 	"github.com/RamXX/machinery/v2/internal/report"
 	"github.com/RamXX/machinery/v2/internal/stages"
@@ -25,6 +26,9 @@ func runProbe(e *Env, args []string) int {
 	}
 	if *max < 0 {
 		return e.Usage("--max must not be negative")
+	}
+	if _, err := evidence.StatedPlatform(); err != nil { // section 10: refused before anything runs
+		return e.Usage("%v", err)
 	}
 	p, ok := e.Project()
 	if !ok {

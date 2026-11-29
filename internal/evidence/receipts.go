@@ -76,23 +76,30 @@ type RunInfo struct {
 	// current one, every path they change exempt (section 10.1); 0 for a run
 	// of the current commit
 	Through int
+	// Platform is where the run ran, "" when its header records none; Stated
+	// says that MACHINERY_PLATFORM stated it (section 10)
+	Platform string
+	Stated   bool
 }
 
 // line is any line of a receipts file.
 type line struct {
-	V        int      `json:"v"`
-	Type     string   `json:"type"`
-	Commit   string   `json:"commit"`
-	Dirty    bool     `json:"dirty"`
-	Command  []string `json:"command"`
-	Stack    string   `json:"stack"`
-	ID       string   `json:"id"`
-	Outcome  string   `json:"outcome"`
-	Test     string   `json:"test"`
-	Effects  []string `json:"effects"`
-	Observed string   `json:"observed"`
-	Replay   string   `json:"replay"`
-	Exit     *int     `json:"exit"`
+	V       int      `json:"v"`
+	Type    string   `json:"type"`
+	Commit  string   `json:"commit"`
+	Dirty   bool     `json:"dirty"`
+	Command []string `json:"command"`
+	Stack   string   `json:"stack"`
+	// Platform and PlatformStated are where a run ran (section 10)
+	Platform       string   `json:"platform"`
+	PlatformStated bool     `json:"platform_stated"`
+	ID             string   `json:"id"`
+	Outcome        string   `json:"outcome"`
+	Test           string   `json:"test"`
+	Effects        []string `json:"effects"`
+	Observed       string   `json:"observed"`
+	Replay         string   `json:"replay"`
+	Exit           *int     `json:"exit"`
 
 	Source      string `json:"source"`
 	Granularity string `json:"granularity"`

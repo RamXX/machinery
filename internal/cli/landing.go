@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/RamXX/machinery/v2/internal/evidence"
 	"github.com/RamXX/machinery/v2/internal/landing"
 )
 
@@ -29,6 +30,9 @@ func runLanding(e *Env, args []string) int {
 	}
 	if *base == "" {
 		return e.Usage("machinery landing --base <ref> [--stack <description>] [--repair] [-- <command> [args...]]")
+	}
+	if _, err := evidence.StatedPlatform(); err != nil { // section 10: refused before anything runs
+		return e.Usage("%v", err)
 	}
 	p, ok := e.Project()
 	if !ok {

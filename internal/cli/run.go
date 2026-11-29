@@ -52,6 +52,9 @@ func runRun(e *Env, args []string) int {
 	if keepSet && strings.TrimSpace(*keep) == "" {
 		return e.Usage("--keep-streams needs a directory: --keep-streams <dir>")
 	}
+	if _, err := evidence.StatedPlatform(); err != nil { // section 10: refused before anything runs
+		return e.Usage("%v", err)
+	}
 	p, ok := e.Project()
 	if !ok {
 		return 2

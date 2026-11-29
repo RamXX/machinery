@@ -1,0 +1,88 @@
+# a run records where it ran: the os/arch the binary was built for, or the platform
+# MACHINERY_PLATFORM states, recorded as stated; a value that is no platform is refused before
+# anything runs (section 10)
+fixture shop
+exec machinery gen
+gitinit
+
+# no platform stated: the platform of this binary, and no stated mark
+exec machinery run -- sh e2e/orders.sh
+exec sh -c 'head -n 1 .machinery/receipts/*.jsonl'
+stdout '"tool":\{[^}]*\},"platform":"'$HOSTPLATFORM'","dirty":false,"command":'
+! stdout 'platform_stated'
+
+# a stated platform is recorded as stated, and the command inherits the variable
+env MACHINERY_PLATFORM=windows/arm64
+exec machinery run -- sh seen.sh
+exec sh -c 'head -n 1 "$(ls .machinery/receipts/*.jsonl | tail -n 1)"'
+stdout '"platform":"windows/arm64","platform_stated":true,"dirty":false,"command":\["sh","seen.sh"\]'
+exec cat .machinery/seen
+stdout '^windows/arm64$'
+
+# an empty value states nothing
+env MACHINERY_PLATFORM=
+exec machinery run -- sh e2e/orders.sh
+exec sh -c 'head -n 1 "$(ls .machinery/receipts/*.jsonl | tail -n 1)"'
+stdout '"platform":"'$HOSTPLATFORM'","dirty":false,'
+! stdout 'platform_stated'
+
+# verify and status say where the runs were made, in one line; nothing else changes
+exec machinery verify
+stdout '^  warn   platforms: '$HOSTPLATFORM' \(2 run\(s\)\), windows/arm64 \(1 run\(s\), 1 stated\)$'
+stdout '^checked: 16 obligations, 14 proven, 1 partial, 2 owed, 45 receipts$'
+stdout '^passed$'
+exec machinery status
+stdout '^platforms: '$HOSTPLATFORM' \(2 run\(s\)\), windows/arm64 \(1 run\(s\), 1 stated\)$'
+exec sh -c 'machinery status | grep -A1 "^evidence: "'
+stdout '^evidence: [0-9a-f]{7} clean, 3 run\(s\), 45 receipt\(s\)\nplatforms: '
+
+# a header written before the field existed stays valid: its run is on the platform unknown
+exec sh -c 'f=$(ls .machinery/receipts/*.jsonl | head -n 1); n=$(basename "$f"); sed "1s/,\"platform\":\"[^\"]*\"//" "$f" > "$f.new" && mv "$f.new" "$f"; sum=$(shasum -a 256 "$f" | cut -c1-64); sed "s/\"file\":\"[0-9a-f]*\"/\"file\":\"$sum\"/" ".git/machinery/runs/$n" > runs.new && mv runs.new ".git/machinery/runs/$n"'
+exec sh -c 'head -n 1 "$(ls .machinery/receipts/*.jsonl | head -n 1)"'
+! stdout 'platform'
+exec machinery verify
+stdout '^  warn   platforms: '$HOSTPLATFORM' \(1 run\(s\)\), windows/arm64 \(1 run\(s\), 1 stated\), unknown \(1 run\(s\)\)$'
+stdout '^checked: 16 obligations, 14 proven, 1 partial, 2 owed, 45 receipts$'
+! stdout 'ERROR'
+
+# a value that is no platform: refused before anything runs, with no file written
+env MACHINERY_PLATFORM=macos/arm64
+exec mrun 2 run -- sh e2e/orders.sh
+stderr '^usage: MACHINERY_PLATFORM "macos/arm64": unknown os "macos"; write os/arch as go tool dist list prints it, such as linux/amd64 or darwin/arm64, or unset it$'
+env MACHINERY_PLATFORM=linux/x86_64
+exec mrun 2 run -- sh e2e/orders.sh
+stderr '^usage: MACHINERY_PLATFORM "linux/x86_64": unknown arch "x86_64"; write os/arch'
+env MACHINERY_PLATFORM=linux
+exec mrun 2 run -- sh e2e/orders.sh
+stderr '^usage: MACHINERY_PLATFORM "linux" is not os/arch; write os/arch'
+env MACHINERY_PLATFORM=darwin/386
+exec mrun 2 run -- sh e2e/orders.sh
+stderr '^usage: MACHINERY_PLATFORM "darwin/386": Go does not build for darwin/386; write os/arch'
+exec sh -c 'ls .machinery/receipts/*.jsonl | wc -l'
+stdout '^ *3$'
+# the end gate and the probe run the tests too, and refuse it the same way
+exec mrun 2 landing --base HEAD -- sh e2e/orders.sh
+stderr '^usage: MACHINERY_PLATFORM "darwin/386": Go does not build for darwin/386; write os/arch'
+! stdout .
+exec mrun 2 probe -- sh e2e/orders.sh
+stderr '^usage: MACHINERY_PLATFORM "darwin/386": Go does not build for darwin/386; write os/arch'
+exec sh -c 'ls .machinery/receipts/*.jsonl | wc -l'
+stdout '^ *3$'
+env MACHINERY_PLATFORM=
+
+# a receipts file made in another clone (a CI job, another machine) is not evidence here: the
+# ledger of this repository has no entry for it (sections 10.2 and 10.4)
+exec git clone -q . .machinery/ci
+cd .machinery/ci
+env MACHINERY_PLATFORM=linux/s390x
+exec machinery run -- sh e2e/orders.sh
+env MACHINERY_PLATFORM=
+cd $WORK
+exec sh -c 'cp .machinery/ci/.machinery/receipts/*.jsonl .machinery/receipts/'
+exec mrun 1 verify
+stdout '^  ERROR  receipts: \.machinery/receipts/[^ ]+\.jsonl: not produced by machinery run; delete the file and run the tests through machinery run$'
+! stdout 'linux/s390x'
+
+-- seen.sh --
+echo "${MACHINERY_PLATFORM:-}" > .machinery/seen
+sh e2e/orders.sh

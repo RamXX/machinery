@@ -30,7 +30,7 @@ exec sh -c 'printf "// next\n" >> internal/domain/order.go'
 gitcommit 'next'
 exec machinery run -- sh e2e/orders.sh
 exec machinery verify --story shop-v1
-cmp stdout want-v1.txt
+cmpenv stdout want-v1.txt
 
 # owed ids are fine for verify; they are counted
 exec machinery verify --story shop-v2
@@ -73,5 +73,6 @@ printf '{"v":1,"type":"receipt","id":"tc:ORDE-70d94f","outcome":"pass","test":"T
 -- want-v1.txt --
 == verify ==
 checked: 2 obligations, 2 proven, 0 partial, 0 owed, 2 receipts
+  warn   platforms: $HOSTPLATFORM (1 run(s))
 passed
 machinery verify: 1 passed, 0 failed, 0 not demonstrated, 0 not applicable

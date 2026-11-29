@@ -3,8 +3,9 @@ fixture shop
 exec machinery gen
 gitinit
 exec machinery run -- sh e2e/orders.sh
+# where the run was made is a record: the platform this binary was built for (section 10.4)
 exec machinery verify
-cmp stdout want.txt
+cmpenv stdout want.txt
 
 # receipts of every valid run count together
 exec machinery run -- sh e2e/orders.sh
@@ -19,5 +20,6 @@ stderr 'usage: machinery verify takes no arguments'
 -- want.txt --
 == verify ==
 checked: 16 obligations, 14 proven, 1 partial, 2 owed, 15 receipts
+  warn   platforms: $HOSTPLATFORM (1 run(s))
 passed
 machinery verify: 1 passed, 0 failed, 0 not demonstrated, 0 not applicable

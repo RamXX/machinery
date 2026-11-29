@@ -136,7 +136,9 @@ func runStatus(e *Env, args []string) int {
 			state = "dirty"
 		}
 		fmt.Fprintf(w, "evidence: %s %s, %d run(s), %d receipt(s)\n", gitx.Short(ev.Head), state, len(ev.Runs), ev.NReceipts)
-		for _, r := range ev.Runs { // section 10.1: a run of an earlier commit
+		// section 10.4: where the runs were made; section 10.1: a run of an earlier commit
+		fmt.Fprintln(w, ev.PlatformsLine())
+		for _, r := range ev.Runs {
 			if r.Through > 0 {
 				fmt.Fprintln(w, r.ValidLine())
 			}

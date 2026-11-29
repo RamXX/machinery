@@ -195,7 +195,7 @@ func Evaluate(p *project.Project, d *design.Design, allowDirty bool) (*Evaluatio
 		}
 		run := RunInfo{File: rel, Commit: fd.Header.Commit, Command: fd.Header.Command, Stack: fd.Header.Stack,
 			Exit: *fd.End.Exit, Dirty: fd.Header.Dirty, Receipts: len(fd.Receipts), Adapter: fd.Header.Adapter == GoTestJSON,
-			Through: v.through(fd.Header.Commit)}
+			Through: v.through(fd.Header.Commit), Platform: fd.Header.Platform, Stated: fd.Header.PlatformStated}
 		if run.Through > 0 { // a record of how the run reaches the current commit (section 10.1)
 			valid := run.ValidLine()
 			add(report.Warn, "%s", valid)
@@ -212,6 +212,9 @@ func Evaluate(p *project.Project, d *design.Design, allowDirty bool) (*Evaluatio
 		}
 		ev.Runs = append(ev.Runs, run)
 		recs = append(recs, fd.Receipts...)
+	}
+	if len(ev.Runs) > 0 { // where the runs were made: a record (section 10.4)
+		add(report.Warn, "%s", ev.PlatformsLine())
 	}
 	// a run the ledger holds for this directory and commit whose file is gone
 	var missing []string
