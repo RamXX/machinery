@@ -1,0 +1,66 @@
+# an id judged per platform that is not on every platform, and partly run on one listed platform:
+# verify names its claimants without a pass there, sampled and with --partly (section 10.4). One
+# claimant of two ran on darwin/arm64; nothing of the id ran on linux/amd64
+fixture shop
+fixture shop-gotests
+cp final_test.go e2e/suite/final_test.go
+cp platforms.yaml machinery.yaml
+exec machinery gen
+gitinit
+env MACHINERY_PLATFORM=darwin/arm64
+exec machinery run --adapter go-test-json --streams -- sh -c 'go test -json -count=1 -run TestCancelIsFinal ./e2e/suite > "$MACHINERY_GO_TEST_JSON/s.json"'
+env MACHINERY_PLATFORM=linux/amd64
+exec machinery run --adapter go-test-json --streams -- sh -c 'go test -json -count=1 -run TestShipNeedsPayment ./e2e/suite > "$MACHINERY_GO_TEST_JSON/s.json"'
+env MACHINERY_PLATFORM=
+exec mrun 1 verify
+stdout '^  ERROR  not on every platform: inv:terminal-is-final: partly run on darwin/arm64 \(1 of 2 claimants passed\), unproven on linux/amd64: run its tests on darwin/arm64, linux/amd64 at this commit through machinery run$'
+stdout '^  warn   partly run: inv:terminal-is-final: on darwin/arm64: no verdict: e2e/suite/final_test\.go::TestFinalAgain$'
+stdout -count=1 'partly run: inv:terminal-is-final: on '
+exec mrun 1 verify --partly
+stdout '^  warn   partly run: inv:terminal-is-final: on darwin/arm64: no verdict: e2e/suite/final_test\.go::TestFinalAgain$'
+stdout -count=1 'partly run: inv:terminal-is-final: on '
+
+-- final_test.go --
+package suite
+
+import "testing"
+
+// TestFinalAgain is a second claimant of the terminal invariant.
+//
+// machinery:verifies inv:terminal-is-final
+func TestFinalAgain(t *testing.T) {
+	if final := []string{"shipped", "cancelled"}; len(final) != 2 {
+		t.Fatalf("final states: %v", final)
+	}
+}
+-- platforms.yaml --
+version: 2
+design:
+  models:
+    - design/model/shop.modelith.yaml
+  machines: design/machines
+  failure_modes: design/failure-modes.yaml
+contracts:
+  - kind: openapi
+    path: contracts/openapi.yaml
+trace:
+  code: ["internal/**/*.go"]
+  tests: ["e2e/**"]
+evidence:
+  platforms: [linux/amd64, darwin/arm64]
+  adapter:
+    sources:
+      - package: "example.test/shop/stage/**"
+        files: ["e2e/suite/*_test.go"]
+      - package: "example.test/shop/e2e/suite"
+        files: ["e2e/suite/*_test.go"]
+constraints:
+  layers:
+    - {name: domain, paths: ["internal/domain/**"]}
+    - {name: api, paths: ["internal/api/**"]}
+  size:
+    max_file_lines: 200
+    max_func_lines: 40
+waivers:
+  - {rule: action-event, id: "act:Order.place", reason: "creation enters the initial state Pending"}
+

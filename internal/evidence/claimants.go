@@ -536,7 +536,7 @@ const (
 func (e *Evaluation) PartlyFindings(only map[string]bool, all bool) []report.Finding {
 	var res []report.Finding
 	shown, left := 0, 0
-	for _, id := range e.PartlyIDs() {
+	for _, id := range e.partlyOnSomePlatform() {
 		if only != nil && !only[id] {
 			continue
 		}
@@ -566,6 +566,24 @@ func (e *Evaluation) PartlyFindings(only map[string]bool, all bool) []report.Fin
 			Msg: fmt.Sprintf("partly run: %d more claimant(s) without a pass: machinery verify --partly lists every one", left)})
 	}
 	return res
+}
+
+// partlyOnSomePlatform returns, sorted, the partly run ids and the ids judged
+// per platform that are partly run on a listed platform, whatever their state
+// (section 10.4): the ids whose claimants without a pass verify names.
+func (e *Evaluation) partlyOnSomePlatform() []string {
+	ids := map[string]bool{}
+	for id := range e.partly {
+		ids[id] = true
+	}
+	for id, g := range e.gaps {
+		for _, s := range g.On {
+			if s.State == PartlyRun {
+				ids[id] = true
+			}
+		}
+	}
+	return sortedKeys(ids)
 }
 
 // missingLines names the claimants without a pass of a partly run id, each

@@ -22,6 +22,15 @@ stderr '^usage: --adapter go-test-json: MACHINERY_PLATFORM states wasip1/wasm, a
 ! stdout .
 exec sh -c 'ls .machinery/receipts/*.jsonl | wc -l'
 stdout '^ *1$'
+# a cross-compile environment and another stated platform: the refusal of a test binary built for
+# another system comes first in the table, and the stated platform is not compared (section 10)
+env GOOS=windows
+env GOARCH=arm64
+exec mrun 2 run --adapter go-test-json -- go test -count=1 ./e2e/suite
+stderr '^usage: --adapter go-test-json: go env GOOS/GOARCH is windows/arm64, not the host.s [a-z0-9]+/[a-z0-9]+: '
+! stderr 'MACHINERY_PLATFORM states'
+env GOOS=
+env GOARCH=
 # the same platform stated is accepted, and recorded as stated
 env MACHINERY_PLATFORM=$HOSTPLATFORM
 exec machinery run --adapter go-test-json -- go test -count=1 ./e2e/suite
