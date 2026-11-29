@@ -2122,13 +2122,20 @@ under test. Older receipts files without `tool` remain valid.
 
 The header's `platform` says where the run ran, as `<os>/<arch>` in the names
 `go tool dist list` prints (`linux/amd64`, `darwin/arm64`): the operating system and the
-architecture the machinery binary that ran the command was built for. A run of the adapter in
+architecture the machinery binary that ran the command was built for. A named limit: that is the
+binary's own platform, not the machine's, so a binary run under emulation (an amd64 build run on
+an arm64 machine through a translation layer, say) records amd64. A run of the adapter in
 direct mode (section 10.3), where machinery runs `go test` itself, records instead the
 `GOOS`/`GOARCH` that `go env` gives, which the adapter holds to the host's; a `MACHINERY_PLATFORM`
 that states another platform is refused there (section 10.3), so the header of a direct-mode run
 never records a platform other than the `GOOS`/`GOARCH` of its `environment`, and such a mismatch
-never counts as a pass on the platform stated. A command that runs the tests elsewhere (in a
-container, a virtual machine, on another host) runs them on a platform machinery does not see. Its caller
+never counts as a pass on the platform stated. A named limit: when `go env` gives a
+`GOOS`/`GOARCH` other than the host's (a cross-compile environment) and `MACHINERY_PLATFORM` states
+yet another platform, the refusal printed is the one of a test binary built for another system
+(`go env GOOS/GOARCH is ..., not the host's ...`): the refusals are checked in the order of their
+table, that one comes first, and the stated platform is compared only with a `GOOS`/`GOARCH` that
+is the host's. A command that runs the tests elsewhere (in a container, a virtual machine, on
+another host) runs them on a platform machinery does not see. Its caller
 states that platform in the environment variable `MACHINERY_PLATFORM`, and the header records
 the value stated and `"platform_stated":true`. A stated platform is a claim by whoever runs the
 tool, like every receipt: machinery records it as stated and checks nothing of it. An unset or
@@ -3369,9 +3376,11 @@ ERROR  partly run: inv:x: partly run on darwin/arm64 (1 of 2 claimants passed), 
 
 For an owed id the line is a warn. It is the only line of the id about why it is not proven:
 `unproven: <id>`, `partly run: <id>: <n> of <m> claimants passed: ...` and
-`adapter: <id> not counted` do not print for it. Its claimants without a pass on a platform where
-it is partly run print as section 12 says, with `on <platform>: ` before what each lacks:
-`warn   partly run: <id>: on <platform>: no verdict: <claimant>`. The state is decided once, where
+`adapter: <id> not counted` do not print for it. Its claimants without a pass on each platform where
+it is partly run print as section 12 says, whatever its state (`not on every platform` included),
+with `on <platform>: ` before what each lacks:
+`warn   partly run: <id>: on <platform>: no verdict: <claimant>`, sampled as for any partly run id
+(the first ten ids, three lines each) and every one with `--partly`. The state is decided once, where
 `verify` decides every state, and every command reads it from there: `status` counts it (section
 14), `proof` lists it (section 13), `owed sync` keeps and adds its entry (section 11.2), the story
 gate fails it for every kind of id it judges (section 15.6), and `verify --story` and
@@ -3668,8 +3677,8 @@ Findings:
   `ERROR  <state>: <id>: <state> on <platform>[ (<n> of <m> claimants passed)], ...: <what to do>`
   (section 10.4, with the texts), for one that is not owed, and the same line as a `warn` for one
   that is owed, in place of `unproven: <id>` and of `partly run: <id>: <n> of <m> ...`. Its
-  claimants without a pass on a platform where it is partly run print as below, with
-  `on <platform>: ` before what each lacks.
+  claimants without a pass on each platform where it is partly run print as below, whatever its
+  state, with `on <platform>: ` before what each lacks.
 - For a partly run id, an id no claimant of which can run here and an id judged per platform,
   the line of that state is
   the only line of the id about why it is not proven: `unproven: <id>` and
