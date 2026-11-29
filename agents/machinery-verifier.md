@@ -32,6 +32,7 @@ what it finds is the builder of a change nobody verifies.
   (the tool's own files, `evidence.exempt`) voids it; predict and accept again at the new HEAD.
 - While the integration branch is red, `machinery accept --close` refuses. Only the story that
   repairs it closes, with `--close --repair`.
+- A line written by hand with your name passes as yours; the ids still need `machinery run` receipts.
 
 ## Judgment the tool cannot hold
 

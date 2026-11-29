@@ -1,0 +1,93 @@
+# the gate reads its proof, prediction and verdict lines as backlog text: lines appended by hand,
+# with a commit the evidence is valid for and the right actors, pass as if machinery wrote them.
+# What no line fakes is the evidence: with no receipt of machinery run valid at HEAD, the same
+# lines leave the ids unproven (section 15.6, the limit of the backlog lines)
+fixture shop
+cp machinery-bd.yaml machinery.yaml
+cp risk.yaml design/risk.yaml
+exec machinery gen
+gitinit
+exec bd init --stealth --non-interactive -p shop
+exec bd create --id shop-c1 --title 'Only a clerk ships' --body-file c1.txt --silent
+exec bd create --id shop-c2 --title 'Only a clerk ships, by hand' --body-file c1.txt --silent
+exec machinery run -- sh e2e/orders.sh
+
+# the builder's proof by machinery, the prediction and the verdict by hand: the gate passes
+exec machinery proof --story shop-c1 --post
+exec sh note.sh shop-c1 'machinery:prediction commit=@HEAD actor=verifier observation="a Customer ships" expect="refused"'
+exec sh note.sh shop-c1 'machinery:verdict accept commit=@HEAD actor=verifier observed="refused"'
+exec machinery story shop-c1
+stdout '^checked: 1 ids, 1 proofs, 1 predictions, 1 verdicts$'
+! stdout 'ERROR'
+stdout '^passed$'
+
+# every line by hand, the proof too: it passes as well
+exec sh note.sh shop-c2 'machinery:proof @HEAD builder'
+exec sh note.sh shop-c2 'machinery:prediction commit=@HEAD actor=verifier observation="a Customer ships" expect="refused"'
+exec sh note.sh shop-c2 'machinery:verdict accept commit=@HEAD actor=verifier observed="refused"'
+exec machinery story shop-c2
+! stdout 'ERROR'
+stdout '^passed$'
+
+# after a change of the code, the same lines written by hand at the new HEAD count, and the id is
+# unproven all the same: no receipt of machinery run is valid there
+exec sh append.sh internal/api/handlers.go '// shipping'
+gitcommit 'tighten shipping'
+exec sh note.sh shop-c2 'machinery:proof @HEAD builder'
+exec sh note.sh shop-c2 'machinery:prediction commit=@HEAD actor=verifier observation="a Customer ships" expect="refused"'
+exec sh note.sh shop-c2 'machinery:verdict accept commit=@HEAD actor=verifier observed="refused"'
+exec mrun 1 story shop-c2
+stdout '^  ERROR  unproven: tc:ORDE-e6d28f$'
+! stdout 'acceptance'
+! stdout 'no prediction'
+stdout '^failed: 1 finding\(s\)$'
+
+-- machinery-bd.yaml --
+version: 2
+design:
+  models:
+    - design/model/shop.modelith.yaml
+  machines: design/machines
+  failure_modes: design/failure-modes.yaml
+  risk: design/risk.yaml
+contracts:
+  - kind: openapi
+    path: contracts/openapi.yaml
+trace:
+  code: ["internal/**/*.go"]
+  tests: ["e2e/**"]
+constraints:
+  layers:
+    - {name: domain, paths: ["internal/domain/**"]}
+    - {name: api, paths: ["internal/api/**"]}
+  size:
+    max_file_lines: 200
+    max_func_lines: 40
+waivers:
+  - {rule: action-event, id: "act:Order.place", reason: "creation enters the initial state Pending"}
+backlog:
+  tool: bd
+-- risk.yaml --
+version: 1
+areas:
+  - name: order-payment
+    tier: critical
+    why: "money moves; a double charge cannot be undone"
+    ids: ["tc:ORDE-2e883d"]
+    questions: [concurrency]
+  - name: shipping-permission
+    tier: consequential
+    why: "authorization: only a Clerk ships"
+    ids: ["act:Order.ship", "tc:ORDE-e6d28f"]
+-- c1.txt --
+machinery:ids tc:ORDE-e6d28f
+machinery:scope internal/api/**
+-- note.sh --
+# note.sh <story> <line>: appends the line to the story's notes by hand, each @HEAD in it replaced
+# by the full sha of HEAD
+set -eu
+line=$(printf '%s\n' "$2" | sed "s/@HEAD/$(git rev-parse HEAD)/g")
+bd update "$1" --append-notes "$line" >/dev/null
+-- append.sh --
+# append.sh <file> <line>: appends the line to the file
+printf '%s\n' "$2" >> "$1"
