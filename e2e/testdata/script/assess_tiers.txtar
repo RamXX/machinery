@@ -1,0 +1,98 @@
+# assess: the section tiers says what the project declares about tiers and lists the tier
+# candidates, each with its evidence, from the structured design alone (docs/formats.md
+# sections 18.3 and 23.5)
+fixture vault proj
+cd proj
+gitinit
+cd $WORK
+
+# without a risk file and with candidates: not demonstrated, as stage formal is
+exec machinery -C proj assess --out out
+stdout '^tiers: not demonstrated: no tier declared and the design has 12 tier candidate\(s\); machinery assess lists them; checked: 12 tier candidates, 0 areas$'
+stdout '^assess: 11 sections, '
+cmp out/stages/tiers.txt want-undeclared.txt
+grep '^tiers: none declared$' out/report.md
+grep '^  tc:DOCU-5803ee  refusal event share_refused refuses share$' out/report.md
+grep '"name": "tiers",' out/report.json
+grep '"output": "stages/tiers.txt",' out/report.json
+grep '"reason": "transition requires Clerk"' out/report.json
+grep '"id": "fm:share-by-stranger",' out/report.json
+grep '"areas": 0,' out/report.json
+grep '"none": "",' out/report.json
+grep '"risk": ""' out/report.json
+
+# what only looks like a signal is no candidate: prose, a fault, a system caller, a word that
+# only contains a word of the vocabulary
+! grep 'act:Member\.' out/stages/tiers.txt
+! grep 'inv:shared-once' out/stages/tiers.txt
+! grep 'fm:audit-store-down' out/stages/tiers.txt
+! grep 'act:Document\.open' out/stages/tiers.txt
+! grep 'act:Document\.share' out/stages/tiers.txt
+
+# a risk file is a declaration: the section passes and lists the candidates no area holds
+cd proj
+exec sh -c 'printf "  risk: design/risk.yaml\n" >> machinery.yaml'
+cp ../access.yaml design/risk.yaml
+gitcommit 'declare the access area'
+cd $WORK
+exec machinery -C proj assess --out out2
+stdout '^tiers: passed; checked: 8 tier candidates, 1 areas$'
+grep '^tiers: 1 area\(s\) in design/risk\.yaml$' out2/stages/tiers.txt
+grep '^tier candidates: 8$' out2/stages/tiers.txt
+! grep 'act:Role\.assignRole' out2/stages/tiers.txt
+! grep 'fm:share-by-stranger' out2/stages/tiers.txt
+grep '^  act:AuditEntry\.append  entity AuditEntry matches "audit"$' out2/stages/tiers.txt
+grep '"areas": 1,' out2/report.json
+grep '"risk": "design/risk.yaml"' out2/report.json
+
+# the statement that no area is tiered passes too, and every candidate still shows for review
+cd proj
+cp ../none.yaml design/risk.yaml
+gitcommit 'no area is tiered'
+cd $WORK
+exec machinery -C proj assess --out out3
+stdout '^tiers: passed; checked: 12 tier candidates, 0 areas$'
+grep '^tiers: design/risk\.yaml states that no area is tiered: a vault for one family: every share is seen and undone by its owner$' out3/stages/tiers.txt
+grep '^tier candidates: 12$' out3/stages/tiers.txt
+grep '"none": "a vault for one family: every share is seen and undone by its owner",' out3/report.json
+
+# no risk file and no candidate: not applicable
+fixture shop shop
+cd shop
+gitinit
+cd $WORK
+exec machinery -C shop assess --out out4
+stdout '^tiers: not applicable: no tier declared and no tier candidate$'
+grep '^tiers: none declared$' out4/stages/tiers.txt
+grep '^tier candidates: 0$' out4/stages/tiers.txt
+grep '"candidates": \[\],' out4/report.json
+
+-- want-undeclared.txt --
+tiers: none declared
+tier candidates: 12
+  act:Admin.revoke  entity Admin matches "role"
+  act:AuditEntry.append  entity AuditEntry matches "audit"
+  act:Document.grantAccess  action grantAccess matches "access"
+  act:Role.assignRole  entity Role matches "role"
+  fm:share-by-stranger  failure mode of kind abuse
+  inv:entries-never-change  entity AuditEntry matches "audit"
+  inv:ledger-balances  invariant ledger-balances matches "balance"
+  inv:retention-honoured  invariant retention-honoured matches "retention"
+  tc:DOCU-1c618f  transition requires Member
+  tc:DOCU-231733  transition requires Clerk
+  tc:DOCU-5803ee  refusal event share_refused refuses share
+  tc:DOCU-91c444  refusal event share_refused refuses share
+== tiers ==
+checked: 12 tier candidates, 0 areas
+  warn   no tier declared: 12 tier candidate(s): act:Admin.revoke (entity Admin matches "role"), act:AuditEntry.append (entity AuditEntry matches "audit"), act:Document.grantAccess (action grantAccess matches "access") and 9 more; declare their areas in a risk file named by design.risk, or state in it that no area is tiered (none: "<why>")
+not demonstrated: no tier declared and the design has 12 tier candidate(s); machinery assess lists them
+-- access.yaml --
+version: 1
+areas:
+  - name: access
+    tier: consequential
+    why: "who may do what to a document"
+    ids: ["act:Role.assignRole", "act:Admin.revoke", "act:Document.grantAccess", "fm:share-by-stranger"]
+-- none.yaml --
+version: 1
+none: "a vault for one family: every share is seen and undone by its owner"

@@ -13,7 +13,8 @@ exec rundoc $REPO/docs/brownfield.md
 # 1. assess reports on a snapshot and writes outside the project
 stdout '^out: .*/depot-assessment$'
 stdout '^tests: failed: 2 finding\(s\); checked: 2 test files, 1 files under e2e roots, 12 markers$'
-stdout '^assess: 10 sections, '
+stdout '^tiers: not applicable: no tier declared and no tier candidate$'
+stdout '^assess: 11 sections, '
 exists ../depot-assessment/report.md
 # 3. the rehearsal adopts a snapshot, checks and plans it, and writes outside the project
 stdout '^out: .*/depot-rehearsal$'

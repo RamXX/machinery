@@ -21,6 +21,7 @@ type sectionDef struct {
 var sectionDefs = []sectionDef{
 	{"inventory", (*assessment).inventory},
 	{"design", (*assessment).design},
+	{"tiers", (*assessment).tiers},
 	{"generation", (*assessment).generation},
 	{"trace", (*assessment).trace},
 	{"tests", stageSection("tests")},

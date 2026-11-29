@@ -57,7 +57,7 @@ stderr '^usage: machinery assess takes no arguments$'
 # the default --out is a new directory under the system temp directory
 exec machinery -C proj assess
 stdout '^out: .*/machinery-assess-[0-9]+$'
-stdout '^assess: 10 sections, '
+stdout '^assess: 11 sections, '
 
 # when the system temp directory is inside the project there is no default
 env TMPDIR=$WORK/proj/tmp

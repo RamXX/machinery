@@ -18,7 +18,7 @@ exec machinery assess --config $WORK/library.yaml --out $WORK/out
 stdout '^project: proj at [0-9a-f]{7}$'
 stdout '^dirty: 1 changed, 2 untracked file\(s\) are not assessed$'
 stdout '^trace: passed; '
-stdout '^assess: 10 sections, '
+stdout '^assess: 11 sections, '
 cd $WORK
 
 exec sh -c 'cd proj && find . -type f | LC_ALL=C sort | xargs cksum > ../after.txt'

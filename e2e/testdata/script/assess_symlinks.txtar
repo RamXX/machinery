@@ -18,7 +18,7 @@ exec sh -c 'find outside proj -type f | LC_ALL=C sort | xargs cksum >> before.li
 exec machinery -C proj assess --out out
 stdout '^outside links: 3 symbolic link\(s\) leave the project and are not in the snapshot: abs-link, docs/updir, up-link$'
 stdout '^inventory: passed; checked: '
-stdout '^assess: 10 sections, '
+stdout '^assess: 11 sections, '
 
 # the links that leave are not in the snapshot; the ones that stay are
 exec test ! -L out/snapshot/abs-link

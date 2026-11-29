@@ -12,8 +12,9 @@ stdout '^out: .*/out$'
 stdout '^project: proj at [0-9a-f]{7}$'
 ! stdout '^dirty:'
 ! stdout '^outside links:'
-stdout '^inventory: passed; checked: 11 files
+stdout '^inventory: passed; checked: 11 files$'
 stdout '^design: failed: 1 finding\(s\); checked: 8 stages, 2 bound machines, 0 unbound machines$'
+stdout '^tiers: passed; checked: 4 tier candidates, 0 areas$'
 stdout '^generation: passed; checked: 7 generated files, 8 written$'
 stdout '^trace: passed; checked: 1 code files, 1 test files, 3 act ids, 19 obligations$'
 stdout '^tests: passed; checked: 0 test files, 1 files under e2e roots, 12 markers$'
@@ -22,7 +23,7 @@ stdout '^formal: passed; checked: 2 machines, 6 states, 1 models$'
 stdout '^history: passed; checked: 1 comparisons, 8 ids at HEAD$'
 stdout '^decisions: not applicable: no assess.decisions configured and no CLAUDE.md or AGENTS.md at the root$'
 stdout '^backlog: not applicable: none found \(no \.beads/issues\.jsonl\)$'
-stdout '^assess: 10 sections, 6 passed, 1 failed, 0 not demonstrated, 3 not applicable$'
+stdout '^assess: 11 sections, 7 passed, 1 failed, 0 not demonstrated, 3 not applicable$'
 
 # nothing in the project changed, .git included
 exec sh -c 'cd proj && find . -type f | LC_ALL=C sort | xargs cksum > ../after.txt'
@@ -65,7 +66,7 @@ grep '"unbound_machines": 0' out/report.json
 grep '"statuses": \{$' out/report.json
 grep '"distinct": 4,' out/report.json
 grep '"unnamed": \{\n          "by_kind": \{\n            "fm": 1\n          \},\n          "total": 1\n        \}' out/report.json
-grep '^    "sections": 10$' out/report.json
+grep '^    "sections": 11$' out/report.json
 grep '^  "version": 1$' out/report.json
 grep '^  "machines": \[\],$' out/report.json
 grep '^  "entities": \[\],$' out/report.json
@@ -78,123 +79,8 @@ grep '^== xstate ==$' out/stages/xstate.txt
 grep '^== xref-failure ==$' out/stages/xref-failure.txt
 grep '^scope: internal/\*\*$' out/stages/inventory.txt
 grep '^  design/gen/obligations.json$' out/stages/generation.txt
-exists out/stages/trace.txt out/stages/tests.txt out/stages/arch.txt out/stages/formal.txt out/stages/history.txt out/stages/decisions.txt out/stages/backlog.txt
-
-# the snapshot is a repository of its own with the config and what gen wrote
-exists out/snapshot/.git
-exists out/snapshot/design/gen/obligations.json
-cmp out/snapshot/machinery.yaml proj/machinery.yaml
-exists out/formal/machines/loan/Sanity.tla
-exists out/formal/models/library/Sanity.als
-
-# the report is deterministic
-exec machinery -C proj assess --out out2
-cmp out/report.json out2/report.json
-cmp out/report.md out2/report.md
-
-# a machine that binds to nothing counts as unbound, and its finding has a rule
-exec sh -c 'grep -v -e "^    bind:$" -e "hold_queue: {serves" proj/machinery.yaml > unbound.yaml'
-exec machinery -C proj assess --config unbound.yaml --out out3
-stdout '^design: failed: 2 finding\(s\); checked: 8 stages, 1 bound machines, 1 unbound machines$'
-grep '"unbound_machines": 1' out3/report.json
-grep '^- 1 error: xref-model-machine: machine-binding$' out3/report.md
-grep -count=1 '^- hold_queue \(machines/hold-queue.json\): 1 error\(s\), 0 drift, 0 warn\(s\)$' out3/report.md
-grep '^  - 1 error: xref-model-machine: machine-binding$' out3/report.md
-grep '"machine": "hold_queue",' out3/report.json
-grep '"source": "machines/hold-queue.json",' out3/report.json
-
-# the findings of every section, grouped by the machine and the entity they name: a case id
-# names its machine by its tag, an act id its entity
-exec sh -c 'grep -v -e "serves: \[\"Implements:\"\]" -e "verifies: \[\"Checks:\", \"Proves:\"\]" proj/machinery.yaml > nomarks.yaml'
-exec machinery -C proj assess --config nomarks.yaml --out out4
-stdout '^trace: failed: 19 finding\(s\); '
-grep '^- hold_queue \(machines/hold-queue.json\): 4 error\(s\), 0 drift, 0 warn\(s\)$' out4/report.md
-grep '^- loan \(machines/loan.json\): 7 error\(s\), 0 drift, 0 warn\(s\)$' out4/report.md
-grep '^  - 7 error: trace: unverified$' out4/report.md
-grep '^- Loan: 3 error\(s\), 0 drift, 0 warn\(s\)$' out4/report.md
-grep '^  - 3 error: trace: unserved$' out4/report.md
-grep '"entity": "Loan",' out4/report.json
-grep '"machine": "loan",' out4/report.json
-
-# the design section counts the ids by status (section 4.1)
-cd proj
-cp $WORK/status.yaml design/status.yaml
-gitcommit 'statuses'
-cd $WORK
-exec machinery -C proj assess --out out5
-grep '^ids: 1 proposed, 1 owed, 19 proven, 1 retired$' out5/report.md
-grep '"retired": 1$' out5/report.json
--- status.yaml --
-version: 1
-proposed:
-  - {id: "inv:lent-before-returned"}
-retired:
-  - {id: "act:Loan.reportLost", reason: "lost copies are written off by the shelf count"}
-stdout '^design: failed: 1 finding\(s\); checked: 8 stages, 2 bound machines, 0 unbound machines$'
-stdout '^generation: passed; checked: 7 generated files, 8 written$'
-stdout '^trace: passed; checked: 1 code files, 1 test files, 3 act ids, 19 obligations$'
-stdout '^tests: passed; checked: 0 test files, 1 files under e2e roots, 12 markers$'
-stdout '^arch: not applicable: no constraints configured$'
-stdout '^formal: passed; checked: 2 machines, 6 states, 1 models$'
-stdout '^history: passed; checked: 1 comparisons, 8 ids at HEAD$'
-stdout '^decisions: not applicable: no assess.decisions configured and no CLAUDE.md or AGENTS.md at the root$'
-stdout '^backlog: not applicable: none found \(no \.beads/issues\.jsonl\)$'
-stdout '^assess: 10 sections, 6 passed, 1 failed, 0 not demonstrated, 3 not applicable$'
-
-# nothing in the project changed, .git included
-exec sh -c 'cd proj && find . -type f | LC_ALL=C sort | xargs cksum > ../after.txt'
-cmp before.txt after.txt
-exec git -C proj status --porcelain
-! stdout .
-
-# report.md, for people
-grep '^# machinery assess: proj at [0-9a-f]{7}$' out/report.md
-grep '^- config: machinery.yaml$' out/report.md
-grep '^- dirty: none; the work tree matches HEAD$' out/report.md
-grep '^- outside links: none$' out/report.md
-grep '^\| design \| failed: 1 finding\(s\) \| 1 \|$' out/report.md
-grep '^\| model \| failed \| 1 models, 1 entities, 3 actions, 2 invariants, 2 scenarios \| 1 \| stages/model.txt \|$' out/report.md
-grep '^- 1 drift: model: missing$' out/report.md
-grep '^design: 1 model\(s\), 2 machine\(s\), 0 contract\(s\)$' out/report.md
-grep '^checked: 8 stages, 2 bound machines, 0 unbound machines$' out/report.md
-grep '^ids: 0 proposed, 1 owed, 21 proven, 0 retired$' out/report.md
-grep '^owed, claimed by a test, no receipt yet: 0$' out/report.md
-grep '^owed, no test names it: 1 \(fm 1\)$' out/report.md
-! grep 'act 3' out/report.md
-grep '^loan: 4 states, 4 distinct states found, passed$' out/report.md
-grep '^hold_queue: 2 states, 2 distinct states found, passed$' out/report.md
-grep '^design/model/library.modelith.yaml: instance found$' out/report.md
-grep '^  act: 0 added, 0 reworded, 0 removed$' out/report.md
-grep '^## Findings per machine$' out/report.md
-grep '^No finding names a machine\.$' out/report.md
-grep '^## Findings per entity$' out/report.md
-grep '^No finding names an entity\.$' out/report.md
-
-# report.json, for tools: sorted keys, no absolute path, no timestamp
-grep '^  "config": "machinery.yaml",$' out/report.json
-grep '^  "head": "[0-9a-f]{7}",$' out/report.json
-grep '^  "outside_links": \[\],$' out/report.json
-grep '^  "project": "proj",$' out/report.json
-grep '"rule": "model: missing",' out/report.json
-grep '"code_files": 1,' out/report.json
-grep '"bound_machines": 2,' out/report.json
-grep '"unbound_machines": 0' out/report.json
-grep '"statuses": \{$' out/report.json
-grep '"distinct": 4,' out/report.json
-grep '"unnamed": \{\n          "by_kind": \{\n            "fm": 1\n          \},\n          "total": 1\n        \}' out/report.json
-grep '^    "sections": 10$' out/report.json
-grep '^  "version": 1$' out/report.json
-grep '^  "machines": \[\],$' out/report.json
-grep '^  "entities": \[\],$' out/report.json
-! grep $WORK out/report.json
-! grep $WORK out/report.md
-
-# the full output of every stage and section
-grep '^  DRIFT  design/model/library.modelith.md: missing; run machinery gen$' out/stages/model.txt
-grep '^== xstate ==$' out/stages/xstate.txt
-grep '^== xref-failure ==$' out/stages/xref-failure.txt
-grep '^scope: internal/\*\*$' out/stages/inventory.txt
-grep '^  design/gen/obligations.json$' out/stages/generation.txt
+grep '^tiers: design/risk.yaml states that no area is tiered: the desk lends books' out/stages/tiers.txt
+grep '^tier candidates: 4$' out/stages/tiers.txt
 exists out/stages/trace.txt out/stages/tests.txt out/stages/arch.txt out/stages/formal.txt out/stages/history.txt out/stages/decisions.txt out/stages/backlog.txt
 
 # the snapshot is a repository of its own with the config and what gen wrote

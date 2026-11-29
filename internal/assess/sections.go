@@ -14,6 +14,7 @@ import (
 	"github.com/RamXX/machinery/v2/internal/report"
 	"github.com/RamXX/machinery/v2/internal/stages"
 	"github.com/RamXX/machinery/v2/internal/tags"
+	"github.com/RamXX/machinery/v2/internal/tiers"
 	"github.com/RamXX/machinery/v2/internal/vital"
 )
 
@@ -95,6 +96,39 @@ func (a *assessment) vitalLines(s *section) {
 	s.facts["proofs_awaiting"] = len(proofs)
 	s.facts["vital_candidates"] = list
 	s.facts["vital_dismissed"] = dismissed
+}
+
+// tiers: the tier declaration and the candidates of section 23.5. Without
+// design.risk the section is judged as stage formal judges a project without
+// a formal model (section 16.9).
+func (a *assessment) tiers(s *section) {
+	d := a.ctx.Design()
+	rel := a.p.Cfg.Design.Risk
+	switch {
+	case d.HasNone:
+		s.lines = append(s.lines, "tiers: "+d.NoneLine())
+	case d.HasRisk:
+		s.lines = append(s.lines, fmt.Sprintf("tiers: %d area(s) in %s", len(d.Areas), rel))
+	default:
+		s.lines = append(s.lines, "tiers: none declared")
+	}
+	cands := tiers.Candidates(d)
+	s.lines = append(s.lines, fmt.Sprintf("tier candidates: %d", len(cands)))
+	list := []any{}
+	for _, c := range cands {
+		s.lines = append(s.lines, "  "+c.Line())
+		list = append(list, map[string]any{"id": c.ID, "reason": c.Evidence})
+	}
+	s.facts = map[string]any{"areas": len(d.Areas), "candidates": list, "none": d.None, "risk": rel}
+	if !d.HasRisk && len(cands) == 0 {
+		s.own.NotApplicable(tiers.NoCandidate)
+		return
+	}
+	s.own.Count(len(cands), "tier candidates").Count(len(d.Areas), "areas")
+	if !d.HasRisk {
+		s.own.Warnf("%s", tiers.Finding(cands))
+		s.own.NotDemonstrated(tiers.Reason(len(cands)))
+	}
 }
 
 // trace: the stage, and the owed ids of the snapshot by claim, counted as
