@@ -5618,12 +5618,12 @@ the stage not demonstrated: a model under construction does not block unrelated 
 model; it has said nothing. With no manifest and at least one tier candidate (section 23.5), the
 stage is not demonstrated, with one finding that names the count, the first three candidates in
 the order in which section 23.5 lists them, each with its evidence (` and <k> more` when there are
-more), and the two remedies:
+more), and the two remedies, each spelled out to the smallest file that satisfies it:
 
 ```
 == formal ==
 checked: 4 tier candidates
-  warn   no tier declared: 4 tier candidate(s): fm:risk-1 (failure mode of kind abuse), tc:LOAN-0a1b2c (transition requires Librarian), tc:LOAN-3d4e5f (transition requires Librarian) and 1 more; declare their areas in a risk file named by design.risk, or state in it that no area is tiered (none: "<why>")
+  warn   no tier declared: 4 tier candidate(s): fm:risk-1 (failure mode of kind abuse), tc:LOAN-0a1b2c (transition requires Librarian), tc:LOAN-3d4e5f (transition requires Librarian) and 1 more; add design.risk: design/risk.yaml to machinery.yaml and write that file with version: 1 and the areas (docs/formats.md section 23), or with version: 1 and none: "<why no area is tiered>"
 not demonstrated: no tier declared and the design has 4 tier candidate(s); machinery assess lists them
 ```
 
@@ -5864,7 +5864,7 @@ the tool's. In a project without `design.risk` it ends, after the gate, with one
 many tier candidates (section 23.5) the design has and where tiers are declared, `0` included:
 
 ```
-tiers: no tier declared and machinery assess finds <n> tier candidate(s); declare the areas in a risk file named by design.risk, or state in it that no area is tiered (none: "<why>")
+tiers: no tier declared and machinery assess finds <n> tier candidate(s); add design.risk: design/risk.yaml to machinery.yaml and write that file with version: 1 and the areas (docs/formats.md section 23), or with version: 1 and none: "<why no area is tiered>"
 ```
 
 It prints whenever the gate does, and never with `design.risk` set.
@@ -6062,7 +6062,7 @@ each section is saved under `<out>/stages/`.
 |---|---|---|
 | `inventory` | The facts of the adopt report (section 17.2) for the snapshot: scope, languages, code files, test files (under e2e roots, elsewhere, with test doubles), design sources. `checked:` counts the files. | `inventory.txt` |
 | `design` | The stages of `machinery lint` (section 3.1), and one ERROR of the section's own per problem of the owed file (section 11.1). When at least one machine was read, `checked:` adds the machines bound to the model and those unbound (section 6.4): `checked: 8 stages, 1 bound machines, 1 unbound machines`. The line `ids: <n> proposed, <n> owed, <n> proven, <n> retired` counts the ids by status (section 14). When the risk file has a vital area, `proofs awaiting: <n>` follows, then `vital: <id> proven (by test and model; proof awaited)` for every id a property is over that is not owed, and `assumed, unproven: <area> <name>: <statement>` for every assumption whose evidence is owed (section 23.2). Then the candidates of section 23.3, always: `vital candidates: <n>, dismissed: <n>`, and one line `  <id>  <reason>` per candidate. | `<stage>.txt` each |
-| `tiers` | The tier declaration and the candidates of section 23.5. Lines: `tiers: <n> area(s) in <risk file>`, `tiers: <risk file> states that no area is tiered: <reason>` or `tiers: none declared`; then `tier candidates: <n>` and one line `  <id>  <evidence>` per candidate. `checked:` counts the candidates and the areas. With `design.risk` set the section passes (an ERROR of the risk file is stage `risk`'s, in the section `design`). Without it, the section is not demonstrated when there is a candidate, with the warn line and the reason of stage `formal` (section 16.9), and `not applicable: no tier declared and no tier candidate` when there is none. | `tiers.txt` |
+| `tiers` | The tier declaration and the candidates of section 23.5. Lines: `tiers: <n> area(s) in <risk file>`, `tiers: <risk file> states that no area is tiered: <reason>` or `tiers: none declared`; then `tier candidates: <n>` and one line `  <id>  <evidence>` per candidate. Before them, `tier vocabulary: <word>, <word>, ... (<n> words)`, the vocabulary of section 23.5 in its order. `checked:` counts the candidates and the areas, and when the risk file lists an area and a candidate is in none, `<n> in no area` after them: `checked: 8 tier candidates, 1 areas, 8 in no area`, the warn line of stage `risk` (section 23) following among the findings. With `design.risk` set the section passes (an ERROR of the risk file is stage `risk`'s, in the section `design`): a candidate in no area is the project's recorded choice to leave it routine, and the count and the warn line keep it in view. Without it, the section is not demonstrated when there is a candidate, with the warn line and the reason of stage `formal` (section 16.9), and `not applicable: no tier declared and no tier candidate` when there is none. | `tiers.txt` |
 | `generation` | `machinery gen` (section 7). When gen refuses, not demonstrated: `gen refused: <stages> have errors`. | `generation.txt` |
 | `trace` | The stage of that name. With a `trace` block, the `owed,` lines of `machinery status` (section 14) follow, counting the owed ids of the snapshot the same way, whether or not the project is adopted: `owed, claimed by a test, no receipt yet: <n> (<kind> <n>, ...)`, `owed, no test names it: <n> (...)` and the others when they count something. | `trace.txt` |
 | `tests`, `arch` | The stage of that name. | `<stage>.txt` |
@@ -6231,7 +6231,7 @@ A stage entry has `checked`, `findings`, `name`, `output`, `reason` and `result`
 |---|---|
 | `inventory` | `code_files`, `contracts`, `double_test_files`, `e2e_test_files`, `languages`, `machines`, `models`, `scope`, `unit_test_files` |
 | `design` | `statuses`: `{owed, proposed, proven, retired}`; `bound_machines`, `unbound_machines` (when at least one machine was read); `proofs_awaiting`; `vital_candidates`: `{id, reason}`; `vital_dismissed` |
-| `tiers` | `areas` (the number of areas), `candidates`: `{id, reason}`, `none` (the reason of the statement, else empty), `risk` (the risk file, else empty) |
+| `tiers` | `areas` (the number of areas), `candidates`: `{id, reason}`, `in_no_area` (the candidates in no area when the risk file lists an area, else 0), `none` (the reason of the statement, else empty), `risk` (the risk file, else empty), `vocabulary` (the words of section 23.5, in order) |
 | `generation` | `files` (generated files), `written` |
 | `trace` | `claimed`, `unnamed`, `planned`, `proven`: each `{by_kind, total}`; `actions`: `{served, unserved}` (with a `trace` block) |
 | `formal` | `machines`: `{deadlock, distinct, machine, reason, result, states, unreachable}`; `models`: `{model, reason, result}`; `result` is `passed`, `failed` or `incomplete` (`instance found`, `no instance` or `incomplete` for a model), and `reason` says why a run did not complete, else is empty |
@@ -6776,6 +6776,7 @@ Stage `risk`:
 | `vital-refs` | Every id a property is over, and every evidence id of an assumption, is an id of the design of the right kind (section 23.1). |
 | `not-vital` | Every dismissed candidate names ids of the design that are in no vital area, with a reason (section 23.3). |
 | `none` | A file that states that no area is tiered gives the reason, on one line, and lists no area (below). |
+| `untiered` | A file that lists an area: the tier candidates (section 23.5) in no area are one warn line, `<risk file>: <n> tier candidate(s) in no area: <id> (<evidence>), ... and <k> more; place each in an area, or leave it routine (machinery assess lists them)`, the first three by id. None in no area: no line. It never fails the stage: leaving a candidate routine is the planner's choice, made in the file. |
 | `status-file` | The status file (section 4.1) is well formed and every entry names ids of the design. |
 
 Stage `risk` holds both files the planner writes about ids: tiers and statuses. `checked:` counts
@@ -7015,7 +7016,7 @@ an id that the `ids` of an area match is not one. The rules, in this order:
 | Rule | Candidate | Evidence |
 |---|---|---|
 | abuse | An `fm` id of kind `abuse` (section 5.4). | `failure mode of kind abuse` |
-| entity | The `act` ids of the actions and the `inv` ids of the invariants of an entity whose name, or its `subtypeOf`, matches a word of the vocabulary. | `entity <Entity> matches "<word>"` |
+| entity | The `act` ids of the actions and the `inv` ids of the invariants of an entity whose name, or its `subtypeOf`, matches a word of the vocabulary. | `entity <Entity> matches "<word>"`, or, when only the `subtypeOf` matches, `entity <Entity> matches "<word>" through its supertype <Supertype>` |
 | action | An `act` id whose action name matches a word of the vocabulary. | `action <action> matches "<word>"` |
 | invariant | An `inv` id whose name, the id after `inv:`, matches a word of the vocabulary. | `invariant <name> matches "<word>"` |
 | refusal | The `tc` id of a transition of kind `on`, or of an ignore case, whose event the machine declares in `_refusal_events` (section 5.2). | `refusal event <event> refuses <action>` |
@@ -7043,10 +7044,13 @@ tc:LOAN-3f2a91  transition requires Librarian
 A candidate proposes an id for a reader to place in an area or to leave routine, and the line
 names the id and what matched so that either is quick. Candidates are not dismissed one by one:
 the project declares its areas, or states that no area is tiered (section 23), and both are
-recorded, and reviewed, in the risk file. The candidates show in three places:
+recorded, and reviewed, in the risk file. The candidates show in four places:
 
 - stage `formal` of a project without `design.risk` and without a formal model (section 16.9),
   which is not demonstrated while there is one;
-- the section `tiers` of `machinery assess` (section 18.3), whatever the project declares;
+- stage `risk` of a project whose risk file lists an area, as one warn line for the candidates
+  in no area (section 23, rule `untiered`);
+- the section `tiers` of `machinery assess` (section 18.3), whatever the project declares, with
+  the vocabulary, so that a word added or removed shows in the report;
 - the last line of `machinery adopt --write` in a project without `design.risk` (section 17.2),
   as a count.
