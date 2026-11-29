@@ -150,6 +150,8 @@ func StoryGate(d *design.Design, is *backlog.Issue, issues []backlog.Issue) (*re
 			id := "cx:" + sp.Spec + ":" + tr.Run
 			if line, judged := ev.PlatformFinding(id); judged { // section 10.4
 				s.Errorf("%s", line)
+			} else if line, settling := ev.SettlingFinding(id); settling { // section 10.5
+				s.Errorf("%s", line)
 			} else if ev.State(id) != evidence.Proven {
 				s.Errorf("unproven: %s", id)
 			}
@@ -305,6 +307,9 @@ func judgeID(s *report.Stage, d *design.Design, ev *evidence.Evaluation, owed ma
 	case evidence.Proven:
 	case evidence.Failed:
 		s.Errorf("failed: %s", id)
+	case evidence.Settling: // section 10.5: fewer passes since its last fail than it needs
+		line, _ := ev.SettlingFinding(id)
+		s.Errorf("%s", line)
 	case evidence.PartlyRun: // section 10.3: a claimant has no pass
 		pr, _ := ev.Partly(id)
 		s.Errorf("partly run: %s: %s: %s", id, pr.Text(), evidence.PartlyRemedy(&d.P.Cfg))
@@ -402,7 +407,7 @@ func judgeVerdict(s *report.Stage, t backlog.Tags, fresh []backlog.Stamp, reach 
 // StoryVerify renders stage verify for the ids of one story (section 12):
 // findings about other obligations are dropped, except failed ones and those
 // about receipts files and receipts that are not used (section 10.2).
-func StoryVerify(d *design.Design, ev *evidence.Evaluation, ids []string, partly bool) *report.Stage {
+func StoryVerify(d *design.Design, ev *evidence.Evaluation, ids []string, partly, inconsistent bool) *report.Stage {
 	s := report.New("verify")
 	sel := setOf(ids)
 	for _, f := range ev.Findings {
@@ -411,6 +416,7 @@ func StoryVerify(d *design.Design, ev *evidence.Evaluation, ids []string, partly
 		}
 	}
 	s.Findings = append(s.Findings, ev.PartlyFindings(sel, partly)...)
+	s.Findings = append(s.Findings, ev.InconsistentFindings(sel, inconsistent)...) // section 10.5
 	s.Findings = append(s.Findings, ev.ExcusedFindings(partly)...)
 	for _, id := range ids {
 		if !d.Known(id) {
@@ -421,7 +427,7 @@ func StoryVerify(d *design.Design, ev *evidence.Evaluation, ids []string, partly
 		return s.NotDemonstrated(ev.NoEvidence())
 	}
 	owed := d.OwedSet()
-	var n, proven, partial, partlyRun, notEvery, nOwed, receipts int
+	var n, proven, partial, partlyRun, notEvery, settling, nOwed, receipts int
 	byFunction, byFile := ev.AdapterCounts(ObligationIDs(d, ids))
 	for _, id := range ObligationIDs(d, ids) {
 		n++
@@ -434,6 +440,8 @@ func StoryVerify(d *design.Design, ev *evidence.Evaluation, ids []string, partly
 			partlyRun++
 		case evidence.NotOnEveryPlatform:
 			notEvery++
+		case evidence.Settling:
+			settling++
 		}
 		if _, ok := owed[id]; ok {
 			nOwed++
@@ -449,6 +457,9 @@ func StoryVerify(d *design.Design, ev *evidence.Evaluation, ids []string, partly
 	if notEvery > 0 { // section 10.4
 		s.Count(notEvery, evidence.NotOnEveryPlatform)
 	}
+	if settling > 0 { // section 10.5
+		s.Count(settling, evidence.Settling)
+	}
 	s.Count(nOwed, "owed").Count(receipts, "receipts")
 	if areas := d.VitalAreasOf(ids); len(areas) > 0 {
 		evidence.VitalOf(ev, areas, sel).Warn(s, true) // section 12
@@ -460,7 +471,7 @@ func StoryVerify(d *design.Design, ev *evidence.Evaluation, ids []string, partly
 }
 
 // per-id findings of stage verify; failed ones always print
-var idFindings = []string{"unproven: ", "stale owed entry: ", "unexpected effect: ", "adapter: ", "partly run: ", "no claimant can run here: ", "excused: ", "by its set: ", evidence.NotOnEveryPlatform + ": ", evidence.Partial + ": "}
+var idFindings = []string{"unproven: ", "stale owed entry: ", "unexpected effect: ", "adapter: ", "partly run: ", "no claimant can run here: ", "excused: ", "by its set: ", evidence.NotOnEveryPlatform + ": ", evidence.Partial + ": ", evidence.Settling + ": "}
 
 func keepFinding(msg string, sel map[string]bool) bool {
 	if id, ok := evidence.FindingID(msg, idFindings); ok {

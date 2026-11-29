@@ -169,10 +169,12 @@ func ProofFor(w io.Writer, d *design.Design, ev *Evaluation, ids, tierIDs, extra
 		if line := criterion(d, ev, id, st); line != "" {
 			fmt.Fprintf(w, "  %s\n", line)
 		}
-		if st == Partial || st == Unproven || st == PartlyRun || st == NotOnEveryPlatform || isOwed {
+		if st == Partial || st == Unproven || st == PartlyRun || st == NotOnEveryPlatform || st == Settling || isOwed {
 			label := st
 			if g, ok := ev.PlatformGap(id); ok { // section 10.4: its state on each platform
 				label += ": " + g.Judged()
+			} else if se, ok := ev.Settling(id); ok { // section 10.5
+				label += ": " + se.Text()
 			} else if pr, ok := ev.Partly(id); ok {
 				label += ": " + pr.Text()
 			}

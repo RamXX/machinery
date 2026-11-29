@@ -233,7 +233,7 @@ func (ev *Evaluation) everyPlatform(p *project.Project, d *design.Design, cl *cl
 	for i := range d.Obligations {
 		o := &d.Obligations[i]
 		all := ev.states[o.ID]
-		if o.Kind == "fv" || all == Failed {
+		if o.Kind == "fv" || all == Failed || all == Settling { // section 10.5: decided over every run
 			continue
 		}
 		g := PlatformGap{State: Proven}

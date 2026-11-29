@@ -7,7 +7,7 @@ import (
 
 // idFindings are the findings of stage verify that a targeted verify keeps
 // only for the given ids (section 12.1).
-var idFindings = []string{"unproven: ", "partly run: ", "no claimant can run here: ", evidence.NotOnEveryPlatform + ": ", evidence.Partial + ": "}
+var idFindings = []string{"unproven: ", "partly run: ", "no claimant can run here: ", evidence.NotOnEveryPlatform + ": ", evidence.Partial + ": ", evidence.Settling + ": "}
 
 // Restrict narrows an evaluation to a targeted verify (section 12.1): an
 // unproven finding, a partly run one, one of an id no claimant of which can

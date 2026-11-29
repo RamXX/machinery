@@ -118,6 +118,12 @@ func runStatus(e *Env, args []string) int {
 		}
 		fmt.Fprintf(w, "%s: %s: not proven on %s\n", evidence.NotOnEveryPlatform, tags.TallyOf(ids), strings.Join(parts, ", "))
 	}
+	if ids := ev.SettlingIDs(); len(ids) > 0 { // section 10.5
+		fmt.Fprintf(w, "%s: %s\n", evidence.Settling, tags.TallyOf(ids))
+	}
+	if ids := ev.InconsistentIDs(); len(ids) > 0 { // section 10.5: a record, whatever the state
+		fmt.Fprintf(w, "inconsistent: %s: failed in some runs and passed in others\n", tags.TallyOf(ids))
+	}
 	if len(vas) > 0 {
 		for _, l := range evidence.VitalOf(ev, vas, nil).Lines() { // section 23.2
 			fmt.Fprintln(w, l)

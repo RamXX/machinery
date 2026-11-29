@@ -61,6 +61,8 @@ type Evaluation struct {
 	NPartlyRun int
 	// NNotEveryPlatform counts the ids not on every platform (section 10.4).
 	NNotEveryPlatform int
+	// NSettling counts the settling ids (section 10.5).
+	NSettling int
 
 	d        *design.Design
 	states   map[string]string
@@ -80,6 +82,10 @@ type Evaluation struct {
 	// gaps: an id not on every platform -> the platforms it has a pass on and
 	// those it lacks (section 10.4)
 	gaps map[string]PlatformGap
+	// settling: the settling ids; inconsistent: the ids one run used fails
+	// and another passes, with the outcomes of their runs (section 10.5)
+	settling     map[string]Settle
+	inconsistent map[string]Flips
 	// seen: the ids a receipt of a usable run names; passes: the adapter
 	// passes of those runs
 	seen   map[string]bool
@@ -267,6 +273,7 @@ func Evaluate(p *project.Project, d *design.Design, allowDirty bool) (*Evaluatio
 	all := judgeRuns(p, d, cl, cs, claimed, ev.Runs)
 	ev.states, ev.receipts = all.states, all.receipts
 	ev.partly, ev.excusedOK, ev.noClaimant = all.partly, all.excusedOK, all.noClaimant
+	ev.settling, ev.inconsistent = all.settling, all.inconsistent
 	for _, msg := range all.bySet {
 		add(report.Warn, "%s", msg)
 	}
@@ -276,7 +283,8 @@ func Evaluate(p *project.Project, d *design.Design, allowDirty bool) (*Evaluatio
 		_, partly := ev.partly[id]
 		_, none := ev.noClaimant[id]
 		_, judged := ev.gaps[id] // the line of its platforms says why
-		if ev.states[id] != Proven && !partly && !none && !judged {
+		_, settling := ev.settling[id]
+		if ev.states[id] != Proven && !partly && !none && !judged && !settling {
 			ev.notCounted[id] = n
 			add(report.Warn, "adapter: %s not counted: a test that names it passed (%s granularity); %s", id, n.Granularity, n.Why)
 		}
@@ -309,6 +317,8 @@ func Evaluate(p *project.Project, d *design.Design, allowDirty bool) (*Evaluatio
 			ev.NPartlyRun++
 		case NotOnEveryPlatform:
 			ev.NNotEveryPlatform++
+		case Settling:
+			ev.NSettling++
 		case Failed:
 			ev.NFailed++
 		}
@@ -320,7 +330,7 @@ func Evaluate(p *project.Project, d *design.Design, allowDirty bool) (*Evaluatio
 		if !isOwed {
 			sev = report.Error
 		}
-		if (st == Unproven || st == Partial || st == PartlyRun || st == NotOnEveryPlatform) && !isOwed {
+		if (st == Unproven || st == Partial || st == PartlyRun || st == NotOnEveryPlatform || st == Settling) && !isOwed {
 			ev.NUnowed++
 		}
 		g, judged := ev.gaps[o.ID]
@@ -328,6 +338,8 @@ func Evaluate(p *project.Project, d *design.Design, allowDirty bool) (*Evaluatio
 		case !ev.HasEvidence:
 		case judged: // section 10.4: its state on each listed platform
 			add(sev, "%s", g.Finding(o.ID, &p.Cfg))
+		case st == Settling: // section 10.5: its fails are behind its passes
+			add(sev, "%s", ev.settling[o.ID].Finding(o.ID))
 		case st == PartlyRun:
 			add(sev, "partly run: %s: %s: %s", o.ID, ev.partly[o.ID].Text(), PartlyRemedy(&p.Cfg))
 		case noneOK:
@@ -370,8 +382,11 @@ type verdict struct {
 	excusedOK  map[string]int
 	noClaimant map[string]int
 	held       map[string]NotCounted
-	findings   []report.Finding // those of the receipts themselves
-	bySet      []string         // the "by its set" lines
+	// settling and inconsistent (section 10.5)
+	settling     map[string]Settle
+	inconsistent map[string]Flips
+	findings     []report.Finding // those of the receipts themselves
+	bySet        []string         // the "by its set" lines
 }
 
 // judgeRuns judges every obligation from the receipts of some runs, claimed
@@ -390,9 +405,19 @@ func judgeRuns(p *project.Project, d *design.Design, cl *claims, cs *claimants, 
 		}
 	}
 	counted, held := admitted(p, d, claimed)
+	// section 10.5: the runs that disagree, and the fails later passes outweigh
+	vs := runVerdicts(d, counted)
+	drop, settling := settle(p, d, runs, vs)
+	if drop != nil {
+		counted, passes = without(counted, drop), without(passes, drop)
+	}
 	j := Judge(d, counted)
+	for id := range settling {
+		j.States[id] = Settling
+	}
 	v := &verdict{states: j.States, receipts: j.Receipts, held: held, findings: j.Findings,
-		partly: map[string]Partly{}, excusedOK: map[string]int{}, noClaimant: map[string]int{}}
+		partly: map[string]Partly{}, excusedOK: map[string]int{}, noClaimant: map[string]int{},
+		settling: settling, inconsistent: inconsistent(vs)}
 	if cs == nil || (len(passes) == 0 && len(p.Cfg.AdapterExcused()) == 0) {
 		return v
 	}
@@ -447,7 +472,7 @@ func judgeRuns(p *project.Project, d *design.Design, cl *claims, cs *claimants, 
 		open, excused := cs.open(o.ID)
 		st := v.states[o.ID]
 		switch {
-		case st == Failed:
+		case st == Failed, st == Settling:
 		case len(open) == 0: // no claimant can run here: the receipts tests emit decide
 			if st == Proven && byAdapter(o, v.receipts[o.ID]) == "" {
 				break

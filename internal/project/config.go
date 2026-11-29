@@ -424,7 +424,10 @@ type Evidence struct {
 	// judged over the runs of that platform only (section 10.4); nil when the
 	// key is absent; an empty list, or the key with no value, is a config error
 	Platforms *[]string `yaml:"platforms,omitempty"`
-	Adapter   *Adapter  `yaml:"adapter,omitempty"`
+	// Settle is the number of passing runs after a fail at the commit that
+	// outweigh it (section 10.5); nil when the key is absent: a fail stands
+	Settle  *int     `yaml:"settle,omitempty"`
+	Adapter *Adapter `yaml:"adapter,omitempty"`
 }
 
 // Adapter is the policy for adapter evidence (section 10.3). A list that is
@@ -650,6 +653,16 @@ func (c *Config) AdapterExcused() []AdapterExcused {
 	return res
 }
 
+// EvidenceSettle returns evidence.settle: the passing runs after a fail at
+// the commit that outweigh it (section 10.5); 0 when the key is absent, and a
+// fail stands.
+func (c *Config) EvidenceSettle() int {
+	if c.Evidence == nil || c.Evidence.Settle == nil {
+		return 0
+	}
+	return *c.Evidence.Settle
+}
+
 // EvidenceExempt returns the globs of evidence.exempt.
 func (c *Config) EvidenceExempt() []string {
 	if c.Evidence == nil {
@@ -681,6 +694,9 @@ func (c *Config) validateEvidence() error {
 	}
 	if err := c.validatePlatforms(); err != nil {
 		return err
+	}
+	if n := c.Evidence.Settle; n != nil && *n < 1 {
+		return Errf("evidence.settle must be at least 1, got %d: it counts the passing runs after a fail that outweigh it; leave the key out for a fail that stands", *n)
 	}
 	if c.Evidence.Adapter == nil {
 		return nil

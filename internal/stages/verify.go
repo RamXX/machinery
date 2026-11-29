@@ -16,15 +16,17 @@ func Verify(ctx *Context, allowDirty, partly bool) *report.Stage {
 		s.Errorf("%v", err)
 		return s
 	}
-	return VerifyStage(ev, nil, partly)
+	return VerifyStage(ev, nil, partly, false)
 }
 
 // VerifyStage renders an evaluation as stage verify. The claimants without a
-// pass are named for the ids of only, every id when it is nil.
-func VerifyStage(ev *evidence.Evaluation, only map[string]bool, partly bool) *report.Stage {
+// pass and the inconsistent ids are named for the ids of only, every id when
+// it is nil; with inconsistent every inconsistent id, not only the first ten.
+func VerifyStage(ev *evidence.Evaluation, only map[string]bool, partly, inconsistent bool) *report.Stage {
 	s := report.New("verify")
 	s.Findings = append(s.Findings, ev.Findings...)
-	s.Findings = append(s.Findings, ev.PartlyFindings(only, partly)...) // section 10.3
+	s.Findings = append(s.Findings, ev.PartlyFindings(only, partly)...)             // section 10.3
+	s.Findings = append(s.Findings, ev.InconsistentFindings(only, inconsistent)...) // section 10.5
 	s.Findings = append(s.Findings, ev.ExcusedFindings(partly)...)
 	if vas := ev.Design().VitalAreas(); len(vas) > 0 {
 		evidence.VitalOf(ev, vas, nil).Warn(s, true) // section 23.2
@@ -40,6 +42,9 @@ func VerifyStage(ev *evidence.Evaluation, only map[string]bool, partly bool) *re
 	}
 	if ev.NNotEveryPlatform > 0 { // section 10.4
 		s.Count(ev.NNotEveryPlatform, evidence.NotOnEveryPlatform)
+	}
+	if ev.NSettling > 0 { // section 10.5
+		s.Count(ev.NSettling, evidence.Settling)
 	}
 	s.Count(ev.NOwed, "owed").Count(ev.NReceipts, "receipts")
 	return s

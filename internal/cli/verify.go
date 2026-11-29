@@ -22,6 +22,7 @@ func runVerify(e *Env, args []string) int {
 	base := fs.String("base", "", "git ref for --affected")
 	story := fs.String("story", "", "judge only the ids of a backlog story")
 	partly := fs.Bool("partly", false, "name every claimant without a pass of a partly run id, and the tests whose subtests differ between runs")
+	inconsistent := fs.Bool("inconsistent", false, "name every id that one run fails and another passes, not only the first ten")
 	if !e.Parse(fs, args) {
 		return 2
 	}
@@ -61,7 +62,7 @@ func runVerify(e *Env, args []string) int {
 			only[id] = true
 		}
 		hints(e, ev, only, *partly)
-		return report.PrintAll(e.Stdout, "verify", []*report.Stage{stages.VerifyStage(affected.Restrict(ev, ids), only, *partly)})
+		return report.PrintAll(e.Stdout, "verify", []*report.Stage{stages.VerifyStage(affected.Restrict(ev, ids), only, *partly, *inconsistent)})
 	case *story != "":
 		c, err := backlog.New(p, "")
 		if err != nil {
@@ -87,7 +88,7 @@ func runVerify(e *Env, args []string) int {
 			only[id] = true
 		}
 		hints(e, ev, only, *partly)
-		return report.PrintAll(e.Stdout, "verify", []*report.Stage{pm.StoryVerify(d, ev, ids, *partly)})
+		return report.PrintAll(e.Stdout, "verify", []*report.Stage{pm.StoryVerify(d, ev, ids, *partly, *inconsistent)})
 	}
 	ev, err := evidence.Evaluate(p, ctx.Design(), *allowDirty)
 	if err != nil {
@@ -96,7 +97,7 @@ func runVerify(e *Env, args []string) int {
 		return report.PrintAll(e.Stdout, "verify", []*report.Stage{s})
 	}
 	hints(e, ev, nil, *partly)
-	return report.PrintAll(e.Stdout, "verify", []*report.Stage{stages.VerifyStage(ev, nil, *partly)})
+	return report.PrintAll(e.Stdout, "verify", []*report.Stage{stages.VerifyStage(ev, nil, *partly, *inconsistent)})
 }
 
 // hints prints, with --partly, the tests whose subtest count differs between

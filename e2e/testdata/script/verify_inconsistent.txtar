@@ -1,0 +1,75 @@
+# a fail and a pass of one id at one commit, nothing changed between them (section 10.5): without
+# evidence.settle the fail stands, in either order, and verify and status say that the runs
+# disagree. The suite runs for real; its test fails on demand, FLAKY=fail standing for a stack
+# that did not start
+fixture shop
+cp suite.sh e2e/suite.sh
+cp flaky.sh e2e/flaky.sh
+exec machinery gen
+gitinit
+
+# runs that agree print nothing of it
+exec machinery run -- sh e2e/suite.sh
+exec machinery verify
+! stdout 'inconsistent'
+stdout '^passed$'
+
+# a pass, then a fail: failed, and the runs disagree
+env FLAKY=fail
+exec mrun 1 run -- sh e2e/suite.sh
+env FLAKY=
+exec mrun 1 verify
+stdout '^  ERROR  failed: inv:customer-email-unique \(flaky\.sh\)$'
+stdout '^  warn   inconsistent: 1 id\(s\) failed in some runs and passed in others\n  warn   inconsistent: inv:customer-email-unique: 1 failing and 1 passing run\(s\): pass, fail$'
+stdout '^checked: 16 obligations, 13 proven, 1 partial, 2 owed, 32 receipts$'
+
+# a rerun that passes with nothing fixed: the fail stands, and the line counts every run in
+# ledger order
+exec machinery run -- sh e2e/suite.sh
+exec mrun 1 verify
+stdout '^  ERROR  failed: inv:customer-email-unique \(flaky\.sh\)$'
+stdout '^  warn   inconsistent: inv:customer-email-unique: 1 failing and 2 passing run\(s\): pass, fail, pass$'
+! stdout 'settling'
+stdout '^failed: 1 finding\(s\)$'
+exec machinery status
+stdout '^proven: 13  partial: 1  failed: 1  owed: 2  unproven and not owed: 0$'
+stdout '^inconsistent: 1 \(inv 1\): failed in some runs and passed in others$'
+! stdout '^settling'
+exec mrun 1 proof --ids inv:customer-email-unique
+stdout '^  inv:customer-email-unique -> flaky\.sh -> FAIL: the stack did not start$'
+exec machinery owed sync --prune-only
+stdout '^owed: 2 kept, 0 added, 0 removed$'
+
+# the other order, at fresh evidence: a fail, then a pass, is failed all the same
+rm .machinery/receipts
+env FLAKY=fail
+exec mrun 1 run -- sh e2e/suite.sh
+env FLAKY=
+exec machinery run -- sh e2e/suite.sh
+exec mrun 1 verify
+stdout '^  ERROR  failed: inv:customer-email-unique \(flaky\.sh\)$'
+stdout '^  warn   inconsistent: inv:customer-email-unique: 1 failing and 1 passing run\(s\): fail, pass$'
+exec machinery status
+stdout '^inconsistent: 1 \(inv 1\): failed in some runs and passed in others$'
+
+-- flaky.sh --
+#!/bin/sh
+# machinery:verifies inv:customer-email-unique
+# A test whose stack does not always start: it fails while FLAKY is fail, and with FLAKY=skip it
+# skips, a run that says nothing of its id.
+set -eu
+[ -n "${MACHINERY_RECEIPTS:-}" ] || exit 0
+outcome=pass
+observed='a second customer with the same email refused'
+case "${FLAKY:-}" in
+fail) outcome=fail observed='the stack did not start' ;;
+skip) outcome=skip observed='not run' ;;
+esac
+printf '{"v":1,"type":"receipt","id":"inv:customer-email-unique","outcome":"%s","test":"flaky.sh","observed":"%s"}\n' "$outcome" "$observed" >> "$MACHINERY_RECEIPTS"
+[ "$outcome" != fail ]
+-- suite.sh --
+#!/bin/sh
+# The project's suite: the fixture's emitter, then the test that fails on demand.
+set -eu
+sh e2e/orders.sh
+sh e2e/flaky.sh

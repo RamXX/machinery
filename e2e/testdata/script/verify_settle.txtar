@@ -1,0 +1,163 @@
+# evidence.settle (section 10.5): a fail at a commit is outweighed, without a commit, by the
+# passing runs after it that the key asks for; fewer leave the id settling, neither proven nor
+# failed, and owed sync, the story gate and every report say so. The suite runs for real; its
+# test fails on demand
+fixture shop
+cp settle.yaml machinery.yaml
+cp suite.sh e2e/suite.sh
+cp flaky.sh e2e/flaky.sh
+exec machinery gen
+gitinit
+exec bd init --stealth --non-interactive -p shop
+exec bd create --id shop-p1 --title 'Refuse a second customer with the same email' --body-file p1.txt --silent
+
+# a pass followed by a fail is failed
+exec machinery run -- sh e2e/suite.sh
+env FLAKY=fail
+exec mrun 1 run -- sh e2e/suite.sh
+env FLAKY=
+exec mrun 1 verify
+stdout '^  ERROR  failed: inv:customer-email-unique \(flaky\.sh\)$'
+! stdout 'settling'
+
+# one pass after the fail, of the two the key asks for: settling, and only that line says why
+exec machinery run -- sh e2e/suite.sh
+exec mrun 1 verify
+stdout '^  ERROR  settling: inv:customer-email-unique: 1 of 2 passes since the last fail: run its tests again at this commit through machinery run$'
+! stdout 'failed: inv'
+! stdout 'unproven: inv'
+stdout '^  warn   inconsistent: inv:customer-email-unique: 1 failing and 2 passing run\(s\): pass, fail, pass$'
+stdout '^checked: 16 obligations, 13 proven, 1 partial, 1 settling, 2 owed, 48 receipts$'
+stdout '^failed: 1 finding\(s\)$'
+exec machinery status
+stdout '^proven: 13  partial: 1  failed: 0  owed: 2  unproven and not owed: 1$'
+stdout '^settling: 1 \(inv 1\)$'
+stdout '^inconsistent: 1 \(inv 1\): failed in some runs and passed in others$'
+exec mrun 1 proof --ids inv:customer-email-unique
+stdout '^not proven:\n  inv:customer-email-unique \(settling: 1 of 2 passes since the last fail\)$'
+
+# the story gate refuses it and names the state; verify --story counts it
+exec mrun 1 proof --story shop-p1 --post
+exec mrun 1 story shop-p1
+stdout '^  ERROR  settling: inv:customer-email-unique: 1 of 2 passes since the last fail: run its tests again at this commit through machinery run$'
+stdout '^failed: 1 finding\(s\)$'
+exec mrun 1 verify --story shop-p1
+stdout '^checked: 1 obligations, 0 proven, 0 partial, 1 settling, 0 owed, 2 receipts$'
+stdout '^  ERROR  settling: inv:customer-email-unique: '
+stdout '^  warn   inconsistent: 1 id\(s\) failed in some runs and passed in others$'
+
+# a targeted verify keeps the line for the ids a change touches only
+exec machinery verify --affected --base HEAD
+! stdout 'settling: '
+! stdout 'inconsistent'
+cp flaky-note.sh e2e/flaky.sh
+exec mrun 1 verify --affected --base HEAD --allow-dirty
+stdout '^  ERROR  settling: inv:customer-email-unique: 1 of 2 '
+stdout '^  warn   inconsistent: inv:customer-email-unique: '
+exec git checkout -- e2e/flaky.sh
+
+# owed sync does not prune a settling id: it owes it, and keeps the entry while it settles
+exec machinery owed sync
+stdout '^owed: 2 kept, 1 added, 0 removed$'
+exec machinery owed list
+stdout '^inv:customer-email-unique  unproven at [0-9a-f]{7}$'
+gitcommit 'owe the settling id'
+exec machinery verify
+stdout '^  warn   settling: inv:customer-email-unique: 1 of 2 passes since the last fail: '
+stdout '^passed$'
+exec machinery owed sync --prune-only
+stdout '^owed: 3 kept, 0 added, 0 removed$'
+
+# a run that says nothing of the id, a skip, adds nothing and breaks nothing
+env FLAKY=skip
+exec machinery run -- sh e2e/flaky.sh
+env FLAKY=
+exec machinery verify
+stdout '^  warn   settling: inv:customer-email-unique: 1 of 2 passes since the last fail: '
+
+# the second pass outweighs the fail, with no commit: proven, and the runs still say they disagreed
+exec machinery run -- sh e2e/suite.sh
+exec mrun 1 verify
+stdout '^  ERROR  stale owed entry: inv:customer-email-unique is proven$'
+! stdout 'settling'
+stdout '^  warn   inconsistent: inv:customer-email-unique: 1 failing and 3 passing run\(s\): pass, fail, pass, pass$'
+exec machinery owed sync --prune-only
+stdout '^owed: 2 kept, 0 added, 1 removed$'
+exec machinery verify
+stdout '^passed$'
+exec machinery proof --ids inv:customer-email-unique
+stdout '^  inv:customer-email-unique -> (orders|flaky)\.sh -> pass: '
+
+# a fail after that is failed again, whatever passed before it
+env FLAKY=fail
+exec mrun 1 run -- sh e2e/suite.sh
+env FLAKY=
+exec mrun 1 verify
+stdout '^  ERROR  failed: inv:customer-email-unique \(flaky\.sh\)$'
+stdout '^  warn   inconsistent: inv:customer-email-unique: 2 failing and 3 passing run\(s\): pass, fail, pass, pass, fail$'
+
+-- settle.yaml --
+version: 2
+design:
+  models:
+    - design/model/shop.modelith.yaml
+  machines: design/machines
+  failure_modes: design/failure-modes.yaml
+contracts:
+  - kind: openapi
+    path: contracts/openapi.yaml
+trace:
+  code: ["internal/**/*.go"]
+  tests: ["e2e/**"]
+constraints:
+  layers:
+    - {name: domain, paths: ["internal/domain/**"]}
+    - {name: api, paths: ["internal/api/**"]}
+  size:
+    max_file_lines: 200
+    max_func_lines: 40
+waivers:
+  - {rule: action-event, id: "act:Order.place", reason: "creation enters the initial state Pending"}
+evidence:
+  settle: 2
+backlog:
+  tool: bd
+-- p1.txt --
+machinery:ids inv:customer-email-unique
+-- flaky.sh --
+#!/bin/sh
+# machinery:verifies inv:customer-email-unique
+# A test whose stack does not always start: it fails while FLAKY is fail, and with FLAKY=skip it
+# skips, a run that says nothing of its id.
+set -eu
+[ -n "${MACHINERY_RECEIPTS:-}" ] || exit 0
+outcome=pass
+observed='a second customer with the same email refused'
+case "${FLAKY:-}" in
+fail) outcome=fail observed='the stack did not start' ;;
+skip) outcome=skip observed='not run' ;;
+esac
+printf '{"v":1,"type":"receipt","id":"inv:customer-email-unique","outcome":"%s","test":"flaky.sh","observed":"%s"}\n' "$outcome" "$observed" >> "$MACHINERY_RECEIPTS"
+[ "$outcome" != fail ]
+-- suite.sh --
+#!/bin/sh
+# The project's suite: the fixture's emitter, then the test that fails on demand.
+set -eu
+sh e2e/orders.sh
+sh e2e/flaky.sh
+-- flaky-note.sh --
+#!/bin/sh
+# machinery:verifies inv:customer-email-unique
+# A test whose stack does not always start: it fails while FLAKY is fail, and with FLAKY=skip it
+# skips, a run that says nothing of its id.
+set -eu
+[ -n "${MACHINERY_RECEIPTS:-}" ] || exit 0
+outcome=pass
+observed='a second customer with the same email refused'
+case "${FLAKY:-}" in
+fail) outcome=fail observed='the stack did not start' ;;
+skip) outcome=skip observed='not run' ;;
+esac
+printf '{"v":1,"type":"receipt","id":"inv:customer-email-unique","outcome":"%s","test":"flaky.sh","observed":"%s"}\n' "$outcome" "$observed" >> "$MACHINERY_RECEIPTS"
+[ "$outcome" != fail ]
+# a note: the file changed, so a targeted verify names its id

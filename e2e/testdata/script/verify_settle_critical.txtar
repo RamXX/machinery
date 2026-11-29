@@ -1,0 +1,106 @@
+# an id of a critical or vital area needs at least three passing runs after a fail, whatever
+# evidence.settle says (sections 10.5 and 23): with settle 1 a routine id is proven by the first
+# pass after its fail, and the critical one settles until the third; owed sync keeps it owed
+fixture shop
+cp floor.yaml machinery.yaml
+cp risk.yaml design/risk.yaml
+cp suite.sh e2e/suite.sh
+cp flaky.sh e2e/flaky.sh
+exec machinery gen
+gitinit
+
+exec machinery run -- sh e2e/suite.sh
+env FLAKY=fail
+exec mrun 1 run -- sh e2e/suite.sh
+env FLAKY=
+exec mrun 1 verify
+stdout '^  ERROR  failed: inv:customer-email-unique \(flaky\.sh\)$'
+stdout '^  ERROR  failed: inv:paid-before-shipped \(flaky\.sh\)$'
+
+# one pass: the routine id is proven, the critical one settles, 1 of 3
+exec machinery run -- sh e2e/suite.sh
+exec mrun 1 verify
+! stdout 'inv:customer-email-unique \(flaky'
+! stdout 'settling: inv:customer-email-unique'
+stdout '^  ERROR  settling: inv:paid-before-shipped: 1 of 3 passes since the last fail: run its tests again at this commit through machinery run$'
+! stdout 'unproven: inv'
+stdout '^  warn   inconsistent: 2 id\(s\) failed in some runs and passed in others$'
+stdout '^  warn   inconsistent: inv:customer-email-unique: 1 failing and 2 passing run\(s\): pass, fail, pass$'
+stdout '^  warn   inconsistent: inv:paid-before-shipped: 1 failing and 2 passing run\(s\): pass, fail, pass$'
+
+# owed, it stays owed below its floor: owed sync --prune-only keeps the entry
+exec machinery owed sync
+stdout '^owed: 2 kept, 2 added, 0 removed$'
+exec machinery owed list
+stdout '^inv:paid-before-shipped  unproven at [0-9a-f]{7}$'
+stdout '^fv:order-shipping  unproven at [0-9a-f]{7}$'
+! stdout 'inv:customer-email-unique'
+gitcommit 'owe the critical id'
+exec machinery owed sync --prune-only
+stdout '^owed: 4 kept, 0 added, 0 removed$'
+exec machinery run -- sh e2e/suite.sh
+exec machinery verify
+stdout '^  warn   settling: inv:paid-before-shipped: 2 of 3 passes since the last fail: '
+stdout '^passed$'
+exec machinery owed sync --prune-only
+stdout '^owed: 4 kept, 0 added, 0 removed$'
+
+# the third pass outweighs the fail
+exec machinery run -- sh e2e/suite.sh
+exec mrun 1 verify
+stdout '^  ERROR  stale owed entry: inv:paid-before-shipped is proven$'
+! stdout 'settling'
+exec machinery owed sync --prune-only
+stdout '^owed: 3 kept, 0 added, 1 removed$'
+
+-- floor.yaml --
+version: 2
+design:
+  models:
+    - design/model/shop.modelith.yaml
+  machines: design/machines
+  failure_modes: design/failure-modes.yaml
+  risk: design/risk.yaml
+contracts:
+  - kind: openapi
+    path: contracts/openapi.yaml
+trace:
+  code: ["internal/**/*.go"]
+  tests: ["e2e/**"]
+constraints:
+  layers:
+    - {name: domain, paths: ["internal/domain/**"]}
+    - {name: api, paths: ["internal/api/**"]}
+  size:
+    max_file_lines: 200
+    max_func_lines: 40
+waivers:
+  - {rule: action-event, id: "act:Order.place", reason: "creation enters the initial state Pending"}
+evidence:
+  settle: 1
+-- risk.yaml --
+version: 1
+areas:
+  - name: order-shipping
+    tier: critical
+    why: "a shipment cannot be recalled"
+    ids: ["inv:paid-before-shipped"]
+    questions: [concurrency]
+-- flaky.sh --
+#!/bin/sh
+# machinery:verifies inv:customer-email-unique inv:paid-before-shipped
+# A test whose stack does not always start: both its ids fail while FLAKY is fail.
+set -eu
+[ -n "${MACHINERY_RECEIPTS:-}" ] || exit 0
+outcome=pass
+if [ "${FLAKY:-}" = fail ]; then outcome=fail; fi
+for id in inv:customer-email-unique inv:paid-before-shipped; do
+  printf '{"v":1,"type":"receipt","id":"%s","outcome":"%s","test":"flaky.sh","observed":"the stack answered or not"}\n' "$id" "$outcome" >> "$MACHINERY_RECEIPTS"
+done
+[ "$outcome" = pass ]
+-- suite.sh --
+#!/bin/sh
+# The project's suite: the fixture's emitter, then the test that fails on demand.
+set -eu
+sh e2e/orders.sh
+sh e2e/flaky.sh
