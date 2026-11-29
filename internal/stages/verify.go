@@ -46,6 +46,9 @@ func VerifyStage(ev *evidence.Evaluation, only map[string]bool, partly, inconsis
 	if ev.NSettling > 0 { // section 10.5
 		s.Count(ev.NSettling, evidence.Settling)
 	}
+	if ev.NRunMissing > 0 { // section 10.2
+		s.Count(ev.NRunMissing, evidence.RunMissing)
+	}
 	s.Count(ev.NOwed, "owed").Count(ev.NReceipts, "receipts")
 	return s
 }

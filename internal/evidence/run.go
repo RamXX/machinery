@@ -385,14 +385,18 @@ func newFileName(dir string, now time.Time, short string) (string, error) {
 // pruneStale deletes receipts files that are not valid for the head (step 2
 // of section 10).
 func pruneStale(p *project.Project, head string) error {
-	if err := forgetGone(p); err != nil {
+	entries, err := ledgerEntries(p)
+	if err != nil {
+		return err
+	}
+	v := newValidity(p, head)
+	if err := forgetGone(p, v, entries); err != nil {
 		return err
 	}
 	files, err := receiptFiles(p)
 	if err != nil {
 		return err
 	}
-	v := newValidity(p, head)
 	for _, rel := range files {
 		fd, err := parseFile(p.Abs(rel), rel)
 		if err != nil {
@@ -406,7 +410,13 @@ func pruneStale(p *project.Project, head string) error {
 			if err := os.Remove(p.Abs(rel)); err != nil {
 				return err
 			}
-			forget(p, rel)
+			// the entry of a commit valid for the head stays: the run is missing
+			if e, has := entries[filepath.Base(rel)]; !has || !v.valid(e.Commit) {
+				forget(p, rel)
+			}
+			if v.err != nil {
+				return v.err
+			}
 		}
 	}
 	return nil

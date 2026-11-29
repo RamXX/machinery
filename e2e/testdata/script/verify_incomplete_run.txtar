@@ -21,14 +21,18 @@ stdout 'ERROR  incomplete run: \.machinery/receipts/[^ ]+\.jsonl'
 ! stdout 'ERROR  failed:'
 stdout '^failed: 1 finding\(s\)$'
 
-# an end line typed under the unfinished run does not finish it: the file changed after the run
+# an end line typed under the unfinished run does not finish it: the file changed after the run.
+# The two runs deleted with the directory are missing runs, and no complete run follows them
+# (section 10.2)
 rm .machinery/receipts
 ! exec machinery run -- sh -c 'sh e2e/orders.sh; kill -9 $PPID'
 exec sh -c 'printf "{\"v\":1,\"type\":\"end\",\"exit\":0,\"finished\":\"2026-01-02T03:04:09Z\"}\n" >> "$(ls .machinery/receipts/*.jsonl)"'
 exec mrun 1 verify
 stdout '^  ERROR  receipts: \.machinery/receipts/[^ ]+\.jsonl: changed after the run; delete the file and run the tests again through machinery run$'
+stdout -count=2 '^  ERROR  receipts: \.machinery/receipts/[^ ]+\.jsonl: recorded by machinery run and no longer present; '
+stdout '^  warn   ledger: 3 run\(s\) at a commit valid at HEAD have no receipts file that matches what machinery run recorded: '
 ! stdout 'checked:'
-stdout '^failed: 1 finding\(s\)$'
+stdout '^failed: 3 finding\(s\)$'
 
 # a file typed by hand without an end line was not produced by machinery run
 rm .machinery/receipts
@@ -37,14 +41,17 @@ exec sh -c 'printf "{\"v\":1,\"type\":\"run\",\"commit\":\"%s\",\"dirty\":false,
 exec mrun 1 verify
 stdout '^  ERROR  receipts: \.machinery/receipts/20260102T030405\.000Z-cut\.jsonl: not produced by machinery run; delete the file and run the tests through machinery run$'
 ! stdout 'incomplete run'
-# and the unfinished run deleted above is still in the ledger
-stdout '^  ERROR  receipts: \.machinery/receipts/[^ ]+\.jsonl: recorded by machinery run and no longer present; run the tests again through machinery run$'
-stdout '^failed: 2 finding\(s\)$'
+# and the runs deleted above, the unfinished one included, are still in the ledger
+stdout -count=3 '^  ERROR  receipts: \.machinery/receipts/[^ ]+\.jsonl: recorded by machinery run and no longer present; run the tests again through machinery run$'
+stdout '^failed: 4 finding\(s\)$'
 
-# a run that exits non-zero is complete: a warning, and its receipts count
+# a run that exits non-zero is complete: a warning, and its receipts count. It follows the missing
+# runs, so they are refused no more and the ledger line names them
 rm .machinery/receipts
 exec mrun 3 run -- sh -c 'sh e2e/orders.sh; exit 3'
 exec machinery verify
+! stdout 'no longer present'
+stdout '^  warn   ledger: 3 run\(s\) at a commit valid at HEAD '
 stdout '^  warn   run exited 3: \.machinery/receipts/[0-9]{8}T[0-9]{6}\.[0-9]{3}Z-[0-9a-f]{7}\.jsonl$'
 stdout '^checked: 16 obligations, 14 proven, 1 partial, 2 owed, 15 receipts$'
 stdout '^passed$'

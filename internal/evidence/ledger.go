@@ -107,20 +107,20 @@ func ledgerEntries(p *project.Project) (map[string]ledgerEntry, error) {
 }
 
 // forgetGone removes the entries of this receipts directory whose file is no
-// longer there: a new run replaces what was deleted (step 2 of section 10).
-func forgetGone(p *project.Project) error {
-	entries, err := ledgerEntries(p)
-	if err != nil {
-		return err
-	}
+// longer there and whose commit is not valid for the head (step 2 of section
+// 10). An entry of a commit valid for it stays: a missing run (section 10.2).
+func forgetGone(p *project.Project, v *validity, entries map[string]ledgerEntry) error {
 	mine := ledgerDir(p)
 	for name, e := range entries {
 		if e.Dir != mine {
 			continue
 		}
-		if _, err := os.Stat(filepath.Join(p.Abs(Dir(p)), name)); os.IsNotExist(err) {
+		if _, err := os.Stat(filepath.Join(p.Abs(Dir(p)), name)); os.IsNotExist(err) && !v.valid(e.Commit) {
+			if v.err != nil { // a git failure forgets nothing (section 10.1)
+				return v.err
+			}
 			forget(p, name)
 		}
 	}
-	return nil
+	return v.err
 }

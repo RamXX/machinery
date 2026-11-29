@@ -154,6 +154,9 @@ func ProofFor(w io.Writer, d *design.Design, ev *Evaluation, ids, tierIDs, extra
 	} else {
 		fmt.Fprintf(w, "result:   no evidence at %s\n", gitx.Short(ev.Head))
 	}
+	if line, ok := ev.LedgerLine(); ok { // section 10.2: runs whose verdicts are unknown
+		fmt.Fprintln(w, line)
+	}
 	if parts := adapterProven(ev, ids); len(parts) > 0 { // section 10.3
 		fmt.Fprintf(w, "adapter:  %s\n", strings.Join(parts, ", "))
 	}
@@ -169,12 +172,14 @@ func ProofFor(w io.Writer, d *design.Design, ev *Evaluation, ids, tierIDs, extra
 		if line := criterion(d, ev, id, st); line != "" {
 			fmt.Fprintf(w, "  %s\n", line)
 		}
-		if st == Partial || st == Unproven || st == PartlyRun || st == NotOnEveryPlatform || st == Settling || isOwed {
+		if st == Partial || st == Unproven || st == PartlyRun || st == NotOnEveryPlatform || st == Settling || st == RunMissing || isOwed {
 			label := st
 			if g, ok := ev.PlatformGap(id); ok { // section 10.4: its state on each platform
 				label += ": " + g.Judged()
 			} else if se, ok := ev.Settling(id); ok { // section 10.5
 				label += ": " + se.Text()
+			} else if h, ok := ev.Held(id); ok { // section 10.2
+				label += ": " + h.Text()
 			} else if pr, ok := ev.Partly(id); ok {
 				label += ": " + pr.Text()
 			}

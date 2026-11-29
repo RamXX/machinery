@@ -1,0 +1,240 @@
+# a failing run whose receipts file is deleted is not forgotten (section 10.2): the run ledger keeps
+# it as a missing run, verify, status, proof and the story gate name it, and it holds every id back
+# until a run after it passes the id. The suite runs for real; its test fails on demand
+fixture shop
+cp backlog.yaml machinery.yaml
+cp owed.yaml design/owed.yaml
+cp suite.sh e2e/suite.sh
+cp flaky.sh e2e/flaky.sh
+exec machinery gen
+gitinit
+exec bd init --stealth --non-interactive -p shop
+exec bd create --id shop-m1 --title 'Ship only what is paid' --body-file m1.txt --silent
+
+# a pass, then a fail, and the failing file deleted by hand
+exec machinery run -- sh e2e/suite.sh
+env FLAKY=fail
+exec mrun 1 run -- sh e2e/suite.sh
+env FLAKY=
+exec sh rmlast.sh
+
+# no complete run follows the missing run: it is refused, as before, and the ledger line names it
+exec mrun 1 verify
+stdout '^  ERROR  receipts: \.machinery/receipts/[^ ]+\.jsonl: recorded by machinery run and no longer present; run the tests again through machinery run$'
+stdout '^  warn   ledger: 1 run\(s\) at a commit valid at HEAD have no receipts file that matches what machinery run recorded: \.machinery/receipts/[^ ]+\.jsonl; their verdicts are unknown, and a fail may have been removed$'
+exec machinery status
+stdout '^refused: \.machinery/receipts/[^ ]+\.jsonl: recorded by machinery run and no longer present$'
+stdout '^ledger: 1 run\(s\) at a commit valid at HEAD have no receipts file that matches what machinery run recorded: \.machinery/receipts/[^ ]+\.jsonl; their verdicts are unknown, and a fail may have been removed$'
+exec mrun 1 proof --ids inv:customer-email-unique
+stdout '^result:   1 receipts file\(s\) refused: delete them and run the tests through machinery run\nledger: 1 run\(s\) at a commit valid at HEAD have no receipts file that matches what machinery run recorded: \.machinery/receipts/[^ ]+\.jsonl; their verdicts are unknown, and a fail may have been removed$'
+exec mrun 1 owed sync --prune-only
+stdout '^ERROR  receipts: \.machinery/receipts/[^ ]+\.jsonl: recorded by machinery run and no longer present; '
+
+# a run after it that runs one test: machinery run does not forget the missing run, and every id
+# but the one that run passed is held back
+exec machinery run -- sh e2e/flaky.sh
+exec mrun 1 verify
+! stdout 'no longer present'
+stdout '^  warn   ledger: 1 run\(s\) at a commit valid at HEAD have no receipts file that matches what machinery run recorded: \.machinery/receipts/[^ ]+\.jsonl; their verdicts are unknown, and a fail may have been removed$'
+stdout '^  ERROR  run missing: inv:paid-before-shipped: 0 of 1 passes since the last missing run: run its tests again at this commit through machinery run$'
+stdout '^  warn   run missing: inv:terminal-is-final: 0 of 1 passes since the last missing run: '
+! stdout 'run missing: inv:customer-email-unique'
+! stdout 'stale owed entry'
+stdout -count=12 '^  ERROR  run missing: '
+stdout '^checked: 16 obligations, 1 proven, 1 partial, 13 run missing, 3 owed, 17 receipts$'
+exec machinery status
+stdout '^proven: 1  partial: 1  failed: 0  owed: 3  unproven and not owed: 12$'
+stdout '^run missing: 13 \(tc 9, sc 2, inv 2\)$'
+stdout '^ledger: 1 run\(s\) at a commit valid at HEAD have no receipts file that matches what machinery run recorded: \.machinery/receipts/[^ ]+\.jsonl; their verdicts are unknown, and a fail may have been removed$'
+! stdout '^refused'
+exec mrun 1 proof --ids inv:paid-before-shipped
+stdout '^result:   1 passed / 0 failed / 0 skipped\nledger: 1 run\(s\) at a commit valid at HEAD have no receipts file that matches what machinery run recorded: \.machinery/receipts/[^ ]+\.jsonl; their verdicts are unknown, and a fail may have been removed$'
+stdout '^  inv:paid-before-shipped \(run missing: 0 of 1 passes since the last missing run\)$'
+
+# owed sync does not prune an id held back, and the story gate refuses one and names the run
+exec machinery owed sync --prune-only
+stdout '^owed: 3 kept, 0 added, 0 removed$'
+exec mrun 1 proof --story shop-m1 --post
+exec mrun 1 story shop-m1
+stdout '^  ERROR  run missing: inv:paid-before-shipped: 0 of 1 passes since the last missing run: run its tests again at this commit through machinery run$'
+stdout '^  warn   ledger: 1 run\(s\) at a commit valid at HEAD have no receipts file that matches what machinery run recorded: \.machinery/receipts/[^ ]+\.jsonl; their verdicts are unknown, and a fail may have been removed$'
+exec mrun 1 verify --story shop-m1
+stdout '^checked: 1 obligations, 0 proven, 0 partial, 1 run missing, 0 owed, 1 receipts$'
+stdout -count=1 'run missing: inv:'
+
+# the whole suite again: every id is proven, and the line stays as the trace of the deleted run
+exec machinery run -- sh e2e/suite.sh
+exec mrun 1 verify
+stdout '^  ERROR  stale owed entry: inv:terminal-is-final is proven$'
+! stdout 'run missing: '
+stdout '^  warn   ledger: 1 run\(s\) at a commit valid at HEAD have no receipts file that matches what machinery run recorded: \.machinery/receipts/[^ ]+\.jsonl; their verdicts are unknown, and a fail may have been removed$'
+exec machinery owed sync --prune-only
+stdout '^owed: 2 kept, 0 added, 1 removed$'
+gitcommit 'prune the owed list'
+exec machinery verify
+stdout '^passed$'
+exec machinery story shop-m1
+stdout '^passed$'
+
+# a file changed after the run is a missing run too: refused while no run follows it, then a record
+exec sh cutlast.sh
+exec mrun 1 verify
+stdout '^  ERROR  receipts: \.machinery/receipts/[^ ]+\.jsonl: changed after the run; delete the file and run the tests again through machinery run$'
+stdout '^  warn   ledger: 2 run\(s\) at a commit valid at HEAD '
+exec machinery run -- sh e2e/suite.sh
+exec machinery verify
+! stdout 'changed after the run'
+stdout '^  warn   ledger: 2 run\(s\) at a commit valid at HEAD '
+stdout '^passed$'
+
+# removing the receipts directory leaves the ledger, in the git directory: every run is missing
+rm .machinery
+exec mrun 1 verify
+stdout -count=5 '^  ERROR  receipts: \.machinery/receipts/[^ ]+\.jsonl: recorded by machinery run and no longer present; '
+stdout '^  warn   ledger: 5 run\(s\) at a commit valid at HEAD '
+! stdout 'and [0-9]+ more'
+! stdout 'checked:'
+stdout '^failed: 5 finding\(s\)$'
+
+# a fresh clone has no ledger and no receipts: nothing is proven there and nothing is missing
+exec git clone -q $WORK $WORK/clone
+cd $WORK/clone
+exec mrun 1 verify
+stdout '^not demonstrated: no evidence at [0-9a-f]{7}$'
+! stdout 'ledger'
+! stdout 'no longer present'
+cd $WORK
+rm clone
+
+# a named limit: the ledger removed with the receipts leaves the state of a fresh clone
+rm .git/machinery
+exec mrun 1 verify
+stdout '^not demonstrated: no evidence at [0-9a-f]{7}$'
+! stdout 'ledger'
+
+# with evidence.settle the hold needs what a fail needs
+cp settle.yaml machinery.yaml
+gitcommit 'outweigh a fail by two passes'
+exec machinery run -- sh e2e/suite.sh
+env FLAKY=fail
+exec mrun 1 run -- sh e2e/suite.sh
+env FLAKY=
+exec sh rmlast.sh
+exec machinery run -- sh e2e/suite.sh
+exec mrun 1 verify
+stdout '^  ERROR  run missing: inv:paid-before-shipped: 1 of 2 passes since the last missing run: '
+exec machinery run -- sh e2e/suite.sh
+exec machinery verify
+! stdout 'run missing: '
+stdout '^passed$'
+
+# a commit that can change a verdict voids the missing run, and the line goes with it
+cp handlers.go internal/api/handlers.go
+gitcommit 'change the code'
+exec mrun 1 verify
+! stdout 'ledger'
+stdout '^not demonstrated: no evidence at [0-9a-f]{7}$'
+
+-- backlog.yaml --
+version: 2
+design:
+  models:
+    - design/model/shop.modelith.yaml
+  machines: design/machines
+  failure_modes: design/failure-modes.yaml
+contracts:
+  - kind: openapi
+    path: contracts/openapi.yaml
+trace:
+  code: ["internal/**/*.go"]
+  tests: ["e2e/**"]
+constraints:
+  layers:
+    - {name: domain, paths: ["internal/domain/**"]}
+    - {name: api, paths: ["internal/api/**"]}
+  size:
+    max_file_lines: 200
+    max_func_lines: 40
+waivers:
+  - {rule: action-event, id: "act:Order.place", reason: "creation enters the initial state Pending"}
+backlog:
+  tool: bd
+-- settle.yaml --
+version: 2
+design:
+  models:
+    - design/model/shop.modelith.yaml
+  machines: design/machines
+  failure_modes: design/failure-modes.yaml
+contracts:
+  - kind: openapi
+    path: contracts/openapi.yaml
+trace:
+  code: ["internal/**/*.go"]
+  tests: ["e2e/**"]
+constraints:
+  layers:
+    - {name: domain, paths: ["internal/domain/**"]}
+    - {name: api, paths: ["internal/api/**"]}
+  size:
+    max_file_lines: 200
+    max_func_lines: 40
+waivers:
+  - {rule: action-event, id: "act:Order.place", reason: "creation enters the initial state Pending"}
+evidence:
+  settle: 2
+backlog:
+  tool: bd
+-- owed.yaml --
+version: 1
+owed:
+  - id: fm:payment-provider-down
+    reason: "no test induces a provider outage yet"
+  - id: inv:terminal-is-final
+    reason: "the final states are not checked yet"
+  - id: tc:ORDE-8bd6e7
+    reason: "effect recordCharge is a noop in the skeleton"
+-- m1.txt --
+machinery:ids inv:paid-before-shipped
+-- flaky.sh --
+#!/bin/sh
+# machinery:verifies inv:customer-email-unique
+# A test whose stack does not always start: it fails while FLAKY is fail.
+set -eu
+[ -n "${MACHINERY_RECEIPTS:-}" ] || exit 0
+outcome=pass
+observed='a second customer with the same email refused'
+if [ "${FLAKY:-}" = fail ]; then outcome=fail observed='the stack did not start'; fi
+printf '{"v":1,"type":"receipt","id":"inv:customer-email-unique","outcome":"%s","test":"flaky.sh","observed":"%s"}\n' "$outcome" "$observed" >> "$MACHINERY_RECEIPTS"
+[ "$outcome" = pass ]
+-- suite.sh --
+#!/bin/sh
+# The project's suite: the fixture's emitter, then the test that fails on demand.
+set -eu
+sh e2e/orders.sh
+sh e2e/flaky.sh
+-- cutlast.sh --
+#!/bin/sh
+# Cuts the end line off the newest receipts file: a run changed after machinery run ended it.
+set -eu
+f=$(ls .machinery/receipts/*.jsonl | tail -n 1)
+sed '$d' "$f" > "$f.new"
+mv "$f.new" "$f"
+-- rmlast.sh --
+#!/bin/sh
+# Deletes the newest receipts file, as a hand would delete a failing run.
+set -eu
+rm "$(ls .machinery/receipts/*.jsonl | tail -n 1)"
+-- handlers.go --
+// Package api exposes the order operations of the fixture project.
+package api
+
+import "example.test/shop/internal/domain"
+
+// Handle forwards an event to the domain layer.
+func Handle(event string) string {
+	return domain.Apply(event)
+}
+
+// Handled names the layer that handles an event.
+const Handled = "api"

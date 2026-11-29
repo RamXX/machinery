@@ -123,6 +123,12 @@ func runStatus(e *Env, args []string) int {
 	}
 	if ids := ev.InconsistentIDs(); len(ids) > 0 { // section 10.5: a record, whatever the state
 		fmt.Fprintf(w, "inconsistent: %s: failed in some runs and passed in others\n", tags.TallyOf(ids))
+		for _, f := range ev.InconsistentFindings(nil, false)[1:] { // the first ten, as verify names them
+			fmt.Fprintln(w, f.Msg)
+		}
+	}
+	if ids := ev.RunMissingIDs(); len(ids) > 0 { // section 10.2
+		fmt.Fprintf(w, "%s: %s\n", evidence.RunMissing, tags.TallyOf(ids))
 	}
 	if len(vas) > 0 {
 		for _, l := range evidence.VitalOf(ev, vas, nil).Lines() { // section 23.2
@@ -148,6 +154,9 @@ func runStatus(e *Env, args []string) int {
 	}
 	for _, r := range ev.Refused {
 		fmt.Fprintf(w, "refused: %s\n", r)
+	}
+	if line, ok := ev.LedgerLine(); ok { // section 10.2
+		fmt.Fprintln(w, line)
 	}
 	if !ev.HasEvidence {
 		fmt.Fprintf(w, "evidence: none at %s\n", gitx.Short(ev.Head))

@@ -21,6 +21,9 @@ stdout '^  warn   inconsistent: tc:ORDE-507e4f: 1 failing and 1 passing run\(s\)
 ! stdout 'inconsistent: tc:ORDE-70d94f'
 exec machinery status
 stdout '^inconsistent: 15 \(tc 10, sc 2, inv 3\): failed in some runs and passed in others$'
+# status names the first ten as verify does, then how many more
+stdout -count=10 '^inconsistent: [a-z]+:[^ ]+: 1 failing and 1 passing run\(s\): pass, fail$'
+stdout '^inconsistent: tc:ORDE-507e4f: 1 failing and 1 passing run\(s\): pass, fail\ninconsistent: 5 more id\(s\): machinery verify --inconsistent lists every one$'
 
 exec mrun 1 verify --inconsistent
 stdout -count=15 '^  warn   inconsistent: [a-z]+:[^ ]+: 1 failing and 1 passing run\(s\): pass, fail$'

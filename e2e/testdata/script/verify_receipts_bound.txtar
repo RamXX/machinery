@@ -61,7 +61,9 @@ exec machinery verify
 exec sh -c 'f=$(ls .machinery/receipts/*.jsonl); sed "s/a laptop/production/" "$f" > "$f.new" && mv "$f.new" "$f"'
 exec mrun 1 verify
 stdout '^  ERROR  receipts: \.machinery/receipts/[^ ]+\.jsonl: changed after the run; delete the file and run the tests again through machinery run$'
-stdout '^failed: 1 finding\(s\)$'
+# the run deleted with the directory before it is still in the ledger, and no complete run follows it
+stdout '^  ERROR  receipts: \.machinery/receipts/[^ ]+\.jsonl: recorded by machinery run and no longer present; run the tests again through machinery run$'
+stdout '^failed: 2 finding\(s\)$'
 
 # an entry that is not what machinery run writes is no entry
 rm .machinery/receipts

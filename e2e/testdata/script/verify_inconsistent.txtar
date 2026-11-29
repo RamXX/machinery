@@ -33,8 +33,9 @@ stdout '^  warn   inconsistent: inv:customer-email-unique: 1 failing and 2 passi
 stdout '^failed: 1 finding\(s\)$'
 exec machinery status
 stdout '^proven: 13  partial: 1  failed: 1  owed: 2  unproven and not owed: 0$'
-stdout '^inconsistent: 1 \(inv 1\): failed in some runs and passed in others$'
+stdout '^inconsistent: 1 \(inv 1\): failed in some runs and passed in others\ninconsistent: inv:customer-email-unique: 1 failing and 2 passing run\(s\): pass, fail, pass$'
 ! stdout '^settling'
+! stdout 'more id'
 exec mrun 1 proof --ids inv:customer-email-unique
 stdout '^  inv:customer-email-unique -> flaky\.sh -> FAIL: the stack did not start$'
 exec machinery owed sync --prune-only
