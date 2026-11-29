@@ -551,7 +551,7 @@ excused:                        # the entries, exactly as in evidence.adapter.ex
 | `machinery owed list` | Prints the owed list. |
 | `machinery owed sync` | Rewrites `owed.yaml` from the current evidence (section 11.2). `--prune-only` never adds; `--allow-dirty` syncs against uncommitted changes in files that can change a verdict. |
 | `machinery proof` | Prints a proof block (section 13). `--limit`, `--learning`, `--observation`; `--story <id> --post` writes it to the story. |
-| `machinery status` | Prints a summary (section 14). A report, never a gate. `--no-backlog` (section 15.1). |
+| `machinery status` | Prints a summary (section 14). A report, never a gate. `--no-backlog` (section 15.1); `--voided` lists the closed stories whose acceptance is void at HEAD (section 14). |
 | `machinery probe -- <command...>` | Stage `probe`: mutates the generated tables and expects the tests to notice (section 20). Never part of `check`. |
 | `machinery formal new <spec>` | Scaffolds a spec manifest and a property module (section 16.2). |
 | `machinery formal gen` | Writes the generated skeletons of the formal models (section 16.2). `--check` reports drift. |
@@ -675,7 +675,7 @@ configuration file is the versioned declaration; this command renders it.
 | `tests` | Evidence comes from the real system: no unit tests, no test doubles. |
 | `trace` | Every action is served by code and every obligation is claimed by a test or owed. |
 | `contract` | Stories running in parallel build against the same design. |
-| `intake` | A requirement reaches the backlog only through the design it changed, and is closed once delivered. |
+| `intake` | A requirement reaches the backlog only through the design it changed, and is closed once delivered; a closed story whose acceptance no longer reaches HEAD is seen. |
 | `ratchet` | What was proven, covered or modeled stays so. |
 | `scope` | A story writes only inside its declared scope, and leaves the design to an intake. |
 | `verify` | Each obligation is observed on the running system at this commit. |
@@ -2287,8 +2287,11 @@ changes, an `evidence.exempt` glob or an excused entry written there included.
 
 `verify` (section 12) and `status` (section 14) say of every run they use that was made at an
 earlier commit how it reaches the current one:
-`run: <file>: made at <short sha>, valid at HEAD through <n> exempt commit(s)`, `<n>` the commits
-from its commit to HEAD (`git rev-list --count <receipt commit>..HEAD`). `verify` follows that
+`run: <file>: made at <short sha>, valid at HEAD through <n> commit(s)`, `<n>` the commits from
+its commit to HEAD (`git rev-list --count <receipt commit>..HEAD`), whatever each of them changed:
+the rule compares the run's commit with HEAD, not the commits between, so a commit that changes
+the code and a later commit that reverts it keep the run valid and count among the `<n>`, which
+are therefore not called exempt. `verify` follows that
 line with one line for every glob of `evidence.exempt` in effect, in the order written,
 `run: <file>: evidence.exempt "<glob>" exempted <k> path(s) changed since <short sha>`, `<k>` the
 paths changed between the run's commit and HEAD that the glob matches, `0` included; a file of
@@ -3925,7 +3928,7 @@ Findings:
   excused, `warn   adapter excused: entry <n>: ...` once per entry, with its globs and patterns
   under `--partly`, and the ERRORs of a glob or a pattern through which an entry covers no
   claimant (section 10.3, with the texts).
-- `warn   run: <file>: made at <short sha>, valid at HEAD through <n> exempt commit(s)`, once for
+- `warn   run: <file>: made at <short sha>, valid at HEAD through <n> commit(s)`, once for
   every run used that was made at an earlier commit (section 10.1), each followed by
   `warn   run: <file>: evidence.exempt "<glob>" exempted <k> path(s) changed since <short sha>`
   for every glob of `evidence.exempt`, in the order written (section 10.1). They are a record,
@@ -4209,8 +4212,8 @@ refused: <receipts file>: <why: the text of section 10.2 before the semicolon, o
 ledger: <n> run(s) at a commit valid at HEAD have no receipts file that matches what machinery run recorded: <file>, ...; ...
 evidence: <short sha> <clean|dirty>, <n> run(s), <n> receipt(s)
 platforms: <platform> (<n> run(s)[, <k> stated]), ...
-run: <receipts file>: made at <short sha>, valid at HEAD through <n> exempt commit(s)
-check: passed at <short sha>, valid at HEAD through <n> exempt commit(s)
+run: <receipts file>: made at <short sha>, valid at HEAD through <n> commit(s)
+check: passed at <short sha>, valid at HEAD through <n> commit(s)
 ```
 
 The `red` line prints only while the integration branch is red (section 12.2). The first count
@@ -4279,11 +4282,39 @@ id: the summary line of `machinery intake status` (section 15.7),
 `review backlog: <verdict> at <12 hex> by <actor>[, <n> issue(s)]` for the latest backlog review, and
 `review <design|intake> <intake id>: <verdict> at <12 hex> by <actor>[, <n> issue(s)]` for the latest
 review of that kind on each open intake item, by intake id, the 12 hex being the contract hash
-the review was for; and then, when a question is open (section 15.9),
-`questions: <n> open, <k> held`. With `--no-backlog` or `MACHINERY_NO_BACKLOG=1` the backlog is
-not read and, when `backlog.tool` is set, the one line `backlog: not read` stands in their place
-(section 15.1). Exit 0 unless the config is invalid (2) or the owed file does
-not parse (1, section 11.1).
+the review was for; then, when a question is open (section 15.9),
+`questions: <n> open, <k> held`; and last, when a closed story's acceptance is void at HEAD
+(below), `closed, acceptance void at HEAD: <n> (<id>, <id>, <id> and <k> more)`, the ids sorted,
+the first three and then how many more. With `--no-backlog` or `MACHINERY_NO_BACKLOG=1` the
+backlog is not read and, when `backlog.tool` is set, the one line `backlog: not read` stands in
+their place (section 15.1): nothing is judged, and the line says so. Exit 0 unless the config is
+invalid (2) or the owed file does not parse (1, section 11.1).
+
+**Closed stories whose acceptance is void.** A story is closed once accepted (section 15.6), and
+its acceptance is bound to the commit it was made at: a later commit can void it, and nothing but
+`machinery story` would say so. `status` and stage `intake` (section 15.7) judge every closed
+story of the backlog that carries an accept verdict, by the rule the story gate applies to one
+(sections 10.1 and 15.6): its latest `machinery:verdict accept` line, by its place in the story,
+is void at HEAD when its commit is an ancestor of HEAD and a path changed since is not exempt. A
+story whose latest accept verdict is for a commit HEAD does not descend from (amended, rebased,
+squashed, made on another branch, or not in this clone) is not judged: no commit of the history
+of HEAD voided it, and a project that squashes its branches would see every story it ever closed.
+A story voided before this version cannot be told from one the last commit voided, so the backlog
+line and the finding of stage `intake` are one count, not one line per story. `status --voided`
+prints, in place of that line, one line per such story, sorted by id:
+
+```
+closed, acceptance void at HEAD: <id>: accepted at <short sha> by <actor>: <why>
+```
+
+`<why>` is what section 10.1 finds first, as the story gate words it (section 15.6). The judgment
+reads the backlog once, in the list the other backlog lines are read from, and git twice whatever
+the number of stories: one `rev-list` from HEAD, which stops once it has met every commit an
+accept verdict names, and one `diff-tree --stdin` that compares each of those commits with HEAD.
+A git command that fails stops `status`, as section 10.1 says. `--voided` needs the backlog:
+without `backlog.tool` or with a `bd` that cannot be run it is a config error (section 15.1), and
+under `--no-backlog` or `MACHINERY_NO_BACKLOG=1` it is refused before anything runs:
+`usage: --voided reads the backlog, which --no-backlog or MACHINERY_NO_BACKLOG=1 says not to read`.
 
 **Checks recorded.** A check of the tool leaves a record, so that `status` can say what the tool
 last found for the commit at hand. `machinery check` with every stage it has (no `--stage`;
@@ -4327,9 +4358,9 @@ In an adopted project with a commit, `status` prints exactly one `check` line, a
 
 ```
 check: passed at <short sha>
-check: passed at <short sha>, valid at HEAD through <n> exempt commit(s)
+check: passed at <short sha>, valid at HEAD through <n> commit(s)
 check: failed at <short sha>: fix what machinery check finds before work lands
-check: failed at <short sha>, valid at HEAD through <n> exempt commit(s): fix what machinery check finds before work lands
+check: failed at <short sha>, valid at HEAD through <n> commit(s): fix what machinery check finds before work lands
 check: none recorded in this clone at <short sha>; run machinery check
 check: none recorded in this clone at <short sha>; the check at <short sha> is void: <why>; run machinery check
 ```
@@ -4389,8 +4420,8 @@ its files directly. When `bd` cannot be run, a command that needs it exits 2 wit
 **Commands that read only design and evidence.** `adopt`, `status`, `trace` and `owed`,
 and `verify` and `check` without `--story`, never need the backlog tool. `trace`, `owed`
 and `verify` without `--story` never run it.
-`adopt` (its `backlog:` line, section 17.2), `status` (its intake, review and question lines,
-section 14) and `check` (stage `intake`, section 15.7) run it only for the lines they derive from
+`adopt` (its `backlog:` line, section 17.2), `status` (its intake, review, question and void
+acceptance lines, section 14) and `check` (stage `intake`, section 15.7) run it only for the lines they derive from
 the backlog, and with the flag `--no-backlog`, or with the environment variable
 `MACHINERY_NO_BACKLOG` set to `1`, they do not run it at all: adopt's backlog line is
 `backlog: not read` when a `.beads` directory exists (`backlog: none found` otherwise), status
@@ -4401,6 +4432,7 @@ backlog lines, and stage `intake` is not applicable (section 15.7). `--story` of
 `check --base` names a story of the backlog and reads it, so with the switch it is refused
 before anything runs:
 `usage: --story reads its story from the backlog, which --no-backlog or MACHINERY_NO_BACKLOG=1 says not to read`.
+`--voided` of `status` lists stories of the backlog and is refused alike (section 14).
 
 A story carries machine-readable lines, anywhere in its description or notes. They use the tag
 syntax of section 8:
@@ -4787,16 +4819,25 @@ commit, which makes another commit whatever its tree, and a merge that brings su
 the merge commit descends from the accepted one and is compared with it path by path. When the
 story has an accept verdict and no verdict counts under the consequential gate (a verdict for a
 commit the evidence is valid for, by an actor whose prediction counts, recorded after it), the
-gate names the latest accept verdict:
+gate names the latest accept verdict, by its place in the story, whatever commit it is for; a
+verdict line without a commit is no accept verdict here. When the evidence is not valid for its
+commit:
 `ERROR  acceptance is for <short sha>, HEAD is <short sha>: <why>; the builder runs the tests through machinery run and posts a proof at <short sha of HEAD>, then a fresh verifier runs machinery predict and machinery accept <story>`,
 where `<why>` is what section 10.1 finds first: `<short sha> is not in this repository`,
 `<short sha> is not an ancestor of HEAD`, `<path> is a submodule pointer: a change of it voids
 earlier runs`, or `<path> (<kind>) changed since` for the first path in git's order that is not
 exempt, `<kind>` being `a file under trace.tests`, `a file under trace.code`, `a design
 source`, `the configuration`, `a build manifest` or `matched by no glob of evidence.exempt`.
+When the evidence is valid for its commit, it does not count for another reason, and the gate
+names it with that reason:
+`ERROR  acceptance at <short sha> by <actor> does not count: <why>; a verifier who posted no proof runs machinery predict, then machinery accept <story>`,
+where `<why>` is the first that holds: `<actor> is the builder` (the actor posted a proof the
+evidence is valid for), `<actor> made no prediction for a commit the evidence is valid for`, or
+`it was recorded before the prediction of <actor>`. An older accept verdict, void or not, is not
+named: the latest says where the acceptance stands.
 The accept verdict that counts, when it was made at an earlier commit, keeps the acceptance, and
 the gate says how it reaches the current commit, as `verify` says it of a run (section 10.1):
-`warn   acceptance: made at <short sha> by <actor>, valid at HEAD through <n> exempt commit(s)`.
+`warn   acceptance: made at <short sha> by <actor>, valid at HEAD through <n> commit(s)`.
 
 When the tier asks for a verifier, the sessions and agents of section 15.1 are compared as well.
 Take a prediction for the commit, by an actor who posted no such proof, and a proof the evidence
@@ -4890,6 +4931,21 @@ name is only as trustworthy as the backlog's own record of who wrote a note. Wha
 checks is what is recorded: that a prediction exists for this commit, under another name than
 the proof's and, where both record a session and an agent, not from the same session and agent,
 before the verdict.
+
+**Limit: the lines are backlog text.** The gate reads the proof, prediction and verdict lines as
+text in the backlog, and nothing binds a line to the command that writes it: its commit, actor,
+session and agent are words, and its order is its place in the story. A line appended by hand
+(`bd update <id> --append-notes "machinery:verdict accept commit=<full sha> actor=<name> observed=..."`)
+with a commit the evidence is valid for and the right actor counts as if `machinery accept` had
+written it. So an actor who can write the backlog can fake every part of the gate those lines
+carry: a proof under any name, a prediction under another, a verdict after it, sessions and agents
+that differ, and a story closed without the gate. It cannot fake what the gate reads from the
+clone: every id of the story proven by receipts that `machinery run` wrote in this repository and
+its run ledger binds (section 10.2), valid for the current commit (section 10.1) and not owed, and
+at the critical and vital tiers the formal results (section 16.9). A line for a commit the
+evidence is not valid for counts for nothing, whoever wrote it. The gate holds the evidence and
+records who said what; that the builder and the verifier are two contexts rests on who may write
+the backlog, and the proof still needs receipts made by `machinery run`.
 
 ### 15.7 Intake: `machinery intake`
 
@@ -5084,7 +5140,8 @@ printed when `<n>` is 0.
 `backlog.tool` is set and `bd` is runnable. It is `not applicable: no backlog configured`,
 `not applicable: backlog: not read` (with `check --no-backlog` or `MACHINERY_NO_BACKLOG=1`,
 section 15.1), `not applicable: bd not runnable`, `not applicable: the backlog cannot be read` or
-`not applicable: no open intake item` otherwise. For each open intake item:
+`not applicable: no open intake item and no closed story accepted in the history of HEAD`
+otherwise. For each open intake item:
 
 - `warn   intake <id>: the design changed and no stories were planned from it; run machinery intake plan <id>`
   when the contract hash differs from its base and no `machinery:intake-planned` line carries the
@@ -5092,7 +5149,16 @@ section 15.1), `not applicable: bd not runnable`, `not applicable: the backlog c
 - `warn   intake <id> is delivered and still open; close it` when its capstone and every other
   story of the intake are closed.
 
-Warnings only: the stage passes. `checked:` counts the open intake items.
+And one finding, whatever their number, for the closed stories whose acceptance is void at HEAD,
+judged as `status` judges them (section 14), from the same `bd list`:
+
+- `warn   closed, acceptance void at HEAD: <n> (<id>, <id>, <id> and <k> more); machinery status --voided says what voids each`.
+
+Warnings only: the stage passes. A void acceptance is a record that no longer covers HEAD, not a
+behavior that broke: what the ids of a story show at HEAD is for stage `verify` and the story gate
+to judge (sections 12 and 15.6), and a blocking check protects a named product behavior (section
+1). `checked:` counts the open intake items and the closed stories judged. A git command that
+fails while they are judged is an ERROR, the line of section 10.1.
 
 ### 15.8 Decisions, observations and learnings
 
