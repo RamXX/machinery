@@ -4636,7 +4636,16 @@ Findings:
   `machinery:ids` line and is neither a capstone nor a design story (`machinery:intake-design`). Work in the design's name names the ids it proves;
   a new requirement goes through `machinery intake` instead;
 - `warn   <n> open stories outside machinery (no design ids)`: the other open stories without a
-  `machinery:ids` line, counted on one line when there is at least one, never listed one by one.
+  `machinery:ids` line, counted on one line when there is at least one, never listed one by one;
+- `warn   no acceptance criteria: <story>: bd update <story> --acceptance "<what is observed when it is done>"`
+  for an open story in the design's name (one with a `machinery:ids` line, a capstone, a design
+  story, one labelled `machinery` or one of an intake) whose acceptance criteria, the backlog's
+  own field (`acceptance_criteria`), are empty or white space. The stories `machinery plan` and
+  `machinery intake plan` create always have them; a story written by hand may not, and its
+  verifier then has only the ids to read;
+- `warn   <n> open stories outside machinery without acceptance criteria`: the stories of the
+  line before whose field is empty, counted on one line after it when there is at least one.
+  A planner grooming such a backlog reads those stories in `bd`; machinery names only its own.
 
 Two scopes overlap when they are equal or when one glob's fixed directory prefix (the path
 before its first wildcard segment) contains the other's. With no open story the stage is

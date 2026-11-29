@@ -4,7 +4,7 @@ exec sh -c 'printf "backlog:\n  tool: bd\n" >> machinery.yaml'
 exec machinery gen
 gitinit
 exec bd init --stealth --non-interactive -p shop
-exec bd create --id shop-a --title 'Prove order pay' --body-file a.txt --silent
+exec bd create --id shop-a --title 'Prove order pay' --body-file a.txt --acceptance 'tc:ORDE-2e883d is proven' --silent
 
 # backlog.tool set and no review key: both reviews are required
 exec machinery config
@@ -35,7 +35,7 @@ stdout '^wave: frozen [0-9a-f]{12} at [0-9a-f]{7}, 1 stories$'
 exec machinery waves --thaw
 
 # the approval is for one set of wave-1 stories: a new story in wave 1 needs a new review
-exec bd create --id shop-b --title 'Prove order ship' --body-file b.txt --silent
+exec bd create --id shop-b --title 'Prove order ship' --body-file b.txt --acceptance 'tc:ORDE-e6d28f is proven' --silent
 exec mrun 1 waves --freeze
 stdout 'ERROR  no approved review of this backlog at'
 exec machinery review backlog --verdict approved --actor checker
@@ -74,7 +74,7 @@ cp machinery.yaml machinery.on
 exec sh -c 'printf "review:\n  backlog: off\n" >> machinery.yaml'
 exec machinery config
 stdout '^review:\n  backlog: "?off"?\n  design: required$'
-exec bd create --id shop-c --title 'Prove the terminal invariant' --body-file c.txt --silent
+exec bd create --id shop-c --title 'Prove the terminal invariant' --body-file c.txt --acceptance 'inv:terminal-is-final is proven' --silent
 exec machinery waves --freeze
 stdout '^checked: 3 stories, 0 edges, 1 waves$'
 stdout '^wave: frozen'

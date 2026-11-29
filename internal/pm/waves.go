@@ -103,23 +103,36 @@ func BuildWaves(d *design.Design, issues []backlog.Issue) *Waves {
 
 // designIDs holds every story in the design's name to its ids: one labelled
 // machinery or belonging to an intake names the ids it proves, unless it is a
-// capstone. The other stories without ids are only counted (section 15.3).
+// capstone. The other stories without ids are only counted. A story without
+// acceptance criteria is named when it is in the design's name and counted
+// otherwise (section 15.3).
 func designIDs(s *report.Stage, ids []string, open map[string]*backlog.Issue, intakes map[string]bool) {
-	outside := 0
+	outside, outsideNoCriteria := 0, 0
 	for _, id := range ids {
 		is := open[id]
 		t := backlog.ParseTags(is)
-		if len(t.IDs) > 0 || t.Capstone || t.IntakeDesign {
-			continue
-		}
-		if is.HasLabel("machinery") || t.IntakeOf != "" || intakes[is.Parent] {
-			s.Errorf("no design ids: %s: a story proves ids; a requirement starts with machinery intake new", id)
+		owned := is.HasLabel("machinery") || t.IntakeOf != "" || intakes[is.Parent]
+		named := len(t.IDs) > 0 || t.Capstone || t.IntakeDesign
+		noCriteria := strings.TrimSpace(is.Acceptance) == ""
+		if named || owned {
+			if noCriteria {
+				s.Warnf("no acceptance criteria: %s: bd update %s --acceptance \"<what is observed when it is done>\"", id, id)
+			}
+			if !named {
+				s.Errorf("no design ids: %s: a story proves ids; a requirement starts with machinery intake new", id)
+			}
 			continue
 		}
 		outside++
+		if noCriteria {
+			outsideNoCriteria++
+		}
 	}
 	if outside > 0 {
 		s.Warnf("%d open stories outside machinery (no design ids)", outside)
+	}
+	if outsideNoCriteria > 0 {
+		s.Warnf("%d open stories outside machinery without acceptance criteria", outsideNoCriteria)
 	}
 }
 

@@ -47,6 +47,15 @@ stdout '"noun": "edges"'
 ! stdout 'shop-g'
 ! stdout 'shop-ep'
 
+# a story in the design's name without acceptance criteria is named, the others only counted;
+# once a story has them it is named no more (section 15.3)
+exec bd update shop-a --acceptance 'tc:ORDE-2e883d is proven on the running system'
+exec bd update shop-f --acceptance 'NOTES.md names the release'
+exec machinery waves
+! stdout 'no acceptance criteria: shop-a'
+stdout '^  warn   no acceptance criteria: shop-b: '
+stdout '^  warn   1 open stories outside machinery without acceptance criteria$'
+
 # closing a story moves the ones it blocked forward
 exec bd close shop-a --reason done
 exec machinery waves
@@ -137,5 +146,9 @@ wave 3
 == waves ==
 checked: 5 stories, 2 edges, 3 waves
   warn   2 open stories outside machinery (no design ids)
+  warn   2 open stories outside machinery without acceptance criteria
+  warn   no acceptance criteria: shop-a: bd update shop-a --acceptance "<what is observed when it is done>"
+  warn   no acceptance criteria: shop-b: bd update shop-b --acceptance "<what is observed when it is done>"
+  warn   no acceptance criteria: shop-c: bd update shop-c --acceptance "<what is observed when it is done>"
 passed
 machinery waves: 1 passed, 0 failed, 0 not demonstrated, 0 not applicable

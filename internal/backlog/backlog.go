@@ -30,6 +30,7 @@ type Issue struct {
 	Labels      []string
 	Parent      string
 	Blockers    []string // ids this issue is blocked by
+	Acceptance  string   // the acceptance criteria field
 }
 
 // Open reports whether the issue is neither closed nor deferred.
@@ -100,6 +101,7 @@ type rawIssue struct {
 	Priority     int      `json:"priority"`
 	Labels       []string `json:"labels"`
 	Parent       string   `json:"parent"`
+	Acceptance   string   `json:"acceptance_criteria"`
 	Dependencies []struct {
 		IssueID     string `json:"issue_id"`
 		DependsOnID string `json:"depends_on_id"`
@@ -112,7 +114,7 @@ type rawIssue struct {
 
 func (r rawIssue) issue() Issue {
 	is := Issue{ID: r.ID, Title: r.Title, Description: r.Description, Notes: r.Notes, Status: r.Status,
-		Type: r.IssueType, Priority: r.Priority, Labels: r.Labels, Parent: r.Parent}
+		Type: r.IssueType, Priority: r.Priority, Labels: r.Labels, Parent: r.Parent, Acceptance: r.Acceptance}
 	for _, d := range r.Dependencies {
 		switch {
 		case d.Type == "blocks" && d.DependsOnID != "":
