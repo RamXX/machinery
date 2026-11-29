@@ -88,6 +88,7 @@ machinery run: .machinery/receipts/<time>-<sha>.jsonl (exit 0)
 $ machinery verify
 == verify ==
 checked: 60 obligations, 60 proven, 0 partial, 0 owed, 76 receipts
+  warn   platforms: <os>/<arch> (1 run(s))
 passed
 ```
 
@@ -301,6 +302,7 @@ passed
 ok  	github.com/RamXX/machinery/examples/crm/e2e	14.917s
 == verify ==
 checked: 60 obligations, 60 proven, 0 partial, 0 owed, 152 receipts
+  warn   platforms: <os>/<arch> (2 run(s))
 passed
 ...
 == probe ==

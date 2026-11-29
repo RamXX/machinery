@@ -386,6 +386,38 @@ that for a Go test):
 machinery run -- sh e2e/shipment_e2e.sh
 ```
 
+**Where the evidence ran.** Every run records its platform in its header, the os/arch the
+machinery binary was built for (`"platform":"darwin/arm64"`), and `verify` and `status` say
+where the runs they use were made: `platforms: darwin/arm64 (1 run(s))`. A pass on a laptop says
+nothing about the release machine: a test pinned to a number measured on one architecture, a step
+that breaks only on Linux. A project that ships on several platforms lists them:
+
+```yaml
+evidence:
+  platforms: [darwin/arm64, linux/amd64]
+```
+
+Then an id is proven only with a pass from a run on every listed platform. One that passed on
+darwin/arm64 alone is `not on every platform: <id>: passed on darwin/arm64; no pass on
+linux/amd64`: not proven and not failed. `owed sync` owes it with the reason `no pass on
+linux/amd64 at <sha>`, the story gate fails it, and a fail on any platform fails the id.
+
+A receipts file copied from a CI job is refused (`not produced by machinery run`): the run ledger
+is in this clone, and CI judges its own. Evidence of the other platform is a run made here whose
+command runs the tests there, in a container or on another host, with the platform stated (a
+script of your own, not a step of this walkthrough):
+
+```
+MACHINERY_PLATFORM=linux/amd64 machinery run -- ./scripts/e2e-in-linux.sh
+```
+
+The command leaves what the tests emit in `MACHINERY_RECEIPTS` as any run does. The header records
+the platform as stated (`"platform_stated":true`) and the `platforms` line counts it as stated:
+it is your claim, and machinery does not check it. Adding a platform makes ids owed again; the
+ratchet warns, and does not fail, for an entry `owed sync` wrote for a platform added since the
+base, and it reports a platform removed as a weakening. There is no exception per id: an id that
+cannot run on a listed platform stays owed.
+
 ## 7. Sync the owed list, then verify
 
 ```sh
