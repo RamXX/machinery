@@ -46,12 +46,13 @@ grep '^  \.github/workflows/ci\.yml:19: - run: "sudo bd sync"$' out1/stages/back
 exec grep -c '^  [^ ]*:[0-9]*: ' out1/stages/backlog.txt
 stdout '^10$'
 # not listed: an assignment that only says bd, a trailing comment that names --story, a comment
-# line, a quoted word, a variable that is not the tracker, prose in a workflow, a check without
+# line, a quoted word, a quoted command, a variable that is not the tracker, prose in a workflow, a check without
 # --story, and the files below the root or below the workflow directory
 ! grep 'NOTE = bd' out1/stages/backlog.txt
 ! grep 'use --story later' out1/stages/backlog.txt
 ! grep 'not run by a comment' out1/stages/backlog.txt
 ! grep 'echo' out1/stages/backlog.txt
+! grep '"bd list"' out1/stages/backlog.txt
 ! grep 'TOOL\) bd' out1/stages/backlog.txt
 ! grep 'is slow' out1/stages/backlog.txt
 ! grep 'needs bd' out1/stages/backlog.txt
@@ -106,6 +107,7 @@ process: ## the whole process check
 landing:
 	machinery landing --base main
 	machinery status --no-backlog
+	"bd list"
 -- extra.mk --
 groom:
 	$(TOOLS)/machinery intake status lib-1

@@ -283,7 +283,8 @@ obligation:
   it and is owed until proven;
 - an end-to-end test that measures the path, compares it with a baseline the project commits, and
   emits the receipt for that invariant only after the comparison passed (`pkg/receipt` for a Go
-  test), so a run that is too slow writes a `fail`;
+  test), so a run that is too slow writes a `fail`, which stands unless `evidence.settle` lets that
+  many later passing runs at the commit outweigh it (`docs/formats.md` section 10.5);
 - `evidence.platforms`, so the bound is judged on the release platform, where it matters, and a
   pass on a fast laptop proves nothing there;
 - margins, never exact numbers: a bound pinned to a figure measured on one machine fails on

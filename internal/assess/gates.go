@@ -302,7 +302,10 @@ func needsBacklog(s string) bool {
 		if len(words) == 0 {
 			continue
 		}
-		switch path.Base(strings.Trim(words[0], "\"'")) {
+		if strings.HasPrefix(words[0], "\"") || strings.HasPrefix(words[0], "'") {
+			continue // a command word in quotes is not read (section 18.8)
+		}
+		switch path.Base(words[0]) {
 		case "bd":
 			return true
 		case "machinery":

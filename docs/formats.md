@@ -6524,7 +6524,8 @@ under its first line), or `gates needing the backlog: none in <m> gate file(s)`.
 and `check` without `--story` are not listed: they run without the tracker and say so (section
 15.1). The evidence these lines produce (a story gate, a verdict) is out of reach in a clone that
 has no backlog. What is not read is not listed: a script a recipe calls, a gate file below the
-root, a command named through a variable the file does not assign, a command inside quotes. The
+root, a command named through a variable the file does not assign, a command word written in
+quotes (`"bd list"`). The
 list is a floor, not the whole; it is no finding and changes no result.
 
 ### 18.9 Output and exit codes
