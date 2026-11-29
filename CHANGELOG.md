@@ -196,6 +196,41 @@ Notable changes to machinery, newest first. v1, the 0.x releases, keeps its hist
   project adopted before any design exists and once the entries adopt owed are proven and pruned.
   The walk to the nearest record lists the records first and reads the history once, one
   `rev-list` piped into one `diff-tree --stdin`, whatever the number of exempt commits it crosses.
+- The backlog section of `assess` lists every line of the project's gate files (Makefiles, make
+  includes, the workflows of `.github/workflows`) that runs `bd` or a machinery command that
+  reads the backlog, with a count: those checks cannot run in a clone without the tracker. The
+  rehearsal prints the same lines. The section also counts the open issues without acceptance
+  criteria.
+- An unknown key of `design/adoption.yaml` is named by its path (`design.risk`) and says what to
+  do, in place of the decoder's Go type. The header adopt writes into the file says that a comment
+  written there is lost on the next adopt.
+- `init` refuses, exit 2 and before anything is written, in a directory that holds a
+  `design/adoption.yaml` and no `machinery.yaml`, as `adopt` does.
+
+### Backlog
+
+- `waves` warns for each open story in the design's name whose acceptance criteria are empty,
+  with the `bd` command that fills them, and counts the stories outside machinery that lack them.
+
+### Failure modes
+
+- A catalog row linked with a subject and no required value: its story's acceptance line no
+  longer prints `Required behavior ()`, and a finding of `invoke-failure-mode`,
+  `dependency-failure-mode`, `failure-state-mode` or `failure-event-mode` for a subject only
+  such rows name names the rows and the file where the value goes.
+
+### Adapter
+
+- With `--streams`, a function that only events naming no package started and gave no verdict
+  gets the receipt text `started, no verdict, in events that name no package`; it said that the
+  package failed, which no package did.
+
+### Method
+
+- `docs/method.md`: the sequence from brief to landed commit, each step with its role and the
+  command that holds it, what the tool does not check, a change to a stored or shipped format,
+  and how a project states a measured bound with what exists. The test suite runs its commands
+  (`docs_method`). The planner, builder, verifier and checker briefs follow it.
 
 ## [2.0.0] - 2026-11-27
 
