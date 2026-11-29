@@ -173,11 +173,31 @@ func (a *failureAccount) gap(p *project.Project, d *design.Design, id, what, tod
 		}
 	}
 	where := strings.Join(files, " and ")
-	if len(ids) == 1 {
-		return fmt.Sprintf("failure mode %s names this %s and has no required value: add required to it in %s", ids[0], what, where)
+	given := false // a required value is written and is none of the four
+	var has []string
+	for _, fm := range rows {
+		if fm.Required != "" {
+			given = true
+			has = append(has, fmt.Sprintf("%s has %q", fm.ID, fm.Required))
+		} else {
+			has = append(has, fm.ID+" has none")
+		}
 	}
-	return fmt.Sprintf("failure modes %s name this %s and have no required value: add required to each in %s", strings.Join(ids, ", "), what, where)
+	switch {
+	case len(ids) == 1 && !given:
+		return fmt.Sprintf("failure mode %s names this %s and has no required value: add required to it in %s", ids[0], what, where)
+	case len(ids) == 1:
+		return fmt.Sprintf("failure mode %s names this %s and its required value %q is not one of %s: correct it in %s", ids[0], what, rows[0].Required, requiredWords, where)
+	case !given:
+		return fmt.Sprintf("failure modes %s name this %s and have no required value: add required to each in %s", strings.Join(ids, ", "), what, where)
+	}
+	return fmt.Sprintf("failure modes %s name this %s and none has a valid required value (%s): required is one of %s; set it in %s",
+		strings.Join(ids, ", "), what, strings.Join(has, ", "), requiredWords, where)
 }
+
+// requiredWords are the required values of a failure mode, as stage
+// failure-modes words them (section 5.4).
+const requiredWords = "fail-closed, retry-bounded, surface or refuse"
 
 // UnmodeledFailures returns the findings of failure-state-mode and
 // failure-event-mode that no waiver covers, as waivers without a reason,

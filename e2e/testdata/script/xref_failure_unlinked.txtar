@@ -111,7 +111,7 @@ stdout '^failed: 1 finding\(s\)$'
 cp links-invoke-bogus.yaml design/links.yaml
 exec mrun 1 lint --stage xref-failure
 stdout '^checked: 2 failure modes, 1 linked, 1 unlinked, 1 name a subject and no required value, 1 invokes, '
-stdout '^  ERROR  invoke-failure-mode: invoke:desk.checkCard: failure mode risk-1 names this invoke and has no required value: add required to it in design/links\.yaml$'
+stdout '^  ERROR  invoke-failure-mode: invoke:desk.checkCard: failure mode risk-1 names this invoke and its required value "bogus" is not one of fail-closed, retry-bounded, surface or refuse: correct it in design/links\.yaml$'
 ! stdout 'no failure mode names this invoke'
 cp links-empty.yaml design/links.yaml
 

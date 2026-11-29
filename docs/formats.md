@@ -1563,7 +1563,11 @@ that names the subject of such a finding of `invoke-failure-mode`, `dependency-f
 `failure-state-mode` or `failure-event-mode` names it and no required value (below), the finding
 names those in place of `no failure mode names this <what>; ...`:
 `failure mode <id> names this <what> and has no required value: add required to it in <file>`, or
-`failure modes <id>, <id> name this <what> and have no required value: add required to each in <file>`,
+`failure modes <id>, <id> name this <what> and have no required value: add required to each in <file>`;
+when a required value is written and is none of the four, the finding says so:
+`failure mode <id> names this <what> and its required value "<value>" is not one of fail-closed, retry-bounded, surface or refuse: correct it in <file>`,
+or for several rows
+`failure modes <id>, <id> name this <what> and none has a valid required value (<id> has "<value>", <id> has none): required is one of fail-closed, retry-bounded, surface or refuse; set it in <file>`;
 `<what>` being `invoke`, `dependency`, `failure state` or `failure event` and `<file>` the links
 file for an imported row and the failure-mode file for a native one, the two joined by ` and `
 when the rows are of both. `checked:` counts
@@ -4558,7 +4562,7 @@ and `- none` without one. No line outside the `Ids` section starts a tag (sectio
 | `tc`, clause case | `- <id>: refused: with only <clause> of <guard> false, <source> <trigger> does not fire` |
 | `inv` | `- <id>: holds on the running system: <statement>` |
 | `sc` | `- <id>: runs end to end on the running system: <name>` |
-| `fm` | `- <id>: <failure> Required behavior (<required>): <behavior>`; with `required: refuse` it starts `- <id>: refused: ` and has no parenthesis, and so has a catalog row linked with a subject and no required value (section 5.4.1): `- <id>: <failure> Required behavior: <behavior>` |
+| `fm` | `- <id>: <failure> Required behavior (<required>): <behavior>`; with `required: refuse` it starts `- <id>: refused: ` and has no parenthesis, and so has every failure mode with no required value, a catalog row linked with a subject and none (section 5.4.1) or one declared subject-less with `no_subject` among them: `- <id>: <failure> Required behavior: <behavior>` |
 | `fv` | `- <id>: machinery formal check proves the model: <why>` |
 | `cx` | `- <id>: refused on the running system: the replay of <spec> run <run> keeps <violated property>` |
 | `ck` | `- <id>: the checker's evidence for this design holds it: <title>` |

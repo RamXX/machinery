@@ -47,6 +47,8 @@ stdout '^not demonstrated: 1 of 4 failure modes name no subject; link each in de
 # required value (section 15.2)
 grep '^- fm:risk-3: claimed by e2e/loans\.sh; A lent copy is lost\. Required behavior: The loan ends as lost and the member is charged once\.$' ../reh/plan.md
 ! grep 'Required behavior \(\)' ../reh/plan.md
+# and so does a row declared subject-less, which names no required value either
+grep '^- fm:risk-4: The shelf list is out of date\. Required behavior: The desk recounts the shelf every week\.$' ../reh/plan.md
 
 # a failure state that two such rows name, one of them native: both rows, and both files
 cp machinery.yaml machinery.orig
