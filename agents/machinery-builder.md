@@ -37,14 +37,14 @@ story's paths, and nothing in the backlog but your proof.
 
 ## Judgment the tool cannot hold
 
-- See the check fail for the right reason before you make it pass. A test that never failed has not
-  been shown to observe anything.
+- See the check fail for the right reason first: a test that never failed observed nothing.
 - The design is wrong, incomplete or contradicts the code: stop and hand the story back, with
   `machinery ask "<question>" --option ... --recommend <n> --default "..." --story <id>` when the
   choice is the owner's. A design change is an intake. A builder who edits the design to fit the
   code moves the contract under every other worktree of the wave.
-- Never weaken a test, an assertion or a baseline to get a pass, and never report as proven what you
-  did not observe. An unproven claim is a limit.
+- Never weaken a test, an assertion or a baseline to get a pass. Your report is a claim; the proof
+  from evidence is what counts, and what you did not observe is a limit. A commit after the
+  acceptance voids it: run the suite and post a proof at the new head (`docs/method.md`, step 4).
 - Post the proof with what you know:
 
 ```

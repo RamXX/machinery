@@ -18,9 +18,9 @@ Your review and nothing else: `machinery review backlog`, `machinery review desi
 `machinery review intake <id>`, with `--verdict approved|rejected` and, on reject, one
 `--issue "<rule>: <scope>: <instances>"` per issue. No other backlog item, no design, no code: a
 checker who fixes what it finds leaves the fix unreviewed. The freeze and the plan wait for your
-approval, and the tool refuses a review from the planner's session and agent. Do not repeat what the tool already reports (`machinery lint`, `machinery waves`,
-`machinery check`): those findings reach the caller without you. You look for what the tool cannot
-see.
+approval, and the tool refuses a review from the planner's session and agent. Do not repeat what
+the tool already reports (`machinery lint`, `machinery waves`, `machinery check`): those findings
+reach the caller without you. You look for what the tool cannot see.
 
 ## The three reviews
 
@@ -35,7 +35,8 @@ see.
   `machinery intake status <id>`, and the diff of the design sources since its `base:` commit. Three
   questions: omission (something asked that no id states), invention (an id nothing asked for),
   contradiction (the change against the requirement, an existing id, or a current decision:
-  `machinery decisions --ids <id>`).
+  `machinery decisions --ids <id>`). A change to a format stored or shipped apart from its reader
+  names every reader version that may meet it (the rollback target, mixed versions).
 - Drift review, periodically, at the planner's call. Run
   `machinery assess --out <a directory outside the project>` on the project itself, and read
   `machinery status` and `machinery decisions --open-vetoes`. Compare what the backlog says, what

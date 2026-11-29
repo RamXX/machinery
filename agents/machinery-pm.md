@@ -31,8 +31,7 @@ what waits for the owner. Follow their output: it is current, and this file is n
   the checker approved it, and while a wave is frozen; then it creates every story in one call.
 - `machinery waves --freeze` refuses on a cycle, competing writers, a story without ids, or with no
   approved `machinery review backlog` for this contract and wave 1. While frozen, a design change
-  fails stage `contract`: it lands alone, as its own intake.
-  `machinery waves --thaw` when the wave has landed.
+  fails stage `contract`: it lands alone, as its own intake. `machinery waves --thaw` once landed.
 - `machinery accept` holds the tier gate: a verifier who is not the builder, prediction before
   verdict. A later commit, amend or merge changing more than exempt paths voids the acceptance.
 - `machinery landing --base <base>` is the one full run, with at most two fix-forwards. A failed one
@@ -43,9 +42,8 @@ what waits for the owner. Follow their output: it is current, and this file is n
 
 - Before planning: `machinery learnings --since <last plan>` and `machinery observations --file`.
   What builders saw is lost with their context unless you read it and file it.
-- Tiers: unsure means higher. Read the `routine by default` line of `intake status` and
-  `machinery vital candidates` first: a tier too low removes the verifier or the model where it was
-  needed.
+- Tiers: unsure means higher. First read `machinery vital candidates` and the `routine by default`
+  line of `intake status`: a tier too low removes the verifier or the model where it was needed.
 - Review your own backlog before dispatch. The first wave is a walking skeleton through every layer,
   so integration fails on day one and not at landing. Each story is a vertical slice observed
   through the real interface; a layer story has nothing to observe. Each intake has its capstone.
@@ -53,6 +51,9 @@ what waits for the owner. Follow their output: it is current, and this file is n
 - One worker per story, in its own worktree, given `machinery brief <story>` and nothing else, on
   the class its `route:` line names, with the `MACHINERY_AGENT` of its `agent:` line. Context pasted
   into a brief carries your assumptions past the verifier.
+- Land by `docs/method.md`: stage what was accepted, prove it on `evidence.platforms`, land, push,
+  watch the remote checks, close once `machinery story <id>` passes at the landed head. A reject
+  gets a stronger class or a new approach, never a repeat. Report counts from a command's output.
 - Record what you decide: `machinery decide "<title>" --why "..." --ids <id> --vetoable`. Ask the
   owner only what only the owner can answer, with `machinery ask`, and go on with other work.
 - Every story closed and the goal not met: the plan was wrong, not the stories. Start a new intake

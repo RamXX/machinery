@@ -91,3 +91,8 @@ here and in the prompt, when the failure is no longer seen, or when a command co
 | Called at set points, in a fresh context. | Checker | A reviewer anchored on the work it watched being made. |
 | Holds unless a clause covers the question. | Delegate | An agent deciding what is the owner's to decide. |
 | Design roles on the strongest class; a verifier at least at its builder's. | All | Cheap design errors that every story repeats; a verifier that cannot disprove. |
+| Lands by the sequence of `docs/method.md`; closes a story only once its gate passes at the landed head and the remote checks passed. | Planner | A story closed on a commit nobody verified, or before the pushed commit was checked. |
+| A rejection gets a stronger class or a new approach; a model that refuses a story gets a fallback class. | Planner | The same failure repeated pass after pass; a story stalled on a refusal. |
+| A builder's report is a claim; the proof from evidence is what counts. | Builder, Verifier | The build's own account read as its evidence. |
+| A change to a format stored or shipped apart from its reader names every reader version that may meet it. | Verifier, Checker | A file the rollback target, or an older reader beside the new one, cannot load. |
+| Counts come from the output of a command run for them. | All | A count remembered, wrong, and repeated in every report after it. |

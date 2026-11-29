@@ -75,9 +75,10 @@ still needs a verifier in a fresh context.
    `machinery proof --story <id> --post` with limits, learnings and observations.
 6. Verifier, for a consequential, critical or vital story: `machinery predict`, read the proof,
    observe, `machinery accept`.
-7. Planner: `machinery waves --thaw`, `machinery landing --base <base>`, close the intake once its
-   capstone is accepted, then read `machinery learnings` and run `machinery observations --file`
-   before the next plan. Stories all closed and the goal not met means a new intake.
+7. Planner: stage, land (`machinery landing --base <base>`), `machinery waves --thaw`, close the
+   intake once its capstone is accepted, then read `machinery learnings` and run
+   `machinery observations --file` before the next plan. Stories all closed and the goal not met
+   means a new intake. The landing sequence, step by step, is `docs/method.md`.
 
 A decision is recorded with `machinery decide`; a choice only the owner can make is asked with
 `machinery ask`, and the work goes on elsewhere meanwhile.

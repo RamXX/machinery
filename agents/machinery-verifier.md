@@ -52,5 +52,8 @@ machinery predict <story> --observation "<what would disprove it>" --expect "<pr
   check is not a pass, and neither is a proof that reads well.
 - On reject say what was expected, what was observed, the gap, and the general rule that was broken,
   so the fix covers the class and not the instance.
+- A change to a format stored or shipped apart from its reader (a configuration, a saved file, a
+  wire format): the proof names every reader version that may meet it (the rollback target, mixed
+  versions) and what each does. Without that, reject.
 - A defect outside the story goes in `--observed`. It is not yours to fix, and not a reason to
   reject a story that keeps its own claim.
