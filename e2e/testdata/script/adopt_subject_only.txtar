@@ -37,9 +37,36 @@ stdout '^checked: 4 failure modes, 1 abuse cases, 4 imported, 2 linked, 1 unlink
 stdout '^passed$'
 exec mrun 1 lint --stage xref-failure
 stdout '^checked: 4 failure modes, 2 linked, 1 unlinked, 1 name a subject and no required value, 1 subject-less, '
-stdout '^  warn   waived: failure-state-mode: state:loan\.Lost: '
+# the failure state is named only by the row without a required value: the finding names the row
+# and where its value goes (section 6.6)
+stdout '^  warn   waived: failure-state-mode: state:loan\.Lost: failure mode risk-3 names this failure state and has no required value: add required to it in design/risk-links\.yaml \(unmodeled at adoption \([0-9a-f]{7}\)\)$'
+! stdout 'no failure mode names this failure state'
 stdout '^not demonstrated: 1 of 4 failure modes name no subject; link each in design/risk-links\.yaml or declare it there with no_subject and a reason; 1 of them name a subject and no required value: add required to each$'
 
+# the story of the row, in the plan the rehearsal wrote, says what is observed and shows no empty
+# required value (section 15.2)
+grep '^- fm:risk-3: claimed by e2e/loans\.sh; A lent copy is lost\. Required behavior: The loan ends as lost and the member is charged once\.$' ../reh/plan.md
+! grep 'Required behavior \(\)' ../reh/plan.md
+
+# a failure state that two such rows name, one of them native: both rows, and both files
+cp machinery.yaml machinery.orig
+exec sh $WORK/native.sh
+cp $WORK/native.yaml design/failure-modes.yaml
+exec mrun 1 lint --stage xref-failure
+stdout '^  warn   waived: failure-state-mode: state:loan\.Lost: failure modes lost-twice, risk-3 name this failure state and have no required value: add required to each in design/failure-modes\.yaml and design/risk-links\.yaml '
+cp machinery.orig machinery.yaml
+rm design/failure-modes.yaml
+
+-- native.sh --
+# configures design.failure_modes beside the imported catalog
+awk '{print} /^  risk: design\/risk.yaml$/ {print "  failure_modes: design/failure-modes.yaml"}' machinery.orig > machinery.yaml
+-- native.yaml --
+version: 1
+failure_modes:
+  - id: lost-twice
+    subject: state:loan.Lost
+    failure: "A copy is reported lost twice."
+    behavior: "The second report changes nothing."
 -- links.yaml --
 version: 1
 links:

@@ -34,8 +34,8 @@ func XrefFailure(ctx *Context) *report.Stage {
 		// the machines declare failures and nothing says what to do about
 		// them: only the two rules that ask for it run
 		w := waiversFor(p, ruleFailureState, ruleFailureEvent)
-		failureGaps(s, w, fstates, fevents, nil, func(when string) string {
-			return "configure design.failure_modes and declare what the system must do when it " + when
+		failureGaps(s, w, fstates, fevents, nil, func(_, what, when string) string {
+			return "no failure mode names this " + what + "; configure design.failure_modes and declare what the system must do when it " + when
 		})
 		w.stale(s)
 		return s.Count(len(fstates), "failure states").Count(len(fevents), "failure events")
@@ -54,12 +54,12 @@ func XrefFailure(ctx *Context) *report.Stage {
 	}
 	for _, id := range sortedSet(invokes) {
 		if !named[id] {
-			w.find(s, "invoke-failure-mode", id, "no failure mode names this invoke; declare what happens when it fails in %s", d.FailureModeTarget())
+			w.find(s, "invoke-failure-mode", id, "%s", a.gap(p, d, id, "invoke", "declare what happens when it fails in "+d.FailureModeTarget()))
 		}
 	}
 	for _, id := range sortedSet(deps) {
 		if !named[id] {
-			w.find(s, "dependency-failure-mode", id, "no failure mode names this dependency; declare what happens when it fails in %s", d.FailureModeTarget())
+			w.find(s, "dependency-failure-mode", id, "%s", a.gap(p, d, id, "dependency", "declare what happens when it fails in "+d.FailureModeTarget()))
 		}
 	}
 	tiered := 0
@@ -78,8 +78,8 @@ func XrefFailure(ctx *Context) *report.Stage {
 			w.find(s, "tiered-action-abuse", sv.ID, "%s action (area %s) has no failure mode of kind abuse; add one with subject %s", tier, strings.Join(names, ", "), sv.ID)
 		}
 	}
-	failureGaps(s, w, fstates, fevents, named, func(when string) string {
-		return "declare what the system must do when it " + when + " in " + d.FailureModeTarget()
+	failureGaps(s, w, fstates, fevents, named, func(id, what, when string) string {
+		return a.gap(p, d, id, what, "declare what the system must do when it "+when+" in "+d.FailureModeTarget())
 	})
 	w.stale(s)
 	s.Count(len(d.FailureModes), "failure modes")
@@ -135,18 +135,48 @@ func failureSubjects(d *design.Design) (states, events map[string]bool) {
 }
 
 // failureGaps reports every failure state and failure event no failure mode
-// names; todo says what to do, given when the failure happens.
-func failureGaps(s *report.Stage, w *waivers, states, events, named map[string]bool, todo func(when string) string) {
+// names; say gives the message for the subject, what it is and when the
+// failure happens.
+func failureGaps(s *report.Stage, w *waivers, states, events, named map[string]bool, say func(id, what, when string) string) {
 	for _, id := range sortedSet(states) {
 		if !named[id] {
-			w.find(s, ruleFailureState, id, "no failure mode names this failure state; %s", todo("is entered"))
+			w.find(s, ruleFailureState, id, "%s", say(id, "failure state", "is entered"))
 		}
 	}
 	for _, id := range sortedSet(events) {
 		if !named[id] {
-			w.find(s, ruleFailureEvent, id, "no failure mode names this failure event; %s", todo("arrives"))
+			w.find(s, ruleFailureEvent, id, "%s", say(id, "failure event", "arrives"))
 		}
 	}
+}
+
+// gap is the message of a rule that asks for a failure mode of the subject
+// id, a what: that none names it and what to do, or, when the failure modes
+// that name it all name no required value, which they are and where to add
+// it (section 6.6).
+func (a *failureAccount) gap(p *project.Project, d *design.Design, id, what, todo string) string {
+	rows := a.waiting[id]
+	if len(rows) == 0 {
+		return "no failure mode names this " + what + "; " + todo
+	}
+	var ids, files []string
+	seen := map[string]bool{}
+	for _, fm := range rows {
+		ids = append(ids, fm.ID)
+		file := d.FailureModeTarget()
+		if fm.Imported {
+			file = linksTarget(p)
+		}
+		if !seen[file] {
+			seen[file] = true
+			files = append(files, file)
+		}
+	}
+	where := strings.Join(files, " and ")
+	if len(ids) == 1 {
+		return fmt.Sprintf("failure mode %s names this %s and has no required value: add required to it in %s", ids[0], what, where)
+	}
+	return fmt.Sprintf("failure modes %s name this %s and have no required value: add required to each in %s", strings.Join(ids, ", "), what, where)
 }
 
 // UnmodeledFailures returns the findings of failure-state-mode and

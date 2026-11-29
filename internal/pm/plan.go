@@ -546,6 +546,11 @@ func observed(d *design.Design, id string) string {
 				if fm.Required == "refuse" {
 					return fmt.Sprintf("refused: %s Required behavior: %s", fm.Failure, fm.Behavior)
 				}
+				if fm.Required == "" {
+					// a catalog row linked with a subject and no required
+					// value: there is no value to show (section 5.4.1)
+					return fmt.Sprintf("%s Required behavior: %s", fm.Failure, fm.Behavior)
+				}
 				return fmt.Sprintf("%s Required behavior (%s): %s", fm.Failure, fm.Required, fm.Behavior)
 			}
 		}

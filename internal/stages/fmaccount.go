@@ -30,6 +30,9 @@ type failureAccount struct {
 	// unresolved lists the subjects that name nothing, in the order of the
 	// failure modes, whatever their required value.
 	unresolved []unresolvedSubject
+	// waiting holds, per subject, the failure modes that name it and no
+	// required value, in the order of the failure modes.
+	waiting map[string][]design.FailureMode
 }
 
 // unresolvedSubject is a subject of one of the forms of section 5.4 that
@@ -50,7 +53,8 @@ func (c *Context) failureAccount() *failureAccount {
 }
 
 func accountFailures(p *project.Project, d *design.Design) *failureAccount {
-	a := &failureAccount{named: map[string]bool{}, abused: map[string]bool{}, invokes: map[string]bool{}, deps: map[string]bool{}}
+	a := &failureAccount{named: map[string]bool{}, abused: map[string]bool{}, invokes: map[string]bool{}, deps: map[string]bool{},
+		waiting: map[string][]design.FailureMode{}}
 	a.fstates, a.fevents = failureSubjects(d)
 	for _, m := range d.Machines {
 		for _, st := range m.Table.States {
@@ -94,6 +98,7 @@ func accountFailures(p *project.Project, d *design.Design) *failureAccount {
 			// it names something of the design and does not say what the
 			// system must do: counted on its own, and still not linked
 			a.noRequired++
+			a.waiting[fm.Subject] = append(a.waiting[fm.Subject], fm)
 			resolves = false
 		}
 		if !resolves {
