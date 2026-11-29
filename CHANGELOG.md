@@ -123,7 +123,7 @@ Notable changes to machinery, newest first. v1, the 0.x releases, keeps its hist
   ancestor of HEAD and every path changed since inside the project directory (a rename by both
   of its paths, a copy by its new path) is the tool's own (the owed list, the adoption and
   excused files, receipts, property records) or matches a glob of `evidence.exempt`; `verify`
-  and `status` say through how many exempt commits, and `verify` prints every exempt glob with
+  and `status` say through how many commits, and `verify` prints every exempt glob with
   the paths it exempted since each run. A glob that would exempt a test, the code, a design
   source, `machinery.yaml`, a build manifest, a submodule pointer or a path below a submodule
   is a config error, a submodule pointer is never exempt, and the ratchet reports every exempt
@@ -160,8 +160,28 @@ Notable changes to machinery, newest first. v1, the 0.x releases, keeps its hist
   path changed since that is not exempt and what it is (a file under `trace.code`, a file under
   `trace.tests`, matched by no glob of `evidence.exempt`, ...), a commit that is no ancestor of
   HEAD (an amend, a rebase) or a submodule pointer. A merge is compared with the accepted commit
-  path by path. An accept that counts across exempt commits prints
-  `acceptance: made at <sha> by <actor>, valid at HEAD through <n> exempt commit(s)`.
+  path by path. An accept that counts at an earlier commit prints
+  `acceptance: made at <sha> by <actor>, valid at HEAD through <n> commit(s)`: the rule compares
+  the two commits, so `<n>` counts every commit since, a code commit and its revert included. The
+  gate names the latest accept verdict, also one at a commit the evidence is valid for that does
+  not count: `acceptance at <sha> by <actor> does not count: <why>; ...`, the actor being the
+  builder, or without a prediction there, or before it.
+
+### Backlog
+
+- A closed story whose latest accept verdict is void at HEAD, by the rule the story gate uses, is
+  seen without running the gate: `machinery status` prints
+  `closed, acceptance void at HEAD: <n> (<id>, <id>, <id> and <k> more)`, stage `intake` of
+  `machinery check` one warning with the same count, and `status --voided` one line per story
+  with the commit, the actor and why. Only verdicts for a commit HEAD descends from are judged,
+  so a squashed or rebased history does not report every story it ever closed; the judgment
+  reads the backlog once and git twice, whatever the number of stories. With `--no-backlog` or
+  `MACHINERY_NO_BACKLOG=1` nothing is judged and `backlog: not read` says so; `--voided` is
+  refused there. Stage `intake` is not applicable only without an open intake item and without a
+  closed story accepted in the history of HEAD.
+- The contract states a limit of the gate: the proof, prediction and verdict lines are backlog
+  text, so whoever can write the backlog can write them by hand; the evidence they cannot fake
+  still needs receipts made by `machinery run`.
 
 ### Design
 
@@ -188,7 +208,7 @@ Notable changes to machinery, newest first. v1, the 0.x releases, keeps its hist
   `machinery status` always prints one check line, from the nearest record HEAD reaches through
   exempt commits: `check: passed at
   <sha>`, `check: failed at <sha>: fix what machinery check finds before work lands` (each with
-  `, valid at HEAD through <n> exempt commit(s)` when it ran earlier), or
+  `, valid at HEAD through <n> commit(s)` when it ran earlier), or
   `check: none recorded in this clone at <sha>; run machinery check`, naming the check at the
   parent and the path that voids it when there is one. For this line a project is
   adopted while its configuration sets `tests.baseline` or its owed list holds an entry adopt

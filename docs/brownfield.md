@@ -526,7 +526,7 @@ on a dirty tree, as `verify --allow-dirty` does.
 A run stays valid at a later commit when every path changed since is the tool's own (the owed
 list, the adoption and excused files, receipts) or matches a glob of `evidence.exempt` (say
 `docs/**`), and its commit is an ancestor of HEAD; `verify` and `status` print
-`valid at HEAD through <n> exempt commit(s)` for such a run. A glob that would exempt a test, the
+`valid at HEAD through <n> commit(s)` for such a run. A glob that would exempt a test, the
 code, a design source, `machinery.yaml` or a build manifest is a config error, and the ratchet
 reports every glob added or widened. `verify` counts adapter evidence
 apart (`4 by adapter at function granularity`) and prints the go environment of each adapter run.
@@ -561,7 +561,7 @@ named by no test, planned, and actions by whether code serves them.
 
 In an adopted project it also says, in one line, what the nearest check of the project found:
 `check: passed at <sha>`, `check: failed at <sha>: fix what machinery check finds before work
-lands`, either with `, valid at HEAD through <n> exempt commit(s)` when the check ran at an earlier
+lands`, either with `, valid at HEAD through <n> commit(s)` when the check ran at an earlier
 commit, or `check: none recorded in this clone at <sha>; run machinery check`, which names the check at the
 parent and the path that voids it when there is one. A check stays reported across commits that
 change only paths a glob of `evidence.exempt` matches, and the latest one wins; any other commit
