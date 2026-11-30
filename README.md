@@ -6,10 +6,20 @@
 [![Nightly](https://github.com/RamXX/machinery/actions/workflows/nightly.yml/badge.svg?branch=main)](https://github.com/RamXX/machinery/actions/workflows/nightly.yml)
 [![Go Reference](https://pkg.go.dev/badge/github.com/RamXX/machinery/v2.svg)](https://pkg.go.dev/github.com/RamXX/machinery/v2)
 
-machinery is a command-line tool for building software with AI coding agents. A project writes
-its design down as data, machinery turns that design into a list of things that must be true, and
-nothing counts as done until a test has shown it true on the running system at the current
-commit. Whatever has not been shown yet is on one list, and that list becomes the backlog.
+machinery is a command-line tool for teams that build software with AI coding agents. It answers
+one question: how do you know the code does what you asked for?
+
+It works in three steps:
+
+1. **You write the design as files, not prose.** What the system holds, the states things move
+   through, the rules that must always hold, and what can go wrong.
+2. **machinery turns those files into a checklist.** Every rule, every state change and every
+   failure case becomes one item with its own id.
+3. **An item is done only when a test proves it.** The test runs against the real system, at the
+   commit you are on. A pass from an earlier commit does not count.
+
+Whatever is not proven yet stays on one list. That list is the backlog, so what is left to do is
+never a matter of opinion.
 
 This is **machinery 2.2.0**. The 2.x line is a rewrite of the 0.x line. v1 lives on branch
 [`v1`](https://github.com/RamXX/machinery/tree/v1), and [CHANGELOG.md](CHANGELOG.md), "Upgrading
