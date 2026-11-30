@@ -190,12 +190,14 @@ double in the area fails from now on.
 After the files it wrote, `adopt --write` names what your own gate runs from now on:
 
 ```
-gate: from now on the project's own check runs this line; machinery status says when no check is recorded at HEAD:
+gate: commit what adopt wrote and run the first line until it passes; from then on the project's own check runs the second, <base> the branch changes land on:
   machinery check
+  machinery check --base <base>
 ```
 
-Paste the second line into the check every change already passes before it lands: the `check`
-target of your Makefile, a CI step. adopt never reads or edits those files, and until something
+Once `machinery check` passes, use `machinery check --base <base>` in your Makefile or CI step,
+with `<base>` set to the branch your changes land on.
+adopt never reads or edits those files, and until something
 runs `machinery check` the configuration, the owed list and the baselines judge nothing. Each
 check of a committed tree records its verdict at the commit it ran at, in the git directory of
 this clone, which every worktree shares, and `machinery status` says what the nearest one found

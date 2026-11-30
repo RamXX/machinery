@@ -12,7 +12,7 @@ exec machinery adopt
 
 # --write ends, after the gate, with the count of the candidates and the two remedies
 exec machinery adopt --write
-stdout '^gate: from now on the project''s own check runs this line; machinery status says when no check is recorded at HEAD:\n  machinery check\ntiers: no tier declared and machinery assess finds 1 tier candidate\(s\); add design\.risk: design/risk\.yaml to machinery\.yaml and write that file with version: 1 and the areas \(docs/formats\.md section 23\), or with version: 1 and none: "<why no area is tiered>"\n\z'
+stdout '^gate: commit what adopt wrote and run the first line until it passes; from then on the project''s own check runs the second, <base> the branch changes land on:\n  machinery check\n  machinery check --base <base>\ntiers: no tier declared and machinery assess finds 1 tier candidate\(s\); add design\.risk: design/risk\.yaml to machinery\.yaml and write that file with version: 1 and the areas \(docs/formats\.md section 23\), or with version: 1 and none: "<why no area is tiered>"\n\z'
 ! exists design/risk.yaml
 ! stdout '^  design/risk'
 
@@ -34,7 +34,7 @@ cp ../none.yaml design/risk.yaml
 gitcommit 'no area is tiered'
 exec machinery adopt --write
 ! stdout '^tiers:'
-stdout '\n  machinery check\n\z'
+stdout '\n  machinery check\n  machinery check --base <base>\n\z'
 exec machinery check --stage formal
 stdout '^not applicable: design/risk\.yaml states that no area is tiered: an order desk for one shop$'
 

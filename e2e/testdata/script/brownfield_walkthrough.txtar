@@ -29,10 +29,10 @@ stdout 'backlog: bd, 4 open, [0-9]+ ready, 1 closed, cycles: none'
 stdout 'test files: 0 under e2e roots, 1 elsewhere \(unit tests\), 1 with test doubles'
 stdout '^note: add \.machinery/ to \.gitignore; receipts are evidence of one run and are not committed$'
 stdout 'warn   baselined: unit-test: internal/shipping/shipment_test.go'
-# every adopt --write that is not blocked ends with the line the project's own gate runs
-stdout -count=3 '^gate: from now on the project.s own check runs this line; machinery status says when no check is recorded at HEAD:\n  machinery check$'
+# every adopt --write that is not blocked prints both check commands
+stdout -count=3 '^gate: commit what adopt wrote and run the first line until it passes; from then on the project''s own check runs the second, <base> the branch changes land on:\n  machinery check\n  machinery check --base <base>$'
 # without a risk file each ends with the tier candidates; the depot has none
-stdout -count=3 '^  machinery check\ntiers: no tier declared and machinery assess finds 0 tier candidate\(s\); '
+stdout -count=3 '^  machinery check --base <base>\ntiers: no tier declared and machinery assess finds 0 tier candidate\(s\); '
 # the modeled area is owed in full: what a test already claims apart from what none names
 stdout '^tc:SHIP-422414  claimed at adoption \([0-9a-f]+\)$'
 stdout '^tc:SHIP-58b48e  claimed at adoption \([0-9a-f]+\)$'

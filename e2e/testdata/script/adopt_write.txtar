@@ -64,13 +64,15 @@ adopt: wrote 3 file(s)
   design/gen/obligations.json
   design/tests-baseline.yaml
   machinery.yaml
-gate: from now on the project's own check runs this line; machinery status says when no check is recorded at HEAD:
+gate: commit what adopt wrote and run the first line until it passes; from then on the project's own check runs the second, <base> the branch changes land on:
   machinery check
+  machinery check --base <base>
 tiers: no tier declared and machinery assess finds 0 tier candidate(s); add design.risk: design/risk.yaml to machinery.yaml and write that file with version: 1 and the areas (docs/formats.md section 23), or with version: 1 and none: "<why no area is tiered>"
 -- want-wrote-nothing.txt --
 adopt: wrote 0 file(s)
-gate: from now on the project's own check runs this line; machinery status says when no check is recorded at HEAD:
+gate: commit what adopt wrote and run the first line until it passes; from then on the project's own check runs the second, <base> the branch changes land on:
   machinery check
+  machinery check --base <base>
 tiers: no tier declared and machinery assess finds 0 tier candidate(s); add design.risk: design/risk.yaml to machinery.yaml and write that file with version: 1 and the areas (docs/formats.md section 23), or with version: 1 and none: "<why no area is tiered>"
 -- want-machinery.yaml --
 version: 2

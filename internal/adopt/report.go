@@ -39,8 +39,9 @@ func next(res *Result, o Options) []string {
 // 17.2): adopt never reads or edits the project's Makefile or CI files.
 func GateLines() []string {
 	return []string{
-		"gate: from now on the project's own check runs this line; machinery status says when no check is recorded at HEAD:",
+		"gate: commit what adopt wrote and run the first line until it passes; from then on the project's own check runs the second, <base> the branch changes land on:",
 		"  machinery check",
+		"  machinery check --base <base>",
 	}
 }
 

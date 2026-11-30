@@ -11,7 +11,7 @@ stdout '^next:$'
 ! stdout '^gate:'
 ! stdout '^  machinery check$'
 
-# --write ends with the two lines, the second the one to paste into the project's own check
+# --write names the initial check and the command for the project's ongoing gate
 exec machinery adopt --paths 'internal/shipping/**' --write
 cmp stdout want-wrote.txt
 stdout '^note: add \.machinery/ to \.gitignore; receipts are evidence of one run and are not committed$'
@@ -53,12 +53,14 @@ adopt: wrote 3 file(s)
   design/tests-baseline.yaml
   machinery.yaml
 note: add .machinery/ to .gitignore; receipts are evidence of one run and are not committed
-gate: from now on the project's own check runs this line; machinery status says when no check is recorded at HEAD:
+gate: commit what adopt wrote and run the first line until it passes; from then on the project's own check runs the second, <base> the branch changes land on:
   machinery check
+  machinery check --base <base>
 tiers: no tier declared and machinery assess finds 0 tier candidate(s); add design.risk: design/risk.yaml to machinery.yaml and write that file with version: 1 and the areas (docs/formats.md section 23), or with version: 1 and none: "<why no area is tiered>"
 -- want-wrote-nothing.txt --
 adopt: wrote 0 file(s)
 note: add .machinery/ to .gitignore; receipts are evidence of one run and are not committed
-gate: from now on the project's own check runs this line; machinery status says when no check is recorded at HEAD:
+gate: commit what adopt wrote and run the first line until it passes; from then on the project's own check runs the second, <base> the branch changes land on:
   machinery check
+  machinery check --base <base>
 tiers: no tier declared and machinery assess finds 0 tier candidate(s); add design.risk: design/risk.yaml to machinery.yaml and write that file with version: 1 and the areas (docs/formats.md section 23), or with version: 1 and none: "<why no area is tiered>"

@@ -5,6 +5,7 @@ Notable changes to machinery, newest first. v1, the 0.x releases, keeps its hist
 
 ## [Unreleased]
 
+- `adopt --write` names `machinery check` for the initial check and `machinery check --base <base>` for the ongoing gate.
 - First adoption records owed ids even when the generated obligation list was committed beforehand.
 - The ratchet lets first adoption record owed obligations and baseline files already present at the base, and warns about added unlinked waivers.
 

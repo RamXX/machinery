@@ -6276,20 +6276,17 @@ includes `.gitignore`: when the receipts directory is not ignored it prints
 and leaves the edit to the team. It prints `adopt: wrote <n> file(s)` and the paths. Running it twice with the same
 arguments writes nothing the second time.
 
-Last, unless step 3 was blocked, `adopt --write` names what the project's own gate runs from now
-on, in two lines, the second the one to paste into the check the project already has (a Makefile
-target, a CI step):
+Unless step 3 was blocked, `adopt --write` prints these three gate lines, even when it writes
+nothing. The dry run and a rehearsal do not print them.
 
 ```
-gate: from now on the project's own check runs this line; machinery status says when no check is recorded at HEAD:
+gate: commit what adopt wrote and run the first line until it passes; from then on the project's own check runs the second, <base> the branch changes land on:
   machinery check
+  machinery check --base <base>
 ```
 
-Adoption puts the configuration, the owed list and the baselines in the project, and none of
-them judges anything until `machinery check` runs. adopt never reads or edits the project's
-Makefile or CI files, so it says the line, and `machinery status` says when no check is recorded
-at HEAD (section 14). The two lines print on every `--write` that is not
-blocked, one that writes nothing included; the dry run and a rehearsal do not print them.
+adopt never reads or edits the project's Makefile or CI files. `machinery status` says when no
+check is recorded at HEAD (section 14).
 
 adopt writes nothing about tiers: which areas need more formality is the team's decision, not
 the tool's. In a project without `design.risk` it ends, after the gate, with one line that says how
@@ -6301,15 +6298,12 @@ tiers: no tier declared and machinery assess finds <n> tier candidate(s); add de
 
 It prints whenever the gate does, and never with `design.risk` set.
 
-After `adopt --write`, `machinery check` passes: what exists is baselined, owed or waived, and
-anything new in scope is held to the rules. There are three exceptions. In a design in which no
-machine is the lifecycle machine of a model entity nothing about the machines has been compared
-with the model yet, so `xref-model-machine` is not demonstrated until the first one is bound.
-And a rendering adopt left stale or missing (above) is a DRIFT of stage `model` until the
-project regenerates it; a rehearsal reports it as a note, not as a block (section 17.3). And a
-design with a tier candidate and no `design.risk` leaves stage `formal` not demonstrated (section
-16.9) until the project declares its areas or states that none is tiered; the last line of adopt
-says so. From there:
+`adopt --write` writes the applicable configuration (`machinery.yaml` or `design/adoption.yaml`,
+including any adoption waivers), generated files, baselines and owed list as described above.
+The project commits what adopt wrote, runs `machinery check` until it passes, then gates changes
+with `machinery check --base <base>`.
+
+From there:
 
 - the area's design is written or extended a piece at a time (the riskiest stateful resource
   first), and each `machinery gen` plus `machinery adopt --write` owes the new obligations;
