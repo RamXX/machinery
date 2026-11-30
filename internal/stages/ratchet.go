@@ -93,6 +93,11 @@ func Ratchet(ctx *Context) *report.Stage {
 		_, wasOwed := baseOwed[a.ID]
 		ratchetStatus(s, d, a.ID, wasOwed)
 	}
+	if !adoptedSince {
+		if err := ratchetServed(s, d, bp, ref, baseOwed, nowOwed); err != nil {
+			s.Errorf("ratchet: %v", err)
+		}
+	}
 	for _, o := range inv.Obligations {
 		_, wasOwed := baseOwed[o.ID]
 		if ratchetStatus(s, d, o.ID, wasOwed) {

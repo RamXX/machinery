@@ -1,0 +1,98 @@
+# The shop serves act:Order.pay at the base, even without a generated inventory.
+mkdir shop
+cd shop
+fixture shop
+mkdir .home
+cp design/owed.yaml .home/owed.keep
+gitinit
+
+# Removing the marker and making the action owed fails the ratchet.
+exec sh -c 'sed "s/ act:Order.pay//" internal/domain/order.go > .home/order.go && cp .home/order.go internal/domain/order.go'
+exec sh -c 'cat ../pay-owed.yaml >> design/owed.yaml'
+gitcommit 'owe the payment action'
+exec mrun 1 check --stage ratchet --base HEAD^
+stdout '^  ERROR  ratchet: act:Order\.pay was served at HEAD\^ and is owed now; restore the serving code and its machinery:serves marker \(docs/formats\.md section 8\)$'
+stdout '^failed: 1 finding\(s\)$'
+
+# Keeping an action owed at both commits is silent.
+exec sh -c 'echo Shop > README.md'
+gitcommit 'document the shop'
+exec mrun 0 check --stage ratchet --base HEAD^
+stdout '^passed$'
+! stdout '^  (ERROR  |warn   )ratchet: .*act:Order\.pay.*$'
+
+# With only the marker removed, the unserved action belongs to trace.
+cp .home/owed.keep design/owed.yaml
+gitcommit 'remove the owed entry'
+exec mrun 0 check --stage ratchet --base main
+stdout '^passed$'
+! stdout '^  (ERROR  |warn   )ratchet: .*act:Order\.pay.*$'
+exec mrun 1 check --stage trace
+stdout '^  ERROR  unserved: act:Order\.pay; tag the serving code with machinery:serves \(docs/formats\.md section 8\)$'
+
+# Moving the marker inside code scope keeps the action served even with an owed entry.
+cp ../pay.go internal/domain/pay.go
+exec sh -c 'cat ../pay-owed.yaml >> design/owed.yaml'
+gitcommit 'move the payment marker'
+exec mrun 0 check --stage trace
+stdout '^passed$'
+exec mrun 0 check --stage ratchet --base main
+stdout '^passed$'
+! stdout '^  (ERROR  |warn   )ratchet: .*act:Order\.pay.*$'
+
+# An action removed from the model cannot incur this finding.
+rm internal/domain/pay.go
+exec sh -c 'sed "/{name: pay,/d" design/model/shop.modelith.yaml > .home/shop.yaml && cp .home/shop.yaml design/model/shop.modelith.yaml'
+gitcommit 'remove the payment action from the model'
+exec mrun 0 check --stage ratchet --base main
+stdout '^passed$'
+! stdout '^  (ERROR  |warn   )ratchet: .*act:Order\.pay.*$'
+
+# As in ratchet_base_before_adoption, the base had an inventory but was yet to
+# record an owed list or a baseline. It also served act:Shipment.pack.
+cd ..
+mkdir depot
+cd depot
+fixture brownfield
+fixture brownfield-design
+mkdir .home
+cp ../team.yaml machinery.yaml
+exec sh -c 'printf "\n// machinery:serves act:Shipment.pack\n" >> internal/shipping/shipment.go'
+exec machinery gen
+! exists design/owed.yaml
+gitinit
+exec git switch -c adoption
+exec machinery adopt --paths 'internal/shipping/**' --write
+grep '^  baseline: design/tests-baseline.yaml$' design/adoption.yaml
+exec sh -c 'sed "/machinery:serves act:Shipment.pack/d" internal/shipping/shipment.go > .home/shipment.go && cp .home/shipment.go internal/shipping/shipment.go'
+cp ../pack-owed.yaml design/owed.yaml
+gitcommit 'adopt and record packing as owed'
+exec mrun 0 check --stage ratchet --base main
+stdout -count=1 '^  warn   ratchet: adopted since main: the owed list and the baselines were first recorded by adoption and are not compared$'
+stdout '^passed$'
+! stdout '^  (ERROR  |warn   )ratchet: .*act:Shipment\.pack.*$'
+
+-- pay-owed.yaml --
+  - id: act:Order.pay
+    reason: "payment coverage is due"
+-- pay.go --
+package domain
+
+// machinery:serves act:Order.pay
+-- team.yaml --
+version: 2
+design:
+  models: [design/model/depot.modelith.yaml]
+  machines: design/machines
+scope: ["internal/shipping/**"]
+trace:
+  code: ["internal/shipping/**"]
+tests:
+  e2e: ["e2e/**"]
+waivers:
+  - {rule: action-event, id: "act:Shipment.create", reason: "creation enters the initial state Created"}
+-- pack-owed.yaml --
+version: 1
+owed:
+  - id: act:Shipment.pack
+    reason: "packing coverage is due"

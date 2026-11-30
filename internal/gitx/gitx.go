@@ -1143,7 +1143,23 @@ type treeEntry struct {
 // absolute or holds a ".." segment stops the extraction. files counts the
 // files and links written.
 func Archive(root, dest string) (files int, outside []string, err error) {
-	out, err := run(root, "ls-tree", "-r", "-z", "HEAD")
+	return archive(root, "HEAD", dest, nil)
+}
+
+// ArchiveRegularFiles writes selected regular files of ref below root into
+// dest, with the same git plumbing as Archive.
+func ArchiveRegularFiles(root, ref, dest string, match func(string) bool) error {
+	_, _, err := archive(root, ref, dest, func(e treeEntry) bool {
+		return (e.mode == "100644" || e.mode == "100755") && match(e.name)
+	})
+	return err
+}
+
+func archive(root, ref, dest string, include func(treeEntry) bool) (files int, outside []string, err error) {
+	if err := revs(ref); err != nil {
+		return 0, nil, err
+	}
+	out, err := run(root, "ls-tree", "-r", "-z", ref)
 	if err != nil {
 		return 0, nil, err
 	}
@@ -1155,7 +1171,11 @@ func Archive(root, dest string) (files int, outside []string, err error) {
 		if !ok || len(f) != 3 {
 			return 0, nil, fmt.Errorf("git ls-tree: an entry machinery cannot read: %q", e)
 		}
-		entries = append(entries, treeEntry{mode: f[0], typ: f[1], oid: f[2], name: name})
+		entry := treeEntry{mode: f[0], typ: f[1], oid: f[2], name: name}
+		if include != nil && !include(entry) {
+			continue
+		}
+		entries = append(entries, entry)
 		if f[1] == "blob" {
 			want.WriteString(f[2] + "\n")
 		}

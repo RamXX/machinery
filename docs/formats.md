@@ -3823,6 +3823,13 @@ added to `over` or `evidence`, a new property, assumption, glob or entry, and a 
 raise nothing. The ids a `not_vital` entry is matched against are the ids of the design now and
 the obligations and actions of the base.
 
+The `served-to-owed` rule reports an action in both models that was served and was not owed at
+the base, and is owed and no longer served in the work tree:
+`ERROR  ratchet: <act id> was served at <ref> and is owed now; restore the serving code and its machinery:serves marker (docs/formats.md section 8)`.
+It reads serves markers as stage `trace` does (section 8), using the code and configuration on
+each side of the comparison. An action that stays owed, stays served, loses its marker without
+becoming owed, or is removed from the model raises no finding under this rule.
+
 `checked:` counts obligations, scope globs, tiered ids and baseline entries compared, and, when the
 base has a vital area, its vital areas. An unknown
 ref is a usage error. A base at which the project has no `machinery.yaml` established nothing:
@@ -3837,8 +3844,8 @@ obligations, the owed list, the risk file and the baselines at the base come fro
 configuration.
 
 When the project is adopted now and was not adopted at `<ref>` (section 14, using the files
-committed at `<ref>` for the base), the ratchet skips `proven-to-owed` and checks `baseline-grew`
-only for entries whose files were absent at `<ref>`. Files already at `<ref>` may enter the
+committed at `<ref>` for the base), the ratchet skips `proven-to-owed` and `served-to-owed` and
+checks `baseline-grew` only for entries whose files were absent at `<ref>`. Files already at `<ref>` may enter the
 baseline, and files added since `<ref>` may not, even with wider scope. An added `unlinked`
 waiver gets the usual `waiver-added` warning. The stage prints one line:
 `warn   ratchet: adopted since <ref>: the owed list and the baselines were first recorded by adoption and are not compared`.

@@ -5,6 +5,7 @@ Notable changes to machinery, newest first. v1, the 0.x releases, keeps its hist
 
 ## [Unreleased]
 
+- Reject marking a previously served action as owed after removing its serving marker.
 - Count critical and vital areas once each when their formal models are owed.
 - Add remedies to adoption-to-gate diagnostics and point tier findings to the risk declaration.
 
