@@ -156,11 +156,17 @@ func Run(o Options) (*Result, error) {
 		exe = oldP.Cfg.Tools.BD
 	}
 	res := &Result{Name: filepath.Base(root), Write: o.Write, Sha: "no commit", Backlog: readBacklog(root, exe, o.NoBacklog, o.SkipBacklog)}
-	head := o.Commit
-	if h, err := gitx.HeadIfAny(root); err != nil {
+	commit, err := gitx.HeadIfAny(root)
+	if err != nil {
 		return nil, err
-	} else if head == "" {
-		head = gitx.Short(h)
+	}
+	adopted, err := adoptedAt(root, commit)
+	if err != nil {
+		return nil, err
+	}
+	head := o.Commit
+	if head == "" {
+		head = gitx.Short(commit)
 	}
 	if head != "" {
 		res.Sha = head
@@ -177,24 +183,28 @@ func Run(o Options) (*Result, error) {
 	// unmodeled, not new; waive them so day one passes
 	// and step 5: what the design already has that binds to nothing is
 	// unbound, not new
-	sha := head
-	if sha == "" {
-		sha = "no commit"
-	}
 	var waiverNotes []string
-	for _, step := range []struct {
+	type waiverStep struct {
 		gaps   func(*stages.Context) []project.Waiver
 		reason string
 		note   string
-	}{
+	}
+	steps := []waiverStep{
 		{stages.UnmodeledFailures, "unmodeled at adoption", "new waivers: %d"},
 		{stages.UnboundDesign, "unbound at adoption", "unbound waivers: %d"},
-	} {
+	}
+	if !adopted {
+		steps = append(steps,
+			waiverStep{stages.FoundWaivers, "found at adoption", "found waivers: %d"},
+			waiverStep{stages.UnlinkedWaivers, "unlinked at adoption", "unlinked waivers: %d"})
+		commit = "" // a pre-adoption obligation list does not establish known ids
+	}
+	for _, step := range steps {
 		gaps := step.gaps(&stages.Context{P: p})
 		if len(gaps) == 0 {
 			continue
 		}
-		pl.waive(gaps, step.reason+" ("+sha+")", step.note)
+		pl.waive(gaps, step.reason+" ("+res.Sha+")", step.note)
 		waiverNotes = append(waiverNotes, fmt.Sprintf(step.note, len(gaps)))
 		if cfg, data, err = pl.config(existing, cfgBytes, adoption, &old); err != nil {
 			return nil, err
@@ -213,7 +223,7 @@ func Run(o Options) (*Result, error) {
 	if err := describe(res, p, files); err != nil {
 		return nil, err
 	}
-	w := &worker{planned: planned, o: o, res: res, oldP: oldP, p: p, head: head, written: map[string]bool{}}
+	w := &worker{planned: planned, o: o, res: res, oldP: oldP, p: p, adoptedHead: commit, written: map[string]bool{}}
 	switch {
 	case data == nil:
 	case existing:
@@ -293,12 +303,12 @@ func describe(res *Result, p *project.Project, files []string) error {
 // worker applies steps 1 to 3 of section 17.2 or, without Write, records
 // what they would do.
 type worker struct {
-	o       Options
-	res     *Result
-	oldP, p *project.Project
-	head    string
-	written map[string]bool
-	planned map[string]string // the project's planned marks: id to story
+	o           Options
+	res         *Result
+	oldP, p     *project.Project
+	adoptedHead string
+	written     map[string]bool
+	planned     map[string]string // the project's planned marks: id to story
 }
 
 func (w *worker) record(rel, what string) {
@@ -452,7 +462,7 @@ func (w *worker) may(rel string) bool {
 
 func (w *worker) addOwed(d *design.Design) error {
 	have := d.OwedSet()
-	at := " (" + w.reasonSha() + ")"
+	at := " (" + w.res.Sha + ")"
 	reason := design.ReasonUnproven + at
 	entries := append([]design.OwedEntry(nil), d.Owed...)
 	added := 0
@@ -464,7 +474,7 @@ func (w *worker) addOwed(d *design.Design) error {
 	planned := w.planned
 	// After adoption, owing an id from the committed inventory again could
 	// undo the ratchet.
-	known, err := committedIDs(w.p)
+	known, err := committedIDs(w.p, w.adoptedHead)
 	if err != nil {
 		return err
 	}
@@ -500,31 +510,35 @@ func (w *worker) addOwed(d *design.Design) error {
 	return nil
 }
 
-// committedIDs returns the ids of the obligation list only if HEAD was adopted.
-func committedIDs(p *project.Project) (map[string]bool, error) {
-	res := map[string]bool{}
-	head, err := gitx.HeadIfAny(p.Root)
-	if err != nil || head == "" {
-		return res, err
+// adoptedAt checks the committed configuration and owed list for adoption.
+func adoptedAt(root, head string) (bool, error) {
+	if head == "" {
+		return false, nil
 	}
-	config, ok, err := gitx.Show(p.Root, head, project.ConfigName)
+	config, ok, err := gitx.Show(root, head, project.ConfigName)
 	if err != nil || !ok {
-		return res, err
+		return false, err
 	}
-	adoption, ok, err := gitx.Show(p.Root, head, project.AdoptionName)
+	adoption, ok, err := gitx.Show(root, head, project.AdoptionName)
 	if err != nil {
-		return res, err
+		return false, err
 	}
 	cfg, err := project.ParseWith(config, project.Present(adoption, ok))
 	if err != nil {
-		return res, nil // an invalid historical config cannot establish adoption
+		return false, nil // an invalid historical config cannot establish adoption
 	}
-	owed, _, err := gitx.Show(p.Root, head, cfg.Design.Owed)
+	owed, _, err := gitx.Show(root, head, cfg.Design.Owed)
 	if err != nil {
-		return res, err
+		return false, err
 	}
 	entries, _ := design.ParseOwed(cfg.Design.Owed, owed)
-	if !design.ProjectAdopted(&project.Project{Root: p.Root, Cfg: *cfg}, &design.Design{Owed: entries}) {
+	return design.ProjectAdopted(&project.Project{Root: root, Cfg: *cfg}, &design.Design{Owed: entries}), nil
+}
+
+// committedIDs returns the ids of the obligation list at the adopted HEAD.
+func committedIDs(p *project.Project, head string) (map[string]bool, error) {
+	res := map[string]bool{}
+	if head == "" {
 		return res, nil
 	}
 	data, ok, err := gitx.Show(p.Root, head, strings.TrimSuffix(p.Cfg.Design.Gen, "/")+"/obligations.json")
@@ -549,11 +563,4 @@ func committedIDs(p *project.Project) (map[string]bool, error) {
 		res[s.ID] = true
 	}
 	return res, nil
-}
-
-func (w *worker) reasonSha() string {
-	if w.head == "" {
-		return "no commit"
-	}
-	return w.head
 }

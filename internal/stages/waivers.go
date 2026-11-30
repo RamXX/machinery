@@ -2,6 +2,7 @@ package stages
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 
 	"github.com/RamXX/machinery/v2/internal/design"
@@ -10,6 +11,58 @@ import (
 )
 
 var waiverLine = strings.NewReplacer("\n", `\n`, "\r", `\r`)
+
+// FindingWaiver identifies the rule and subject of a waivable cross-reference error.
+func FindingWaiver(f report.Finding) (project.Waiver, bool) {
+	if f.Sev == report.Error {
+		parts := strings.SplitN(f.Msg, ": ", 3)
+		if len(parts) == 3 && project.WaivableRules[parts[0]] {
+			return project.Waiver{Rule: parts[0], ID: parts[1]}, true
+		}
+	}
+	return project.Waiver{}, false
+}
+
+// FoundWaivers lists the remaining waivable cross-reference errors for step 6.
+func FoundWaivers(ctx *Context) []project.Waiver {
+	seen := map[project.Waiver]bool{}
+	var found []project.Waiver
+	for _, s := range Run(ctx, []string{"xref-model-machine", "xref-contract", "xref-failure"}) {
+		for _, f := range s.Findings {
+			w, ok := FindingWaiver(f)
+			if ok && w.Rule != project.RuleUnlinked && !seen[w] {
+				seen[w] = true
+				found = append(found, w)
+			}
+		}
+	}
+	sort.Slice(found, func(i, j int) bool {
+		if found[i].Rule != found[j].Rule {
+			return found[i].Rule < found[j].Rule
+		}
+		return found[i].ID < found[j].ID
+	})
+	return found
+}
+
+// UnlinkedWaivers lists unlinked failure modes without a waiver for step 6.
+func UnlinkedWaivers(ctx *Context) []project.Waiver {
+	have, missing := map[string]bool{}, map[string]bool{}
+	for _, w := range waiversFor(ctx.P, project.RuleUnlinked).list {
+		have[w.ID] = true
+	}
+	for _, row := range ctx.failureAccount().unlinked {
+		id := "fm:" + row.mode.ID
+		if project.FailureModeID.MatchString(row.mode.ID) && !have[id] {
+			missing[id] = true
+		}
+	}
+	var found []project.Waiver
+	for _, id := range sortedSet(missing) {
+		found = append(found, project.Waiver{Rule: project.RuleUnlinked, ID: id})
+	}
+	return found
+}
 
 // waivers applies the waivers of machinery.yaml (section 6.7) to the findings
 // of the rules one stage owns.

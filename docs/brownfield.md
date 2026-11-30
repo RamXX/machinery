@@ -187,6 +187,9 @@ that is missing or fails is never an error for them (`verify`, `trace` and `owed
 are listed in `design/tests-baseline.yaml` and print as warnings, and a new unit test or test
 double in the area fails from now on.
 
+On the first adoption, `adopt --write` also records waivers for uncovered waivable cross-reference
+errors and unlinked failure modes (section 17.2).
+
 After the files it wrote, `adopt --write` names what your own gate runs from now on:
 
 ```

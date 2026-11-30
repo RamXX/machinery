@@ -1661,6 +1661,8 @@ required. A waived finding prints as `warn   waived: <message> (<reason>)`. A wa
 no finding is an ERROR `stale waiver`, so the list only shrinks. Only cross-reference rules can be
 waived; a waiver of rule `trace` is refused with what to do instead (section 8, "Symbolic links").
 The ratchet reports added waivers under `waiver-added` (section 11.3).
+First adoption records waivers for uncovered cross-reference errors and unlinked failure modes
+as described in section 17.2, steps 4 to 6.
 
 ### 6.8 `xstate`
 
@@ -6184,13 +6186,13 @@ it works with an existing `machinery.yaml` that has one: `design:` counts the fi
    - `tests.baseline` when it is not set, with `tests.e2e` (the e2e roots) when there is
      neither `tests` nor `trace`, and `constraints.baseline` when `constraints` has none;
    - `backlog.tool: bd` when a backlog was found and there is no `backlog`;
-   - the waivers of steps 4 and 5.
+   - the waivers of steps 4 to 6.
 
    "Where the key is there" is asked of the merged configuration: a key with an empty list or
    no value counts as absent. Under `would write:` the line of the file is
    `design/adoption.yaml  adds: <what>; <what>`, each `<what>` one of `<key> +<values>` for a
    list or for `design.machines`, `contracts +<path>`, `tests.baseline`,
-   `constraints.baseline`, `backlog.tool: bd`, `new waivers: <n>` and `unbound waivers: <n>`.
+   `constraints.baseline`, `backlog.tool: bd` or a waiver count from steps 4 to 6.
    When nothing is missing the file is not written, and one that exists is left as it is. A
    later `adopt`, such as one that widens the scope, writes only this file again.
 
@@ -6235,7 +6237,7 @@ it works with an existing `machinery.yaml` that has one: `design:` counts the fi
    one line per ERROR of the stages `model`, `machines` and `failure-modes`, in that order and
    sorted within a stage, and one per stage that is not demonstrated; the last line prints when
    an ERROR was listed. No adoption waiver is offered for these: a waiver covers only a
-   cross-reference rule (section 6.7), and steps 4 and 5 add one only for the rules they name. A
+   cross-reference rule (section 6.7). A
    finding about the form of an imported failure catalog (a row in no table, a duplicate id, a
    table without its column, an empty cell, an id that does not lower-case to a valid one,
    section 5.4.1) is fixed in the catalog itself.
@@ -6257,6 +6259,13 @@ it works with an existing `machinery.yaml` that has one: `design:` counts the fi
    to what is then unknown. Without `--write`, the line of that file says
    `unbound waivers: <n>`. A waived machine is still unbound: while no machine is the lifecycle
    machine of a model entity, stage `xref-model-machine` is not demonstrated (section 6.4).
+6. **Found and unlinked waivers.** When the committed project at HEAD is not adopted (section 14),
+   adopt adds a waiver for each remaining ERROR of a waivable cross-reference rule (section 6.7),
+   with the reason `found at adoption (<short sha>)`, and for each unlinked failure-mode row without
+   a matching waiver, with rule `unlinked`, id `fm:<id>` and reason `unlinked at adoption (<short sha>)`.
+   It writes them to the file step 1 writes, sorted like the other adoption waivers, and preserves
+   existing waivers. Without `--write`, the line of that file under `would write:` appends
+   `found waivers: <n>` and `unlinked waivers: <n>` in that order, each when its count is positive.
 
 `adopt` writes only a `machinery.yaml` where there is none (never one that exists), files under
 the design directory `design/`, `design/adoption.yaml` among them, files under
@@ -6363,6 +6372,9 @@ timestamp or an absolute path:
 | `blocks` | What blocks adoption: each stage of the check that failed or was not demonstrated, with its outcome line and its first 5 findings, and the number of the others. |
 | `notes` | The renderings adopt left to the project (section 17.2), one line each, sorted: `<file>: stale rendering, the project regenerates it`, or `<file>: missing rendering, the project generates it`. |
 | `fix_first` | Fix in the project first: every ERROR of stage `model`, `machines`, `failure-modes` or `risk`. No waiver covers one (section 6.7); a finding about the form of an imported failure catalog is one of them. |
+
+A rehearsal of a first adoption writes the waivers of step 6 in the snapshot using the project's
+HEAD in their reasons and includes them in `waivers`.
 
 A finding under `blocks` carries its disposition: `fix in the project first` for an ERROR of the
 stages of `fix_first`; for an ERROR of a cross-reference rule (sections 6.4 to 6.6, the message

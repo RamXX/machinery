@@ -1,0 +1,85 @@
+# First adoption of an existing configuration, with one uncovered invoke and one unlinked row.
+fixture library library
+cd library
+rm design/owed.yaml design/risk.yaml
+exec sh -ec 'sed "/^  risk:/d" machinery.yaml > cfg.tmp; mv cfg.tmp machinery.yaml'
+exec sh -ec 'sed "/id: RISK-2,/d" design/risk-links.yaml > links.tmp; mv links.tmp design/risk-links.yaml'
+gitinit
+exec git switch -c adoption
+exec mrun 0 adopt
+stdout '^  design/adoption\.yaml  adds: .*; found waivers: 1; unlinked waivers: 1$'
+! exists design/adoption.yaml
+exec git status --porcelain
+! stdout .
+
+# Rehearsal writes the same waivers in its snapshot, using the source commit in both reasons.
+exec mrun 0 adopt --rehearse --out ../library-rehearsal
+stdout '^adopt: wrote [0-9]+ file\(s\), 2 waiver\(s\), [0-9]+ owed$'
+grep '^- invoke-failure-mode: 1$' ../library-rehearsal/rehearsal.md
+grep '^- unlinked: 1$' ../library-rehearsal/rehearsal.md
+! exists design/adoption.yaml
+exec mrun 0 adopt --write
+cmp design/adoption.yaml ../library-rehearsal/snapshot/design/adoption.yaml
+exec sh -ec 'h=$(git rev-parse HEAD | cut -c1-7); grep -F "  - {rule: invoke-failure-mode, id: \"invoke:hold_queue.sendNotice\", reason: \"found at adoption ($h)\"}" design/adoption.yaml; grep -F "  - {rule: unlinked, id: \"fm:risk-2\", reason: \"unlinked at adoption ($h)\"}" design/adoption.yaml'
+gitcommit 'adopt the library'
+exec mrun 0 check --stage xref-model-machine --stage xref-failure
+stdout '^  warn   waived: invoke-failure-mode: invoke:hold_queue\.sendNotice: .* \(found at adoption \([0-9a-f]{7}\)\)$'
+stdout '^  warn   waived: unlinked: fm:risk-2: .* \(unlinked at adoption \([0-9a-f]{7}\)\)$'
+exec mrun 0 check --stage ratchet --base main
+stdout '^  warn   ratchet: adopted since main: '
+stdout '^  warn   ratchet: waiver added since main: invoke-failure-mode invoke:hold_queue\.sendNotice \(found at adoption \([0-9a-f]{7}\)\)$'
+stdout '^  warn   ratchet: waiver added since main: unlinked fm:risk-2 \(unlinked at adoption \([0-9a-f]{7}\)\)$'
+
+# Later adoption leaves a new unlinked row and a new cross-reference error for the project.
+exec sh -ec 'printf "RISK-5 | low | The catalog is slow. | The desk waits.\n" >> docs/risks.md; printf "\ndependencies:\n  - {name: catalog, posture: real}\n" >> machinery.yaml'
+exec mrun 0 adopt
+! stdout 'found waivers:|unlinked waivers:'
+cp machinery.yaml ../later-config.yaml
+exec mrun 0 adopt --write
+cmp machinery.yaml ../later-config.yaml
+cmp design/adoption.yaml ../library-rehearsal/snapshot/design/adoption.yaml
+gitcommit 'add a new risk and dependency'
+exec mrun 1 check --stage xref-failure
+stdout '^  ERROR  dependency-failure-mode: dependency:catalog: '
+! stdout 'waived: .*fm:risk-5:'
+stdout '^checked: 5 failure modes, 2 linked, 2 unlinked, 1 subject-less, '
+cd ..
+
+# First adoption without a configuration.
+fixture brownfield depot
+fixture brownfield-design depot
+cd depot
+gitinit
+exec mrun 0 adopt --paths 'internal/**'
+stdout '^  machinery\.yaml  new config; found waivers: 1$'
+exec mrun 0 -C . adopt --rehearse --paths 'internal/**' --out ../depot-rehearsal
+stdout '^adopt: wrote [0-9]+ file\(s\), 1 waiver\(s\), [0-9]+ owed$'
+grep '^- action-event: 1$' ../depot-rehearsal/rehearsal.md
+exec mrun 0 adopt --paths 'internal/**' --write
+cmp machinery.yaml ../depot-rehearsal/snapshot/machinery.yaml
+exec sh -ec 'h=$(git rev-parse HEAD | cut -c1-7); grep -F "  - {rule: action-event, id: \"act:Shipment.create\", reason: \"found at adoption ($h)\"}" machinery.yaml'
+gitcommit 'adopt the depot'
+exec mrun 0 check
+stdout '^  warn   waived: action-event: act:Shipment\.create: .* \(found at adoption \([0-9a-f]{7}\)\)$'
+cd ..
+
+# A pre-existing waiver is kept, and an unknown system is still an error.
+fixture library covered
+cd covered
+rm design/owed.yaml design/risk.yaml
+exec sh -ec 'sed "/^  risk:/d" machinery.yaml > cfg.tmp; cat ../existing-waivers.yaml >> cfg.tmp; mv cfg.tmp machinery.yaml'
+exec sh -ec 'sed "/id: RISK-[24],/d" design/risk-links.yaml > links.tmp; printf "  - {id: RISK-4, subject: \"system:warehouse\", required: surface}\n" >> links.tmp; mv links.tmp design/risk-links.yaml'
+gitinit
+exec mrun 0 adopt --write
+! grep 'unknown-system|subject-resolves|invoke-failure-mode|fm:risk-2' design/adoption.yaml
+gitcommit 'adopt with inherited waivers'
+exec mrun 1 check --stage xref-failure
+stdout '^  ERROR  unknown-system: system:warehouse: .* \(no waiver covers an unknown system\)$'
+stdout -count=1 '^  warn   waived: invoke-failure-mode: invoke:hold_queue\.sendNotice: .* \(notice is optional\)$'
+stdout -count=1 '^  warn   waived: unlinked: fm:risk-2: .* \(notice risk is under review\)$'
+stdout '^failed: 1 finding\(s\)$'
+
+-- existing-waivers.yaml --
+waivers:
+  - {rule: invoke-failure-mode, id: "invoke:hold_queue.sendNotice", reason: "notice is optional"}
+  - {rule: unlinked, id: "fm:risk-2", reason: "notice risk is under review"}

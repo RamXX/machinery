@@ -24,7 +24,7 @@ const adoptionHead = "machinery adopt writes this file whole: what adoption adde
 	"A comment written here is lost the next time adopt writes the file: keep notes in machinery.yaml."
 
 // plan collects what adoption adds to the configuration (section 17.2, steps
-// 1, 4 and 5). It never touches the text of a file: view is the
+// 1 and 4 to 6). It never touches the text of a file: view is the
 // configuration as the files wrote it, decoded, with each addition made to it
 // as it is planned, and add holds the additions alone. A new project gets
 // them as its machinery.yaml; a project that has one gets them in
@@ -170,7 +170,7 @@ func (pl *plan) step1(existing bool, o Options, src Sources, backlogFound bool) 
 }
 
 // waive adds one waiver per entry, each with the reason (section 17.2, steps
-// 4 and 5), and notes how many. It never removes or rewrites a waiver.
+// 4 to 6), and notes how many. It never removes or rewrites a waiver.
 func (pl *plan) waive(ws []project.Waiver, reason, note string) {
 	for _, w := range ws {
 		pl.add.Waivers = append(pl.add.Waivers, project.Waiver{Rule: w.Rule, ID: w.ID, Reason: reason})

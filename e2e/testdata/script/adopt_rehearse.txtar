@@ -36,11 +36,11 @@ stderr '^usage: .*bare is not a git repository with a commit; adopt --rehearse r
 exec machinery -C proj adopt --rehearse --config shop.yaml --out out
 stdout '^out: /.*/out$'
 stdout '^project: proj at [0-9a-f]{7}$'
-stdout '^adopt: wrote 8 file\(s\), 0 waiver\(s\), 16 owed$'
-stdout '^check: machinery check: 9 passed, 1 failed, 0 not demonstrated, 6 not applicable$'
+stdout '^adopt: wrote 8 file\(s\), 1 waiver\(s\), 16 owed$'
+stdout '^check: machinery check: 10 passed, 0 failed, 0 not demonstrated, 6 not applicable$'
 stdout '^plan: 3 stories, 1 edge\(s\)$'
 stdout '^wire evidence: 1 story for 14 claimed id\(s\), one per test file$'
-stdout '^blocks adoption: 1 stage\(s\): xref-model-machine$'
+stdout '^blocks adoption: nothing$'
 ! stdout 'fix in the project first'
 stdout '^rehearse: rehearsal.md, rehearsal.json$'
 ! stderr .
@@ -83,23 +83,22 @@ grep '^- no test names it: 1 \(fm 1\)$' out/rehearsal.md
 ! grep '^- planned: ' out/rehearsal.md
 grep -count=14 'reason: "claimed at adoption \([0-9a-f]{7}\)"' out/snapshot/design/owed.yaml
 ! grep 'unproven at adoption' out/snapshot/design/owed.yaml
-grep '^`machinery check: 9 passed, 1 failed, 0 not demonstrated, 6 not applicable`$' out/rehearsal.md
+grep '^`machinery check: 10 passed, 0 failed, 0 not demonstrated, 6 not applicable`$' out/rehearsal.md
 grep '^\| intake \| not applicable: a rehearsal never reads the backlog \|$' out/rehearsal.md
 grep '^- wire evidence: 1 story for 14 claimed id\(s\), one per test file$' out/rehearsal.md
 grep '^\| tc \| routine \| 1 \|$' out/rehearsal.md
 grep '^\| fm \| routine \| 1 \|$' out/rehearsal.md
 grep '^\| wire \| routine \| 1 \|$' out/rehearsal.md
-grep '^### xref-model-machine: failed: 1 finding\(s\)$' out/rehearsal.md
-grep '^- ERROR  action-event: act:Order.place: no on event place in machine order' out/rehearsal.md
-grep '^  - waivable: - \{rule: action-event, id: "act:Order.place", reason: "found at adoption \([0-9a-f]{7}\)"\}$' out/rehearsal.md
+grep '^Nothing: every stage passed or was not applicable.$' out/rehearsal.md
+grep '^- action-event: 1$' out/rehearsal.md
+grep '^  warn   waived: action-event: act:Order\.place: no on event place in machine order' out/stages/check.txt
 ! grep '^## Fix in the project first' out/rehearsal.md
 ! grep 'Order.place' out/snapshot/machinery.yaml
-! grep 'Order.place' out/snapshot/design/adoption.yaml
+grep '^  - \{rule: action-event, id: "act:Order\.place", reason: "found at adoption \([0-9a-f]{7}\)"\}$' out/snapshot/design/adoption.yaml
 
-# every commit the rehearsal names is the project's HEAD, in a reason or a waivable line, never one
-# of the snapshot's own
-exec sh -c 'h=$(git -C proj rev-parse HEAD | cut -c1-7); grep -c "claimed at adoption ($h)" out/snapshot/design/owed.yaml; grep -c "found at adoption ($h)" out/rehearsal.md out/rehearsal.json'
-stdout '^14\nout/rehearsal.md:1\nout/rehearsal.json:2$'
+# Every commit the rehearsal names is the project's HEAD, including the new waiver's reason.
+exec sh -c 'h=$(git -C proj rev-parse HEAD | cut -c1-7); grep -c "claimed at adoption ($h)" out/snapshot/design/owed.yaml; grep -c "found at adoption ($h)" out/snapshot/design/adoption.yaml'
+stdout '^14\n1$'
 exec sh -c 'for s in $(git -C out/snapshot log --format=%H | cut -c1-7); do grep -rl --exclude-dir=.git "$s" out; done; echo searched'
 stdout '^searched$'
 ! stdout 'out/'
@@ -107,8 +106,8 @@ stdout '^searched$'
 # rehearsal.json holds the same, keys sorted
 grep '^  "backlog": "backlog: bd, not read in a rehearsal",$' out/rehearsal.json
 grep '"config": "--config shop.yaml"' out/rehearsal.json
-grep '"result": "machinery check: 9 passed, 1 failed, 0 not demonstrated, 6 not applicable"' out/rehearsal.json
-grep '"waiver": "- \{rule: action-event, id: \\"act:Order.place\\", reason: \\"found at adoption \([0-9a-f]{7}\)\\"\}"' out/rehearsal.json
+grep '"result": "machinery check: 10 passed, 0 failed, 0 not demonstrated, 6 not applicable"' out/rehearsal.json
+grep '"waivers": \[\n    \{\n      "count": 1,\n      "rule": "action-event"' out/rehearsal.json
 grep '"by_kind": \{\n      "fm": 1,' out/rehearsal.json
 exec sh -c 'grep -o "^  \"[a-z_]*\"" out/rehearsal.json | tr -d " \"" | tr "\n" " "'
 stdout '^backlog backlog_gates baselines blocked blocks check config dirty files fix_first head notes outside_links owed plan project version waivers $'
@@ -144,6 +143,23 @@ exec sh -c 'printf "x\n" > proj/scratch.txt'
 exec machinery -C proj adopt --rehearse --config shop.yaml --out out4
 stdout '^dirty: 0 changed, 1 untracked file\(s\) are not rehearsed$'
 ! exists out4/snapshot/scratch.txt
+
+# A rehearsal of a later adoption still offers the waiver for a blocking error.
+cp shop.yaml proj/machinery.yaml
+exec sh -ec 'printf "\ntests:\n  baseline: design/tests-baseline.yaml\n" >> proj/machinery.yaml'
+cp out/snapshot/design/tests-baseline.yaml proj/design/tests-baseline.yaml
+cd proj
+gitcommit 'record an adopted project with an uncovered action'
+cd ..
+exec machinery -C proj adopt --rehearse --out later
+stdout '^adopt: wrote [0-9]+ file\(s\), 0 waiver\(s\), 16 owed$'
+stdout '^blocks adoption: 1 stage\(s\): xref-model-machine$'
+grep '^### xref-model-machine: failed: 1 finding\(s\)$' later/rehearsal.md
+grep '^- ERROR  action-event: act:Order\.place: no on event place in machine order' later/rehearsal.md
+grep '^  - waivable: - \{rule: action-event, id: "act:Order\.place", reason: "found at adoption \([0-9a-f]{7}\)"\}$' later/rehearsal.md
+grep '"waiver": "- \{rule: action-event, id: \\"act:Order\.place\\", reason: \\"found at adoption \([0-9a-f]{7}\)\\"\}"' later/rehearsal.json
+exec sh -ec 'h=$(git -C proj rev-parse HEAD | cut -c1-7); grep -c "found at adoption ($h)" later/rehearsal.md later/rehearsal.json'
+stdout '^later/rehearsal.md:1\nlater/rehearsal.json:2$'
 
 -- gitignore --
 .home/

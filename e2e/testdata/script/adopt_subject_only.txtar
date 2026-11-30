@@ -6,18 +6,19 @@ cp links.yaml proj/design/risk-links.yaml
 cd proj
 gitinit
 
-# rehearsed: adoption runs, owes the row and waives the failure state it does not cover yet
+# Rehearsal owes the row and waives both the unlinked row and the failure state it does not cover.
 exec machinery adopt --rehearse --out ../reh
-stdout '^adopt: wrote [0-9]+ file\(s\), 1 waiver\(s\), [0-9]+ owed$'
+stdout '^adopt: wrote [0-9]+ file\(s\), 2 waiver\(s\), [0-9]+ owed$'
 ! stdout 'blocked'
 ! stdout 'fix in the project first'
 grep -count=2 '^checked: .*, 1 name a subject and no required value' ../reh/stages/check.txt
 grep '^  - id: fm:risk-3$' ../reh/snapshot/design/owed.yaml
 grep '^  - \{rule: failure-state-mode, id: "state:loan\.Lost", reason: "unmodeled at adoption \([0-9a-f]{7}\)"\}$' ../reh/snapshot/design/adoption.yaml
+grep '^  - \{rule: unlinked, id: "fm:risk-3", reason: "unlinked at adoption \([0-9a-f]{7}\)"\}$' ../reh/snapshot/design/adoption.yaml
 
 # what the rehearsal writes names the commit of the project's HEAD, never one of the snapshot's own
-exec sh -c 'h=$(git rev-parse HEAD | cut -c1-7); grep -c "unmodeled at adoption ($h)" ../reh/snapshot/design/adoption.yaml; grep -c "at adoption ($h)" ../reh/snapshot/design/owed.yaml; grep -c "at adoption" ../reh/snapshot/design/owed.yaml'
-stdout '^1\n18\n18$'
+exec sh -c 'h=$(git rev-parse HEAD | cut -c1-7); grep -c "unmodeled at adoption ($h)" ../reh/snapshot/design/adoption.yaml; grep -c "unlinked at adoption ($h)" ../reh/snapshot/design/adoption.yaml; grep -c "at adoption ($h)" ../reh/snapshot/design/owed.yaml; grep -c "at adoption" ../reh/snapshot/design/owed.yaml'
+stdout '^1\n1\n18\n18$'
 exec sh -c 'for s in $(git -C ../reh/snapshot log --format=%H | cut -c1-7); do grep -rl --exclude-dir=.git "$s" ../reh; done; echo searched'
 stdout '^searched$'
 ! stdout 'reh/'
@@ -27,6 +28,7 @@ exec machinery adopt --write
 ! stdout 'blocked'
 grep '^  - id: fm:risk-3$' design/owed.yaml
 grep 'reason: "unmodeled at adoption \([0-9a-f]{7}\)"' design/adoption.yaml
+cmp design/adoption.yaml ../reh/snapshot/design/adoption.yaml
 exec git status --short machinery.yaml
 ! stdout .
 exists design/gen/obligations.json
@@ -35,13 +37,20 @@ gitcommit 'adopted'
 exec machinery lint --stage failure-modes
 stdout '^checked: 4 failure modes, 1 abuse cases, 4 imported, 2 linked, 1 unlinked, 1 name a subject and no required value, 1 subject-less$'
 stdout '^passed$'
-exec mrun 1 lint --stage xref-failure
+exec mrun 0 lint --stage xref-failure
 stdout '^checked: 4 failure modes, 2 linked, 1 unlinked, 1 name a subject and no required value, 1 subject-less, '
 # the failure state is named only by the row without a required value: the finding names the row
 # and where its value goes (section 6.6)
 stdout '^  warn   waived: failure-state-mode: state:loan\.Lost: failure mode risk-3 names this failure state and has no required value: add required to it in design/risk-links\.yaml \(unmodeled at adoption \([0-9a-f]{7}\)\)$'
 ! stdout 'no failure mode names this failure state'
+stdout '^  warn   waived: unlinked: fm:risk-3: .* \(unlinked at adoption \([0-9a-f]{7}\)\)$'
+stdout '^passed$'
+
+# The row still prevents a pass when its own waiver is removed.
+exec sh -ec 'grep -v "rule: unlinked" ../reh/snapshot/design/adoption.yaml > design/adoption.yaml'
+exec mrun 1 lint --stage xref-failure
 stdout '^not demonstrated: 1 of 4 failure modes name no subject; link each in design/risk-links\.yaml or declare it there with no_subject and a reason; 1 of them name a subject and no required value: add required to each$'
+cp ../reh/snapshot/design/adoption.yaml design/adoption.yaml
 
 # the story of the row, in the plan the rehearsal wrote, says what is observed and shows no empty
 # required value (section 15.2)

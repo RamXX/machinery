@@ -421,15 +421,11 @@ func (r *rehearsal) onlyLeft(s *report.Stage) bool {
 // disposition says what to do about a blocking finding: fix it in the
 // project, or the waiver a cross-reference rule takes (offered, never written).
 func disposition(stage string, f report.Finding, sha string) (string, string) {
-	if f.Sev != report.Error {
-		return "", ""
-	}
-	if fixFirstStages[stage] {
+	if f.Sev == report.Error && fixFirstStages[stage] {
 		return "fix in the project first", ""
 	}
-	parts := strings.SplitN(f.Msg, ": ", 3)
-	if len(parts) == 3 && project.WaivableRules[parts[0]] {
-		waiver := fmt.Sprintf("- {rule: %s, id: %q, reason: \"found at adoption (%s)\"}", parts[0], parts[1], sha)
+	if w, ok := stages.FindingWaiver(f); ok {
+		waiver := fmt.Sprintf("- {rule: %s, id: %q, reason: \"found at adoption (%s)\"}", w.Rule, w.ID, sha)
 		return "waivable: " + waiver, waiver
 	}
 	return "", ""
