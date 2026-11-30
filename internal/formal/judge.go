@@ -320,16 +320,20 @@ func (j *Judgement) Stage() *report.Stage {
 		return s.NotApplicable("no formal model and no critical area")
 	}
 	if len(j.Specs) == 0 && j.ND == "" {
-		blocking, owedAreas := 0, 0
+		blocking := 0
+		owedAreas := map[string]struct{}{}
 		for _, f := range j.Findings {
 			if f.Sev != report.Warn {
 				blocking++
 			} else if f.Area != "" {
-				owedAreas++
+				owedAreas[f.Area] = struct{}{}
 			}
 		}
 		if blocking == 0 {
-			return s.NotApplicable(fmt.Sprintf("no formal model yet: %d critical area(s) owed", owedAreas))
+			if len(owedAreas) == 1 {
+				return s.NotApplicable("no formal model yet: 1 critical area owed")
+			}
+			return s.NotApplicable(fmt.Sprintf("no formal model yet: %d critical areas owed", len(owedAreas)))
 		}
 	}
 	s.Count(len(j.Specs), "specs").Count(j.Runs, "runs").Count(j.Reach, "reach predicates").Count(j.Mutations, "mutations").Count(j.Assumptions, "assumptions")

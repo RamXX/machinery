@@ -6028,9 +6028,12 @@ Stage `formal` applies when the formal directory holds a manifest or the risk fi
 or vital area, and in a project without `design.risk` when the design has a tier candidate
 (section 23.5). Otherwise it is `not applicable: no formal model and no critical area`, or, when the
 risk file states that no area is tiered (section 23),
-`not applicable: <risk file> states that no area is tiered: <reason>`. With no manifest at all and every such area owed it is
-`not applicable: no formal model yet: <n> critical area(s) owed` (vital areas counted among them). It reads the manifests, the results, the baseline, the risk file and git history, and runs
-no tool:
+`not applicable: <risk file> states that no area is tiered: <reason>`. With no manifest and every
+critical or vital area's `fv:<area>` obligation owed, it is
+`not applicable: no formal model yet: <n> critical areas owed`, or
+`not applicable: no formal model yet: 1 critical area owed` for one area. Each critical or vital
+area counts once regardless of how many questions it lists. The stage reads the manifests, the
+results, the baseline, the risk file and git history, and runs no tool:
 
 - manifest errors; skeleton drift (as `formal gen --check`);
 - `not demonstrated: no result for <spec>; run machinery formal check` when a result file is

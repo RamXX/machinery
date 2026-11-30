@@ -1,0 +1,118 @@
+# Two critical areas owe three questions between them, with no formal model.
+exec machinery gen
+gitinit
+exec mrun 0 check --stage formal
+stdout -count=1 '^not applicable: no formal model yet: 2 critical areas owed$'
+cmp stderr empty.txt
+
+# The complete check output matches the pre-fix output with the formal outcome replaced.
+env AREA_COUNT=2 AREA_LABEL=areas
+exec mrun 0 check
+cmpenv stdout check.want
+cmp stderr empty.txt
+
+# One critical area owes one question, also with no formal model.
+cp one-risk.yaml design/risk.yaml
+cp one-owed.yaml design/owed.yaml
+exec machinery gen
+gitcommit 'keep one area and question'
+exec mrun 0 check --stage formal
+stdout -count=1 '^not applicable: no formal model yet: 1 critical area owed$'
+cmp stderr empty.txt
+
+env AREA_COUNT=1 AREA_LABEL=area
+exec mrun 0 check
+cmpenv stdout check.want
+cmp stderr empty.txt
+
+-- machinery.yaml --
+version: 2
+design:
+  failure_modes: design/failure-modes.yaml
+  risk: design/risk.yaml
+systems:
+  - name: archive
+-- design/failure-modes.yaml --
+version: 1
+failure_modes:
+  - id: archive-unavailable
+    subject: system:archive
+    failure: "The archive cannot accept new records."
+    required: surface
+    behavior: "The import reports the archive error."
+-- design/risk.yaml --
+version: 1
+areas:
+  - name: archive-write
+    tier: critical
+    why: "Concurrent writes can overwrite archived records."
+    ids: ["fm:archive-unavailable"]
+    questions: [concurrency, ordering]
+  - name: archive-recovery
+    tier: critical
+    why: "A restart can lose records that were waiting to be written."
+    ids: ["fm:archive-unavailable"]
+    questions: [recovery]
+-- design/owed.yaml --
+version: 1
+owed:
+  - id: fm:archive-unavailable
+    reason: "the archive failure is not tested yet"
+  - id: fv:archive-write
+    reason: "the archive write model is not written yet"
+  - id: fv:archive-recovery
+    reason: "the archive recovery model is not written yet"
+-- one-risk.yaml --
+version: 1
+areas:
+  - name: archive-write
+    tier: critical
+    why: "Concurrent writes can overwrite archived records."
+    ids: ["fm:archive-unavailable"]
+    questions: [ordering]
+-- one-owed.yaml --
+version: 1
+owed:
+  - id: fm:archive-unavailable
+    reason: "the archive failure is not tested yet"
+  - id: fv:archive-write
+    reason: "the archive write model is not written yet"
+-- check.want --
+== model ==
+not applicable: no design.models configured
+== machines ==
+not applicable: no design.machines configured
+== failure-modes ==
+checked: 1 failure modes, 0 abuse cases
+passed
+== risk ==
+checked: $AREA_COUNT areas, 0 consequential ids, 1 critical ids
+passed
+== xref-model-machine ==
+not applicable: no design.machines configured
+== xref-contract ==
+not applicable: no contracts configured
+== xref-failure ==
+checked: 1 failure modes, 0 invokes, 0 dependencies, 0 tiered actions, 0 failure states, 0 failure events
+passed
+== xstate ==
+not applicable: tools.xstate is not enabled
+== gen-drift ==
+checked: 1 generated files
+passed
+== formal ==
+not applicable: no formal model yet: $AREA_COUNT critical $AREA_LABEL owed
+== checkers ==
+not applicable: no checkers and no design.facts configured
+== arch ==
+not applicable: no constraints configured
+== tests ==
+not applicable: no tests or trace.tests configured
+== trace ==
+not applicable: no trace configured
+== contract ==
+not applicable: no wave is frozen
+== intake ==
+not applicable: no backlog configured
+machinery check: 4 passed, 0 failed, 0 not demonstrated, 12 not applicable
+-- empty.txt --
