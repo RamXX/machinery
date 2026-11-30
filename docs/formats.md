@@ -6057,20 +6057,21 @@ the stage not demonstrated: a model under construction does not block unrelated 
 model; it has said nothing. With no manifest and at least one tier candidate (section 23.5), the
 stage is not demonstrated, with one finding that names the count, the first three candidates in
 the order in which section 23.5 lists them, each with its evidence (` and <k> more` when there are
-more), and the key to set:
+more), and the two remedies, each spelled out to the smallest file that satisfies it:
 
 ```
 == formal ==
 checked: 4 tier candidates
-  warn   no tier declared: 4 tier candidate(s): fm:risk-1 (failure mode of kind abuse), tc:LOAN-0a1b2c (transition requires Librarian), tc:LOAN-3d4e5f (transition requires Librarian) and 1 more; declare tiers with design.risk in machinery.yaml (docs/formats.md section 23)
-not demonstrated: no tier declared and the design has 4 tier candidate(s); declare tiers with design.risk in machinery.yaml (docs/formats.md section 23)
+  warn   no tier declared: 4 tier candidate(s): fm:risk-1 (failure mode of kind abuse), tc:LOAN-0a1b2c (transition requires Librarian), tc:LOAN-3d4e5f (transition requires Librarian) and 1 more; add design.risk: design/risk.yaml to machinery.yaml and write that file with version: 1 and the areas (docs/formats.md section 23), or with version: 1 and none: "<why no area is tiered>"
+not demonstrated: no tier declared and the design has 4 tier candidate(s); set design.risk in machinery.yaml, and in that file declare the areas or none: "<why no area is tiered>" (docs/formats.md section 23)
 ```
 
 Not demonstrated blocks (section 3.3): `machinery check` exits 1 and `machinery landing` stops at
-it. Set `design.risk` in `machinery.yaml` to the risk file. In that file, set `version: 1` and
-declare the areas or state that none is tiered with `none: "<why no area is tiered>"` (section 23).
-Without a candidate the stage stays `not applicable: no formal model and no critical area`. A project
-with a risk file, or with a manifest, is judged by the rules above whatever its candidates.
+it, until the project declares its areas or states that none is tiered. The outcome line does not
+point at `machinery assess`: assess reads the last commit and check reads the work tree, so a design
+not yet committed has candidates only check sees. It names the key to set and both ways to fill the
+risk file. Without a candidate the stage stays `not applicable: no formal model and no critical area`.
+A project with a risk file, or with a manifest, is judged by the rules above whatever its candidates.
 
 ### 16.10 Counterexamples and replay
 

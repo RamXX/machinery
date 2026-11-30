@@ -9,7 +9,7 @@ gitinit
 cd $WORK
 
 exec machinery -C proj assess --out out
-stdout '^tiers: not demonstrated: no tier declared and the design has 17 tier candidate\(s\); declare tiers with design\.risk in machinery\.yaml \(docs/formats\.md section 23\); checked: 17 tier candidates, 0 areas$'
+stdout '^tiers: not demonstrated: no tier declared and the design has 17 tier candidate\(s\); set design\.risk in machinery\.yaml, and in that file declare the areas or none: "<why no area is tiered>" \(docs/formats\.md section 23\); checked: 17 tier candidates, 0 areas$'
 cmp out/stages/tiers.txt want-tiers.txt
 grep '"vocabulary": \[\n +"access",\n +"audit",\n +"authentic",\n +"authoriz",\n +"balance",\n +"encrypt",\n +"erasure",\n +"key",\n +"ledger",\n +"payment",\n +"permission",\n +"retention",\n +"role",\n +"secret",\n +"signature",\n +"tenant",\n +"visib"\n +\]' out/report.json
 
@@ -72,5 +72,5 @@ tier candidates: 17
   inv:visible-to-owner  invariant visible-to-owner matches "visib"
 == tiers ==
 checked: 17 tier candidates, 0 areas
-  warn   no tier declared: 17 tier candidate(s): inv:access-checked (invariant access-checked matches "access"), inv:audit-kept (invariant audit-kept matches "audit"), inv:authenticated-first (invariant authenticated-first matches "authentic") and 14 more; declare tiers with design.risk in machinery.yaml (docs/formats.md section 23)
-not demonstrated: no tier declared and the design has 17 tier candidate(s); declare tiers with design.risk in machinery.yaml (docs/formats.md section 23)
+  warn   no tier declared: 17 tier candidate(s): inv:access-checked (invariant access-checked matches "access"), inv:audit-kept (invariant audit-kept matches "audit"), inv:authenticated-first (invariant authenticated-first matches "authentic") and 14 more; add design.risk: design/risk.yaml to machinery.yaml and write that file with version: 1 and the areas (docs/formats.md section 23), or with version: 1 and none: "<why no area is tiered>"
+not demonstrated: no tier declared and the design has 17 tier candidate(s); set design.risk in machinery.yaml, and in that file declare the areas or none: "<why no area is tiered>" (docs/formats.md section 23)

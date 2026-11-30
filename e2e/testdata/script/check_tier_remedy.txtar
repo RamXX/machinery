@@ -10,7 +10,7 @@ exec machinery gen
 gitinit
 
 exec mrun 1 check
-stdout '^  warn   no tier declared: 1 tier candidate\(s\): fm:ship-by-non-clerk \(failure mode of kind abuse\); declare tiers with design\.risk in machinery\.yaml \(docs/formats\.md section 23\)$'
+stdout '^  warn   no tier declared: 1 tier candidate\(s\): fm:ship-by-non-clerk \(failure mode of kind abuse\); add design\.risk: design/risk\.yaml to machinery\.yaml and write that file with version: 1 and the areas \(docs/formats\.md section 23\), or with version: 1 and none: "<why no area is tiered>"$'
 stdout '^machinery check: 10 passed, 0 failed, 1 not demonstrated, 5 not applicable$'
 
 # "add design.risk: design/risk.yaml to machinery.yaml": one line, nothing else

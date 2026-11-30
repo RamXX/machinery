@@ -12,7 +12,7 @@ exec sed '/^# machinery:verifies inv:/s/$/ inv:terminal-is-final/' e2e/orders.sh
 cp stdout e2e/orders.sh
 exec mrun 1 check --stage trace
 ! stdout 'unverified:'
-stdout 'unserved: act:Order\.cancel'
+stdout '^  ERROR  unserved: act:Order\.cancel; tag the serving code with machinery:serves \(docs/formats\.md section 8\)$'
 exec sed '/^\/\/ machinery:serves /s/$/ act:Order.cancel/' internal/domain/order.go
 cp stdout internal/domain/order.go
 exec mrun 0 check --stage trace
@@ -84,7 +84,7 @@ exec sed -f ../bind-order.sed design/machines/Payments.machine.json
 cp stdout design/machines/Payments.machine.json
 exec mrun 1 check --stage xref-model-machine
 ! stdout '^not demonstrated:'
-stdout 'ERROR  stale waiver: machine-binding order'
+stdout '^  ERROR  stale waiver: machine-binding order; remove the entry from waivers \(docs/formats\.md section 6\.7\)$'
 cp machinery.keep machinery.yaml
 exec mrun 0 check --stage xref-model-machine
 stdout '^passed$'
@@ -96,8 +96,8 @@ cd tiers
 gitinit
 exec sh -c 'cat ../abuse.yaml >> design/failure-modes.yaml'
 exec mrun 1 check --stage formal
-stdout '^  warn   no tier declared: 1 tier candidate\(s\): fm:ship-by-non-clerk \(failure mode of kind abuse\); declare tiers with design\.risk in machinery\.yaml \(docs/formats\.md section 23\)$'
-stdout '^not demonstrated: no tier declared and the design has 1 tier candidate\(s\); declare tiers with design\.risk in machinery\.yaml \(docs/formats\.md section 23\)$'
+stdout '^  warn   no tier declared: 1 tier candidate\(s\): fm:ship-by-non-clerk \(failure mode of kind abuse\); add design\.risk: design/risk\.yaml to machinery\.yaml and write that file with version: 1 and the areas \(docs/formats\.md section 23\), or with version: 1 and none: "<why no area is tiered>"$'
+stdout '^not demonstrated: no tier declared and the design has 1 tier candidate\(s\); set design\.risk in machinery\.yaml, and in that file declare the areas or none: "<why no area is tiered>" \(docs/formats\.md section 23\)$'
 cp stdout ../before-commit.txt
 gitcommit 'describe an abuse case'
 exec mrun 1 check --stage formal

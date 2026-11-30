@@ -60,7 +60,7 @@ cp stdout ../library-adopt.txt
 # Claim 2: formal is not demonstrated before the library declares its tiers.
 gitcommit 'adopt the library'
 exec sh ../gate.sh ../library-adopt.txt 1
-stdout '(?s)== formal ==\n[^=]*  warn   no tier declared: [^\n]+; declare tiers with design\.risk in machinery\.yaml \(docs/formats\.md section 23\)\nnot demonstrated: no tier declared and the design has [0-9]+ tier candidate\(s\); declare tiers with design\.risk in machinery\.yaml \(docs/formats\.md section 23\)$'
+stdout '(?s)== formal ==\n[^=]*  warn   no tier declared: [^\n]+; add design\.risk: design/risk\.yaml to machinery\.yaml and write that file with version: 1 and the areas \(docs/formats\.md section 23\), or with version: 1 and none: "<why no area is tiered>"\nnot demonstrated: no tier declared and the design has [0-9]+ tier candidate\(s\); set design\.risk in machinery\.yaml, and in that file declare the areas or none: "<why no area is tiered>" \(docs/formats\.md section 23\)$'
 stdout '^machinery check: [0-9]+ passed, 0 failed, 1 not demonstrated, [0-9]+ not applicable$'
 
 # Claim 3: record the tier decision and gate the adoption against main.

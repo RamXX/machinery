@@ -13,7 +13,7 @@ stdout '^not applicable: no formal model and no critical area$'
 exec cat design/failure-modes.yaml abuse.yaml
 cp stdout design/failure-modes.yaml
 exec mrun 1 check --stage formal
-stdout '^== formal ==\nchecked: 1 tier candidates\n  warn   no tier declared: 1 tier candidate\(s\): fm:ship-by-non-clerk \(failure mode of kind abuse\); declare tiers with design\.risk in machinery\.yaml \(docs/formats\.md section 23\)\nnot demonstrated: no tier declared and the design has 1 tier candidate\(s\); declare tiers with design\.risk in machinery\.yaml \(docs/formats\.md section 23\)$'
+stdout '^== formal ==\nchecked: 1 tier candidates\n  warn   no tier declared: 1 tier candidate\(s\): fm:ship-by-non-clerk \(failure mode of kind abuse\); add design\.risk: design/risk\.yaml to machinery\.yaml and write that file with version: 1 and the areas \(docs/formats\.md section 23\), or with version: 1 and none: "<why no area is tiered>"\nnot demonstrated: no tier declared and the design has 1 tier candidate\(s\); set design\.risk in machinery\.yaml, and in that file declare the areas or none: "<why no area is tiered>" \(docs/formats\.md section 23\)$'
 stdout '^machinery check: 0 passed, 0 failed, 1 not demonstrated, 0 not applicable$'
 exec machinery checks
 stdout '^formal +applicable$'
@@ -33,8 +33,8 @@ fixture vault vault
 cd vault
 exec mrun 1 check --stage formal
 stdout '^checked: 12 tier candidates$'
-stdout '^  warn   no tier declared: 12 tier candidate\(s\): act:Admin\.revoke \(entity Admin matches "role" through its supertype Role\), act:AuditEntry\.append \(entity AuditEntry matches "audit"\), act:Document\.grantAccess \(action grantAccess matches "access"\) and 9 more; declare tiers with design\.risk in machinery\.yaml \(docs/formats\.md section 23\)$'
-stdout '^not demonstrated: no tier declared and the design has 12 tier candidate\(s\); declare tiers with design\.risk in machinery\.yaml \(docs/formats\.md section 23\)$'
+stdout '^  warn   no tier declared: 12 tier candidate\(s\): act:Admin\.revoke \(entity Admin matches "role" through its supertype Role\), act:AuditEntry\.append \(entity AuditEntry matches "audit"\), act:Document\.grantAccess \(action grantAccess matches "access"\) and 9 more; add design\.risk: design/risk\.yaml to machinery\.yaml and write that file with version: 1 and the areas \(docs/formats\.md section 23\), or with version: 1 and none: "<why no area is tiered>"$'
+stdout '^not demonstrated: no tier declared and the design has 12 tier candidate\(s\); set design\.risk in machinery\.yaml, and in that file declare the areas or none: "<why no area is tiered>" \(docs/formats\.md section 23\)$'
 
 -- abuse.yaml --
   - id: ship-by-non-clerk

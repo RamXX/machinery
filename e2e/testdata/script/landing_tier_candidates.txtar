@@ -12,8 +12,8 @@ gitinit
 exec git branch base
 
 exec mrun 1 landing --base base -- sh e2e/orders.sh
-stdout '^== formal ==\nchecked: 1 tier candidates\n  warn   no tier declared: 1 tier candidate\(s\): fm:ship-by-non-clerk \(failure mode of kind abuse\); declare tiers with design\.risk in machinery\.yaml \(docs/formats\.md section 23\)$'
-stdout '^not demonstrated: no tier declared and the design has 1 tier candidate\(s\); declare tiers with design\.risk in machinery\.yaml \(docs/formats\.md section 23\)$'
+stdout '^== formal ==\nchecked: 1 tier candidates\n  warn   no tier declared: 1 tier candidate\(s\): fm:ship-by-non-clerk \(failure mode of kind abuse\); add design\.risk: design/risk\.yaml to machinery\.yaml and write that file with version: 1 and the areas \(docs/formats\.md section 23\), or with version: 1 and none: "<why no area is tiered>"$'
+stdout '^not demonstrated: no tier declared and the design has 1 tier candidate\(s\); set design\.risk in machinery\.yaml, and in that file declare the areas or none: "<why no area is tiered>" \(docs/formats\.md section 23\)$'
 stdout '^machinery check: 11 passed, 0 failed, 1 not demonstrated, 5 not applicable$'
 ! stdout '== verify =='
 stdout '^landing: failed at [0-9a-f]{7} \(attempt 1, fix-forward 0 of 2\)$'
