@@ -72,8 +72,8 @@ func unreadable(file string, err error) error {
 	return fmt.Errorf("%s: cannot be read (%s): its markers cannot be seen; make the file readable", file, why)
 }
 
-// TestFiles lists the files that may carry verifies tags: matched by
-// trace.tests, even when outside scope.
+// TestFiles lists the files to scan for verifies tags: matched by trace.tests,
+// even when outside scope.
 func TestFiles(p *project.Project) ([]string, error) {
 	if p.Cfg.Trace == nil {
 		return nil, nil
@@ -81,12 +81,18 @@ func TestFiles(p *project.Project) ([]string, error) {
 	return p.Glob(p.Cfg.Trace.Tests)
 }
 
-// Scan reads the tags of the given files. A file is read for serves tags when
-// trace.code matches it inside scope, and for verifies tags when trace.tests
-// matches it. The result is sorted by file, then line.
+// Scan reads serves tags under trace.code inside scope and verifies tags under
+// both trace.tests and the e2e roots. The result is sorted by file, then line.
 func Scan(p *project.Project, files []string) ([]Tag, error) {
+	found, _, err := ScanWithOutsideE2E(p, files)
+	return found, err
+}
+
+// ScanWithOutsideE2E also returns verifies tags outside the e2e roots so
+// stage trace can report them without counting them as claims.
+func ScanWithOutsideE2E(p *project.Project, files []string) ([]Tag, []Tag, error) {
 	if p.Cfg.Trace == nil {
-		return nil, nil
+		return nil, nil, nil
 	}
 	mk := p.Cfg.Trace.Markers
 	if mk == nil {
@@ -106,7 +112,7 @@ func Scan(p *project.Project, files []string) ([]Tag, error) {
 		}
 		data, err := p.Read(f)
 		if err != nil {
-			return nil, unreadable(f, err)
+			return nil, nil, unreadable(f, err)
 		}
 		lists := map[string]bool{} // the marker lists that go on to the next line, by kind
 		scen := append(append([]string{}, mk.Scenarios...), mk.ScenariosExact...)
@@ -161,7 +167,17 @@ func Scan(p *project.Project, files []string) ([]Tag, error) {
 		}
 		return res[i].Line < res[j].Line
 	})
-	return res, nil
+	roots := p.TestRoots()
+	found := res[:0]
+	var outside []Tag
+	for _, t := range res {
+		if t.Kind == Verifies && !project.Match(roots, t.File) {
+			outside = append(outside, t)
+		} else {
+			found = append(found, t)
+		}
+	}
+	return found, outside, nil
 }
 
 // parse returns the id tokens after the keyword, stopping at the first token

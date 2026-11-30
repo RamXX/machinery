@@ -92,7 +92,7 @@ func trace(ctx *Context) (*report.Stage, []NonAction, []string, []string) {
 		linkPaths = append(linkPaths, l.Path)
 		s.Errorf("trace: %s is a symbolic link; markers behind it are not read: replace it with the files, or leave it out of %s", l.Path, strings.Join(l.Lists, " and "))
 	}
-	found, err := tags.Scan(p, append(append([]string{}, code...), tests...))
+	found, outside, err := tags.ScanWithOutsideE2E(p, append(append([]string{}, code...), tests...))
 	if err != nil {
 		cannot("cannot read tags: %v", err)
 	}
@@ -120,8 +120,11 @@ func trace(ctx *Context) (*report.Stage, []NonAction, []string, []string) {
 	nonAction, warned, nonActionTags := map[string]bool{}, map[string]bool{}, map[string]bool{}
 	var nonActions []NonAction
 	claimedHeld := map[string]bool{}
+	claimedOutside := map[[2]string]bool{}
 	proofs := d.ProofIDs()
-	for _, t := range found {
+	// Resolve excluded tags too so trace can name the ids they try to claim.
+	for i, t := range append(found, outside...) {
+		outsideE2E := i >= len(found)
 		for _, tok := range t.IDs {
 			if !t.Scenario && strings.HasPrefix(tok, "pf:") {
 				// a proof obligation is matched against the proof obligations alone (section 8)
@@ -159,6 +162,13 @@ func trace(ctx *Context) (*report.Stage, []NonAction, []string, []string) {
 						} else {
 							s.Errorf("retired: %s is claimed by %s; remove the claim, or un-retire it", id, t.File)
 						}
+					}
+					continue
+				}
+				if outsideE2E {
+					if key := [2]string{t.File, id}; !claimedOutside[key] {
+						claimedOutside[key] = true
+						s.Errorf("outside-e2e: %s claims %s; a claim counts only from a file under the e2e roots (tests.e2e): move the test there or remove the tag (docs/formats.md section 9.4)", t.File, id)
 					}
 					continue
 				}

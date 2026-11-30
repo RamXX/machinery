@@ -1,0 +1,64 @@
+# A baselined unit test can run, but its marker cannot claim an obligation.
+fixture shop
+fixture shop-gotests
+rm e2e/suite/email_test.go
+cp email_unit_test.go.in internal/domain/email_unit_test.go
+exec sh -c 'sed "s|^  tests: .*|  tests: [\"e2e/**\", \"internal/**/*_test.go\"]|" machinery.yaml > trace-config.yaml && cat adapter.yaml >> trace-config.yaml && cat trace-config.yaml tests.yaml > machinery.yaml'
+exec machinery tests --write-baseline
+exec machinery gen
+gitinit
+
+exec mrun 0 check --stage tests
+stdout '^  warn   baselined: unit-test: internal/domain/email_unit_test\.go$'
+
+exec mrun 1 check --stage trace
+stdout '^  ERROR  outside-e2e: internal/domain/email_unit_test\.go claims inv:customer-email-unique; a claim counts only from a file under the e2e roots \(tests\.e2e\): move the test there or remove the tag \(docs/formats\.md section 9\.4\)$'
+stdout '^  ERROR  unverified: inv:customer-email-unique; tag a test with machinery:verifies \(docs/formats\.md section 8\)$'
+
+exec mrun 0 run --adapter go-test-json -- go test ./internal/domain
+stderr '^machinery run: adapter go-test-json: 1 package\(s\), 1 test function\(s\) with a verdict: 1 passed, 0 failed, 0 skipped$'
+stderr '^machinery run: adapter: receipts written: 0 pass, 0 fail, 0 skip$'
+exec sh -c 'cat .machinery/receipts/*.jsonl'
+! stdout '^.*inv:customer-email-unique.*$'
+
+exec mrun 1 verify
+stdout '^  ERROR  unproven: inv:customer-email-unique$'
+stdout '^checked: 16 obligations, 0 proven, 0 partial, 2 owed, 0 receipts$'
+
+# Without a tests block, trace.tests supplies the e2e roots.
+cp trace-config.yaml machinery.yaml
+exec mrun 0 check --stage trace
+! stdout '^  ERROR  outside-e2e: .*$'
+stdout '^passed$'
+
+# Repeated claims and matching prefixes produce a single finding per file and id.
+exec sh -c 'cat tests.yaml >> machinery.yaml && cat repeated-claims.txt >> internal/domain/email_unit_test.go'
+exec mrun 1 check --stage trace
+stdout -count=1 '^  ERROR  outside-e2e: internal/domain/email_unit_test\.go claims inv:customer-email-unique; a claim counts only from a file under the e2e roots \(tests\.e2e\): move the test there or remove the tag \(docs/formats\.md section 9\.4\)$'
+
+# An e2e claimant can prove the id by itself, even with the unit test present.
+fixture shop-gotests
+gitcommit 'Restore the e2e email claimant'
+exec mrun 0 run --adapter go-test-json -- go test -run '^TestEmailUnique(Unit)?$' ./internal/domain ./e2e/suite
+stderr '^machinery run: adapter: receipts written: 1 pass, 0 fail, 0 skip$'
+exec mrun 1 verify
+! stdout '^  ERROR  (unproven|partly run): inv:customer-email-unique([ :].*)?$'
+stdout '^checked: 16 obligations, 1 proven, 1 by adapter at function granularity, 0 partial, 2 owed, 1 receipts$'
+
+-- email_unit_test.go.in --
+package domain
+
+import "testing"
+
+// machinery:verifies inv:customer-email-unique
+func TestEmailUniqueUnit(t *testing.T) {}
+-- adapter.yaml --
+evidence:
+  adapter: {}
+-- tests.yaml --
+tests:
+  e2e: ["e2e/**"]
+  baseline: design/tests-baseline.yaml
+-- repeated-claims.txt --
+
+// machinery:verifies inv:customer-email-unique inv:customer-*

@@ -117,7 +117,7 @@ systems:                        # optional: the system as a whole and its named 
     about: "how the shop is built and released"   # optional
 trace:                          # optional
   code: ["internal/**/*.go"]    # files that may carry machinery:serves tags; default: scope
-  tests: ["e2e/**"]             # files that may carry machinery:verifies tags
+  tests: ["e2e/**"]             # files scanned for machinery:verifies tags (section 8)
   markers:                      # optional: the project's own markers, literal prefixes (section 8.1)
     serves: ["Implements:"]
     verifies: ["Checks:", "Proves:"]
@@ -1884,8 +1884,9 @@ machinery:verifies tc:ORDE-*
   the first token that does not.
 - A token may end with `*` and then matches every id with that prefix (`tc:ORDE-*`).
 - `machinery:serves` is read from files matched by `trace.code`. `machinery:verifies` is read
-  from files matched by `trace.tests`. A file both match is read once, so a finding in it is
-  reported once.
+  from files matched by `trace.tests` and counts only under the e2e roots (`tests.e2e`, or
+  `trace.tests` by default, including when there is no `tests` block). A file both match is
+  read once, so a finding in it is reported once.
 - Only regular files are read. A symbolic link, to a file or to a directory, is never followed to
   read: the markers behind it are not read by stage `trace`, by the claimants of section 10.3 or
   by any other command ("Symbolic links", below).
@@ -1895,6 +1896,7 @@ Stage `trace` rules:
 | Rule | Check |
 |---|---|
 | `unknown-id` | Every tagged id exists in the design; every `*` prefix matches at least one id. |
+| `outside-e2e` | A test claim outside the e2e roots does not count. For each file and resolved id it could otherwise claim, including ids matched by a `*` prefix: `ERROR  outside-e2e: <file> claims <id>; a claim counts only from a file under the e2e roots (tests.e2e): move the test there or remove the tag (docs/formats.md section 9.4)`. |
 | `unserved` | Every `act` id has at least one `machinery:serves`, or is listed in `owed.yaml`. Otherwise: `ERROR  unserved: <id>; tag the serving code with machinery:serves (docs/formats.md section 8)`. |
 | `unverified` | Every obligation of kind `inv`, `sc`, `tc`, `fm`, `cx` and `ck` has at least one `machinery:verifies`, or is listed in `owed.yaml`. Otherwise: `ERROR  unverified: <id>; tag a test with machinery:verifies (docs/formats.md section 8)`. `fv` ids are proven by the formal stage and are not claimed by tests. |
 | `proposed` | No tag or marker names a proposed id (section 4.1): `ERROR  proposed: <id> is claimed by <file>; commit it first`, once per id and file. |
@@ -2001,7 +2003,8 @@ tags are read: stage `trace`, `machinery affected` (section 12.1) and the served
   claims nothing and is no finding. The longest marker of both lists decides a line, with its own
   mode.
 
-The rules of stage `trace` do not change.
+The rules of stage `trace` apply to these markers as they do to `machinery:serves` and
+`machinery:verifies`.
 
 ## 9. Architecture constraints
 
@@ -2092,6 +2095,10 @@ pattern:
 |---|---|
 | `unit-test` | A test file must be under one of the e2e roots (`tests.e2e`). Anywhere else it is a unit test: `ERROR  unit-test: <file>`. |
 | `test-double` | A test file under the e2e roots must not contain a test-double marker: `ERROR  test-double: <file>: <marker>`. |
+
+A test claim outside the e2e roots is a finding of stage `trace` (section 8), even when its
+file is baselined. It does not satisfy `unverified`, supply a claimant or earn an adapter
+receipt (section 10.3). The check applies to tags and markers, regardless of the file's name.
 
 Default test-file patterns: `**/*_test.go`, `**/*.{test,spec}.{js,jsx,ts,tsx,mjs,cjs}`,
 `**/test_*.py`, `**/*_test.py`, `**/*_test.exs`, `**/*_test.rs`. Default markers (plain
@@ -2490,10 +2497,10 @@ was there.
 2. a base name that exactly one file matched by `trace.tests` has (`orders.sh`,
    `order_test.go::TestOrder`).
 
-That file must statically claim the receipt's id: by a `machinery:verifies` tag, a `verifies`
-marker or a `scenarios` marker, read and resolved exactly as stage `trace` reads them (sections
-8 and 8.1), `*` patterns included. Nothing else is tried: the text of the test files is not
-searched for the test's name. Otherwise the finding is
+That file must be under the e2e roots and statically claim the receipt's id by a
+`machinery:verifies` tag, a `verifies` marker or a `scenarios` marker, read and resolved exactly
+as stage `trace` reads them (sections 8 and 8.1), `*` patterns included. Nothing else is tried:
+the text of the test files is not searched for the test's name. Otherwise the finding is
 `ERROR  receipt: <id>: <test> does not claim it; <what to do>`, once per id and test, where
 `<what to do>` is one of:
 
@@ -2559,6 +2566,8 @@ Two things differ. machinery reads the event stream of `go test -json` from the 
 standard output, and after the command has exited it writes receipts itself, before the end
 line. A test that appends receipts of its own to `MACHINERY_RECEIPTS` during such a run keeps
 doing so, and both kinds are in the file.
+The adapter writes receipts only for claims under the e2e roots (sections 8 and 9.4). A
+test that emits a receipt supplies the `test` name (section 10.2).
 
 **What the adapter defends against, and what it does not.** Adapter evidence is exactly as
 trustworthy as the project's test code and the command that ran it, the same as a receipt a test
@@ -3288,9 +3297,9 @@ claimant (below) holds for it.
 one of them once adapter evidence is used for it.
 
 *Who the claimants are.* The claimants of an id are derived from the claims of section 8 and
-from nothing else: every regular file under `trace.tests` that carries a tag or a marker for the id,
-read and resolved exactly as stage `trace` reads them (sections 8 and 8.1), holds a claimant of
-the id, whatever the file is called and whatever language it is written in. A symbolic link is
+from nothing else: every regular file under both `trace.tests` and the e2e roots that carries a
+tag or a marker for the id, read and resolved exactly as stage `trace` reads them (sections 8
+and 8.1), holds a claimant of the id, whatever its name or language. A symbolic link is
 no file here: it is not read, holds no claimant and is a finding of stage `trace` (section 8,
 "Symbolic links"), so a verdict of a test that the runner built through a link is a verdict in no
 file under `trace.tests`.
