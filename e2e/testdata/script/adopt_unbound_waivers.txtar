@@ -32,7 +32,7 @@ gitcommit adopted
 # binding the machine makes its waiver stale, and adopt never removes one
 cp courier-bound.json design/machines/CourierRun.machine.json
 exec mrun 1 check --stage xref-model-machine
-stdout '^  ERROR  stale waiver: machine-binding courierRun$'
+stdout '^  ERROR  stale waiver: machine-binding courierRun; remove the entry from waivers \(docs/formats\.md section 6\.7\)$'
 exec machinery adopt --paths 'internal/shipping/**' --write
 grep 'id: "courierRun"' machinery.yaml
 cp courier.json design/machines/CourierRun.machine.json
@@ -62,7 +62,7 @@ stdout '^  machinery.yaml  new config; unbound waivers: 3$'
 exec machinery adopt --paths 'internal/shipping/**' --write
 exec mrun 1 check --stage xref-model-machine
 stdout '^  warn   waived: entity-machine: entity:Shipment: '
-stdout '^not demonstrated: no machine is bound to a model entity$'
+stdout '^not demonstrated: no machine is bound to a model entity; bind a lifecycle machine to a model entity \(docs/formats\.md section 6\.4\)$'
 cd ..
 
 -- depot-model.yaml --

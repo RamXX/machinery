@@ -24,7 +24,7 @@ stdout '^passed$'
 cp customer.json design/machines/Customer.machine.json
 exec mrun 1 lint --stage xref-model-machine
 stdout '^checked: 3 machines, 2 lifecycle machines, 1 operational machines, 5 domain states, 4 events, 3 actions, 2 entities with actions$'
-stdout '^  ERROR  stale waiver: entity-machine entity:Customer$'
+stdout '^  ERROR  stale waiver: entity-machine entity:Customer; remove the entry from waivers \(docs/formats\.md section 6\.7\)$'
 stdout '^failed: 1 finding\(s\)$'
 cp base.yaml machinery.yaml
 exec machinery lint --stage xref-model-machine

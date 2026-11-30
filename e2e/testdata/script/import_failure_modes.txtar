@@ -27,8 +27,8 @@ grep '"title": "A shipment notice is sent twice \| or not at all."' design/gen/o
 
 # an unlinked row is owed and traced like any failure mode
 exec mrun 1 trace
-stdout 'ERROR  unverified: fm:risk-1'
-stdout 'ERROR  unverified: fm:risk-3'
+stdout 'ERROR  unverified: fm:risk-1; tag a test with machinery:verifies \(docs/formats\.md section 8\)'
+stdout 'ERROR  unverified: fm:risk-3; tag a test with machinery:verifies \(docs/formats\.md section 8\)'
 exec sh -c 'echo "# machinery:verifies fm:risk-1 fm:risk-2 fm:risk-3 fm:risk-4" >> e2e/orders.sh'
 exec machinery trace
 stdout 'checked: 2 code files, 1 test files, 4 act ids, 19 obligations'

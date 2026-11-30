@@ -90,7 +90,7 @@ stdout '^not demonstrated: 1 of 2 failure modes name no subject; link each in de
 cp links-all-declared.yaml design/links.yaml
 exec mrun 1 lint --stage xref-failure
 stdout '^checked: 2 failure modes, 0 linked, 0 unlinked, 2 subject-less, 0 invokes, '
-stdout '^not demonstrated: no failure mode names a subject$'
+stdout '^not demonstrated: no failure mode names a subject; link a failure mode to a subject \(docs/formats\.md section 6\.6\)$'
 
 # a linked row whose subject names nothing is a finding: the stage fails
 cp links-bad.yaml design/links.yaml

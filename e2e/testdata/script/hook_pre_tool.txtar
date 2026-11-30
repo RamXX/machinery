@@ -51,7 +51,7 @@ cp proj/design/owed.yaml owed-saved.yaml
 exec sh -c 'printf "  - id: tc:ORDE-e6d28f\n    reason: \"later\"\n" >> proj/design/owed.yaml'
 stdin commit.json
 exec machinery hook pre-tool
-stdout '\\nratchet: ERROR  ratchet: tc:ORDE-e6d28f was proven at main and is owed now'
+stdout '\\nratchet: ERROR  ratchet: tc:ORDE-e6d28f was proven at main and is owed now; remove the entry from the owed file \(docs/formats\.md section 11\.1\)'
 cp owed-saved.yaml proj/design/owed.yaml
 
 # the first 40 findings and a count of the rest

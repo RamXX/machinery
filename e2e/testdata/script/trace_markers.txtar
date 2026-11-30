@@ -12,13 +12,13 @@ stdout '^passed$'
 # a list stops at a line that does not end with a comma: act:Order.cancel needs its own marker
 cp order-nocancel.go.in internal/domain/order.go
 exec mrun 1 trace
-stdout 'ERROR  unserved: act:Order.cancel'
+stdout 'ERROR  unserved: act:Order.cancel; tag the serving code with machinery:serves \(docs/formats\.md section 8\)'
 cp order.go.in internal/domain/order.go
 
 # a bare token tries inv:, act:, fm: (lower-cased) and sc: in that order
 cp fm-shadow.yaml design/failure-modes.yaml
 exec mrun 1 trace
-stdout 'ERROR  unverified: fm:terminal-is-final'
+stdout 'ERROR  unverified: fm:terminal-is-final; tag a test with machinery:verifies \(docs/formats\.md section 8\)'
 ! stdout 'unverified: inv:terminal-is-final'
 
 # what resolves to nothing is an unknown id, named by file and line
@@ -45,7 +45,7 @@ cp cfg.keep machinery.yaml
 cp orders-wrongplace.sh.in e2e/orders.sh
 exec mrun 1 trace
 ! stdout 'Bogus'
-stdout 'ERROR  unverified: inv:customer-email-unique'
+stdout 'ERROR  unverified: inv:customer-email-unique; tag a test with machinery:verifies \(docs/formats\.md section 8\)'
 
 # machinery affected follows the markers of a changed test file
 cp orders.sh.in e2e/orders.sh

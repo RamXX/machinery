@@ -16,9 +16,9 @@ grep '^\| xref-failure \| failed \| 4 failure modes, 0 linked, 4 unlinked, ' out
 
 exec machinery -C proj adopt --rehearse --out out2
 grep '^checked: 4 failure modes, 0 linked, 4 unlinked, ' out2/stages/check.txt
-grep '^### xref-failure: not demonstrated: no failure mode names a subject$' out2/rehearsal.md
+grep '^### xref-failure: not demonstrated: no failure mode names a subject; link a failure mode to a subject \(docs/formats\.md section 6\.6\)$' out2/rehearsal.md
 ! grep '^### xref-failure: failed: ' out2/rehearsal.md
-grep '^\| xref-failure \| not demonstrated: no failure mode names a subject \|$' out2/rehearsal.md
+grep '^\| xref-failure \| not demonstrated: no failure mode names a subject; link a failure mode to a subject \(docs/formats\.md section 6\.6\) \|$' out2/rehearsal.md
 ! grep '^\| xref-failure \| passed' out2/rehearsal.md
 
 -- garbage.yaml --

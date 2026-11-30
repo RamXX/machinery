@@ -43,13 +43,13 @@ exec mrun 0 check --stage machines --stage xref-failure --stage gen-drift
 cp failure-modes.yaml design/failure-modes.yaml
 exec sh -c 'awk ''{print} /^  machines: design\/machines$/ {print "  failure_modes: design/failure-modes.yaml"}'' machinery.yaml > m.tmp && mv m.tmp machinery.yaml'
 exec mrun 1 check --stage xref-failure
-stdout '^  ERROR  stale waiver: failure-state-mode state:job\.Failed$'
+stdout '^  ERROR  stale waiver: failure-state-mode state:job\.Failed; remove the entry from waivers \(docs/formats\.md section 6\.7\)$'
 stdout '^  warn   waived: failure-event-mode: event:job\.jobFailed: no failure mode names this failure event; declare what the system must do when it arrives in design/failure-modes\.yaml'
 stdout 'failed: 1 finding\(s\)'
 exec machinery adopt --paths 'internal/shipping/**' --write
 grep 'id: "state:job\.Failed"' machinery.yaml
 exec mrun 1 check --stage xref-failure
-stdout '^  ERROR  stale waiver: failure-state-mode state:job\.Failed$'
+stdout '^  ERROR  stale waiver: failure-state-mode state:job\.Failed; remove the entry from waivers \(docs/formats\.md section 6\.7\)$'
 
 # while the failure-mode file has an error no waiver is added: what it names is unknown
 exec sh -c 'echo "version: [1" > design/failure-modes.yaml'

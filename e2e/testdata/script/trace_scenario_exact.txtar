@@ -12,7 +12,7 @@ stdout '^passed$'
 # and a line that differs only in case claims nothing
 exec sh -c 'grep -v "Objective: Cancelled order refuses payment" e2e/orders.sh > o.tmp && mv o.tmp e2e/orders.sh'
 exec mrun 1 trace
-stdout 'ERROR  unverified: sc:cancelled-order-refuses-payment'
+stdout 'ERROR  unverified: sc:cancelled-order-refuses-payment; tag a test with machinery:verifies \(docs/formats\.md section 8\)'
 ! stdout 'unknown-id'
 stdout '^failed: 1 finding\(s\)$'
 

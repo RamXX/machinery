@@ -590,7 +590,7 @@ func XrefModelMachine(ctx *Context) *report.Stage {
 	}
 	if c.lifecycle == 0 {
 		// nothing was compared with the model: never a pass
-		s.NotDemonstrated("no machine is bound to a model entity")
+		s.NotDemonstrated("no machine is bound to a model entity; bind a lifecycle machine to a model entity (docs/formats.md section 6.4)")
 	}
 	return s
 }

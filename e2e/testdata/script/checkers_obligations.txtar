@@ -23,15 +23,15 @@ stdout 'gen: wrote 0 file\(s\)'
 
 # nothing claims it yet: trace reports it as unverified
 exec mrun 1 trace
-stdout 'ERROR  unverified: ck:rules:decisions-logged'
-stdout 'ERROR  unverified: ck:rules:operator-can-halt'
+stdout 'ERROR  unverified: ck:rules:decisions-logged; tag a test with machinery:verifies \(docs/formats\.md section 8\)'
+stdout 'ERROR  unverified: ck:rules:operator-can-halt; tag a test with machinery:verifies \(docs/formats\.md section 8\)'
 stdout 'failed: 2 finding\(s\)'
 
 # owing one of them clears that finding
 cp owed_one.yaml design/owed.yaml
 exec mrun 1 trace
 ! stdout 'unverified: ck:rules:operator-can-halt'
-stdout 'ERROR  unverified: ck:rules:decisions-logged'
+stdout 'ERROR  unverified: ck:rules:decisions-logged; tag a test with machinery:verifies \(docs/formats\.md section 8\)'
 stdout 'failed: 1 finding\(s\)'
 
 # a test claims the other with machinery:verifies

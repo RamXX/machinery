@@ -16,7 +16,7 @@ stdout 'checked: 2 code files, 0 test files'
 cp trace_notests.yaml machinery.yaml
 exec mrun 1 trace
 ! stdout 'matches no file'
-stdout 'ERROR  unverified: inv:terminal-is-final'
+stdout 'ERROR  unverified: inv:terminal-is-final; tag a test with machinery:verifies \(docs/formats\.md section 8\)'
 
 # code files outside scope are not read
 cp trace_scope.yaml machinery.yaml

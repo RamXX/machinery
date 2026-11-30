@@ -4,18 +4,18 @@ exec machinery gen
 gitinit
 
 exec mrun 2 check --base nowhere
-stderr '^usage: unknown git ref nowhere$'
+stderr '^usage: unknown git ref nowhere; use a Git ref that names a commit for --base \(docs/formats\.md section 11\.3\)$'
 ! stdout .
 exec mrun 2 check --stage ratchet --base v9.9
-stderr '^usage: unknown git ref v9.9$'
+stderr '^usage: unknown git ref v9.9; use a Git ref that names a commit for --base \(docs/formats\.md section 11\.3\)$'
 exec mrun 2 affected --base nowhere
-stderr '^usage: unknown git ref nowhere$'
+stderr '^usage: unknown git ref nowhere; use a Git ref that names a commit for --base \(docs/formats\.md section 11\.3\)$'
 exec mrun 2 run --affected --base nowhere -- true
-stderr '^usage: unknown git ref nowhere$'
+stderr '^usage: unknown git ref nowhere; use a Git ref that names a commit for --base \(docs/formats\.md section 11\.3\)$'
 exec mrun 2 verify --affected --base nowhere
-stderr '^usage: unknown git ref nowhere$'
+stderr '^usage: unknown git ref nowhere; use a Git ref that names a commit for --base \(docs/formats\.md section 11\.3\)$'
 exec mrun 2 landing --base nowhere -- true
-stderr '^usage: unknown git ref nowhere$'
+stderr '^usage: unknown git ref nowhere; use a Git ref that names a commit for --base \(docs/formats\.md section 11\.3\)$'
 
 # the ratchet needs a base: it is not part of check without --base
 exec mrun 2 check --stage ratchet

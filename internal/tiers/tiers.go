@@ -134,9 +134,11 @@ func match(name string) string {
 // shown is how many candidates a finding names.
 const shown = 3
 
-// remedy is the two ways to declare tiers, each spelled out to the smallest
-// file that satisfies it (sections 16.9 and 17.2).
+// remedy is the two ways adopt shows to declare tiers (section 17.2).
 const remedy = `add design.risk: design/risk.yaml to machinery.yaml and write that file with version: 1 and the areas (docs/formats.md section 23), or with version: 1 and none: "<why no area is tiered>"`
+
+// declarationRemedy is the remedy shared by stage formal and assess (section 16.9).
+const declarationRemedy = "declare tiers with design.risk in machinery.yaml (docs/formats.md section 23)"
 
 // list names the first candidates with their evidence, and how many more
 // there are.
@@ -157,9 +159,9 @@ func list(cands []Candidate) string {
 
 // Finding is the warn line of stage formal without a tier declaration
 // (section 16.9): the count, the first candidates with their evidence and
-// the two remedies.
+// the key to set.
 func Finding(cands []Candidate) string {
-	return fmt.Sprintf("no tier declared: %d tier candidate(s): %s; %s", len(cands), list(cands), remedy)
+	return fmt.Sprintf("no tier declared: %d tier candidate(s): %s; %s", len(cands), list(cands), declarationRemedy)
 }
 
 // Untiered is the warn line of stage risk for the candidates in no area of
@@ -177,7 +179,7 @@ func VocabularyLine() string {
 // Reason is why stage formal is not demonstrated without a tier
 // declaration (section 16.9).
 func Reason(n int) string {
-	return fmt.Sprintf("no tier declared and the design has %d tier candidate(s); machinery assess lists them", n)
+	return fmt.Sprintf("no tier declared and the design has %d tier candidate(s); %s", n, declarationRemedy)
 }
 
 // NoCandidate is why the section tiers of assess is not applicable

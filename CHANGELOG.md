@@ -5,6 +5,8 @@ Notable changes to machinery, newest first. v1, the 0.x releases, keeps its hist
 
 ## [Unreleased]
 
+- Add remedies to adoption-to-gate diagnostics and point tier findings to the risk declaration.
+
 ## [2.1.0] - 2026-11-29
 
 ### Upgrading from 2.0.0

@@ -173,12 +173,12 @@ func trace(ctx *Context) (*report.Stage, []NonAction, []string, []string) {
 	}
 	for _, a := range d.Served {
 		if _, isOwed := owed[a.ID]; !claims.Served[a.ID] && !isOwed {
-			s.Errorf("unserved: %s", a.ID)
+			s.Errorf("unserved: %s; tag the serving code with machinery:serves (docs/formats.md section 8)", a.ID)
 		}
 	}
 	for _, o := range d.Obligations {
 		if _, isOwed := owed[o.ID]; claimed[o.Kind] && len(claims.Tests[o.ID]) == 0 && !isOwed {
-			s.Errorf("unverified: %s", o.ID)
+			s.Errorf("unverified: %s; tag a test with machinery:verifies (docs/formats.md section 8)", o.ID)
 		}
 	}
 

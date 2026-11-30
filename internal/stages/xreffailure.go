@@ -121,7 +121,7 @@ func XrefFailure(ctx *Context) *report.Stage {
 		s.NotDemonstrated(reason)
 	case len(d.FailureModes) > 0 && a.linked == 0:
 		// every row is subject-less or waived: none was compared
-		s.NotDemonstrated("no failure mode names a subject")
+		s.NotDemonstrated("no failure mode names a subject; link a failure mode to a subject (docs/formats.md section 6.6)")
 	}
 	return s
 }

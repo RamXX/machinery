@@ -652,6 +652,9 @@ binary (section 3.1).
 
 `machinery run` is the exception: it exits with the exit code of the command it ran (section 10).
 
+An unknown ref passed to `--base` prints
+`usage: unknown git ref <ref>; use a Git ref that names a commit for --base (docs/formats.md section 11.3)`.
+
 ### 3.4 The declaration of applicable checks
 
 `machinery checks` prints one line per stage: its name, whether it applies to this project
@@ -1506,8 +1509,9 @@ both are counted in `checked:` (below).
 A machine is **bound** when it has no `machine-binding` finding, waived or not; a waiver accepts
 an unbound machine, it does not bind it. When no machine is the lifecycle machine of an existing
 entity, the stage compared no state, event or action, and its result is
-`not demonstrated: no machine is bound to a model entity` (`nothing to check` when there is no
-machine file at all), never passed; with findings it is failed (section 3.2).
+`not demonstrated: no machine is bound to a model entity; bind a lifecycle machine to a model entity (docs/formats.md section 6.4)`
+(`nothing to check` when there is no machine file at all), never passed; with findings it is
+failed (section 3.2).
 
 `checked:` counts machines, lifecycle machines (of an existing entity), operational machines,
 domain states, events (of the lifecycle machines and of the operational machines that bind),
@@ -1617,8 +1621,9 @@ name a subject and no required value the result ends
 `; <k> of them name a subject and no required value: add required to each`. When every unlinked
 row is waived and there is at least one linked row, the stage passes unless it has a blocking
 finding (section 3.2). When every unlinked row is waived and no row is linked, the stage
-compared none and is `not demonstrated: no failure mode names a subject` (`nothing to check`
-when there is nothing at all to compare). Blocking findings still fail the stage.
+compared none and is
+`not demonstrated: no failure mode names a subject; link a failure mode to a subject (docs/formats.md section 6.6)`
+(`nothing to check` when there is nothing at all to compare). Blocking findings still fail the stage.
 A waiver does not link a row. An `unlinked` waiver prints
 `warn   waived: unlinked: fm:<id>: <failure> (<reason>)` using the row's own failure text, and
 the row still counts as unlinked in `checked:` and covers no subject. In a project that is not
@@ -1658,8 +1663,9 @@ stage runs: `config: waivers: unlinked <id>: the id of an unlinked waiver is fm:
 This check is made before the one for a missing id or reason, and for the rule `unlinked` only.
 A finding prints as `<rule>: <subject>: <what is wrong>`. `reason` is
 required. A waived finding prints as `warn   waived: <message> (<reason>)`. A waiver that matches
-no finding is an ERROR `stale waiver`, so the list only shrinks. Only cross-reference rules can be
-waived; a waiver of rule `trace` is refused with what to do instead (section 8, "Symbolic links").
+no finding prints `ERROR  stale waiver: <rule> <id>; remove the entry from waivers (docs/formats.md section 6.7)`,
+so the list only shrinks. Only cross-reference rules can be waived. A waiver of rule `trace` is
+refused with what to do instead (section 8, "Symbolic links").
 The ratchet reports added waivers under `waiver-added` (section 11.3).
 First adoption records waivers for uncovered cross-reference errors and unlinked failure modes
 as described in section 17.2, steps 4 to 6.
@@ -1889,8 +1895,8 @@ Stage `trace` rules:
 | Rule | Check |
 |---|---|
 | `unknown-id` | Every tagged id exists in the design; every `*` prefix matches at least one id. |
-| `unserved` | Every `act` id has at least one `machinery:serves`, or is listed in `owed.yaml`. |
-| `unverified` | Every obligation of kind `inv`, `sc`, `tc`, `fm`, `cx` and `ck` has at least one `machinery:verifies`, or is listed in `owed.yaml`. `fv` ids are proven by the formal stage and are not claimed by tests. |
+| `unserved` | Every `act` id has at least one `machinery:serves`, or is listed in `owed.yaml`. Otherwise: `ERROR  unserved: <id>; tag the serving code with machinery:serves (docs/formats.md section 8)`. |
+| `unverified` | Every obligation of kind `inv`, `sc`, `tc`, `fm`, `cx` and `ck` has at least one `machinery:verifies`, or is listed in `owed.yaml`. Otherwise: `ERROR  unverified: <id>; tag a test with machinery:verifies (docs/formats.md section 8)`. `fv` ids are proven by the formal stage and are not claimed by tests. |
 | `proposed` | No tag or marker names a proposed id (section 4.1): `ERROR  proposed: <id> is claimed by <file>; commit it first`, once per id and file. |
 | `retired` | No tag or marker names a retired id: `ERROR  retired: <id> is claimed by <file>; remove the claim, or un-retire it`. |
 | `proof` | No tag or marker names a proof obligation (section 23.2): `ERROR  proof: <id> is claimed by <file>; tests do not discharge a proof obligation: it awaits a machine-checked proof`, once per id and file. A `pf:` token that names no proof obligation is `unknown-id`. |
@@ -3673,6 +3679,8 @@ report while its run is kept. It does not defend against:
 
 ### 11.1 `owed.yaml`
 
+The owed file is `design/owed.yaml` by default. Set `design.owed` in `machinery.yaml` to use another path.
+
 ```yaml
 version: 1
 owed:
@@ -3768,19 +3776,19 @@ tests twice.
 ### 11.3 Stage `ratchet` (`machinery check --base <git-ref>`)
 
 Compares the current state with the same files at `<git-ref>` (read with `git ls-tree` and
-`git cat-file`, section 10.1). Nothing
+`git cat-file`, section 10.1). An unknown ref is a usage error (section 3.3). Nothing
 that was established at the base may quietly stop being established:
 
 | Rule | Finding |
 |---|---|
-| `proven-to-owed` | An id that was an obligation at the base and was not owed there is owed now: `ERROR  ratchet: <id> was proven at <ref> and is owed now`. New obligations may be owed. An id whose entry has exactly the reason `owed sync` gives an id not on every platform, `no pass on <platforms> at <short sha>` (section 11.2), lacks only platforms the base did not ask for and is `warn   ratchet: <id> was proven at <ref> and is owed now for a platform added since: <platforms>`. Exactly means: `<platforms>` is one or more platform names separated by `, `, sorted, each once, each listed in `evidence.platforms` now and not at the base, and `<short sha>` is hex that names a commit of this repository; any other reason is the ERROR. A base without `evidence.platforms` listed none. The ratchet reads the reason, not evidence: an entry written by hand with a reason of that shape passes as a warning too (a named limit, section 10.4). |
+| `proven-to-owed` | An id that was an obligation at the base and was not owed there is owed now: `ERROR  ratchet: <id> was proven at <ref> and is owed now; remove the entry from the owed file (docs/formats.md section 11.1)`. New obligations may be owed. An id whose entry has exactly the reason `owed sync` gives an id not on every platform, `no pass on <platforms> at <short sha>` (section 11.2), lacks only platforms the base did not ask for and is `warn   ratchet: <id> was proven at <ref> and is owed now for a platform added since: <platforms>`. Exactly means: `<platforms>` is one or more platform names separated by `, `, sorted, each once, each listed in `evidence.platforms` now and not at the base, and `<short sha>` is hex that names a commit of this repository; any other reason is the ERROR. A base without `evidence.platforms` listed none. The ratchet reads the reason, not evidence: an entry written by hand with a reason of that shape passes as a warning too (a named limit, section 10.4). |
 | `scope-narrowed` | A scope glob of the base is missing now: `ERROR  ratchet: scope narrowed: <glob>`. |
 | `stage-disabled` | A stage that applied at the base no longer applies because its config key is gone: `ERROR  ratchet: stage disabled: <stage> applied at <ref> and <key> is gone now`. Deleting a block of `machinery.yaml` or of `design/adoption.yaml`, or that file, does not switch a gate off. Stage `machines` applies with `design.machines` or `import.machines`, and stage `failure-modes` with `design.failure_modes` or `import.failure_modes`: moving from one to the other keeps it on. |
 | `obligation-removed` | An obligation of the base the design no longer declares: `warn   ratchet: obligation removed since <ref>: <id>`. A design may retire a promise; it may not do so unseen. |
 | `demoted` | An `act` or obligation id of the base (owed or proven there) is proposed now (section 4.1): `ERROR  ratchet: demoted to proposed: <id>; proposed is for candidates, not a way out of an obligation`. |
 | `retired` | An `act` or obligation id that was proven at the base (not owed there) is retired now: `warn   ratchet: retired: <id> (<reason>)`. Retiring an id that was owed at the base prints nothing; the entry is the record. |
 | `tier-lowered` | An id has a lower tier than at the base: `ERROR  ratchet: tier lowered: <id> <old> -> <new>`, unless the risk file records the lowering under `lowered:` (section 23), which prints as `warn` with the recorded reason. |
-| `baseline-grew` | An architecture or tests baseline has an entry the base did not have: `ERROR  ratchet: baseline grew: <rule> <subject>`, unless the entry's file is newly in scope (it matches a scope glob the base did not have and was outside the base's scope). |
+| `baseline-grew` | The file configured by `constraints.baseline` or `tests.baseline` has an entry the base did not have: `ERROR  ratchet: baseline grew: <rule> <subject>; remove the new baseline entry (docs/formats.md section 11.3)`, unless the entry's file is newly in scope (it matches a scope glob the base did not have and was outside the base's scope). |
 | `spec-weakened` | A formal baseline acceptance (section 16.6) that the base did not have prints as `warn   ratchet: weakened since <ref>: <spec>: <change> (<reason>)`. |
 | `waiver-added` | A waiver (section 6.7) whose rule and id pair the base's merged `machinery.yaml` and `design/adoption.yaml` did not have prints as `warn   ratchet: waiver added since <ref>: <rule> <id> (<reason>)`, one warning line per added waiver, sorted by rule then id. An added `unlinked` waiver whose `fm:<id>` is absent from the base's generated obligation list is `ERROR  ratchet: unlinked waiver for a new failure mode since <ref>: fm:<id>; link it or declare it with no_subject and a reason: only a failure mode the base already had may be waived`. With no generated obligation list at the base it is the usual warning. Line breaks within a value print as `\n` or `\r`. A waiver records a reviewed decision with its reason. Moving a waiver between the files, removing it, or changing only its reason prints nothing. With no configuration at the base, the ratchet stage is not applicable, so this rule prints nothing. |
 | `rendering-off` | The tool compared the rendering beside a model at the base (`design.rendering` `tool`, which a base without the key had) and does not now: `warn   ratchet: rendering switched off: design.rendering was tool at <ref> and is <project|off> now`. A project whose house-style pass rewrites the Markdown changes it on purpose; the ratchet makes the change seen. |
@@ -6049,19 +6057,20 @@ the stage not demonstrated: a model under construction does not block unrelated 
 model; it has said nothing. With no manifest and at least one tier candidate (section 23.5), the
 stage is not demonstrated, with one finding that names the count, the first three candidates in
 the order in which section 23.5 lists them, each with its evidence (` and <k> more` when there are
-more), and the two remedies, each spelled out to the smallest file that satisfies it:
+more), and the key to set:
 
 ```
 == formal ==
 checked: 4 tier candidates
-  warn   no tier declared: 4 tier candidate(s): fm:risk-1 (failure mode of kind abuse), tc:LOAN-0a1b2c (transition requires Librarian), tc:LOAN-3d4e5f (transition requires Librarian) and 1 more; add design.risk: design/risk.yaml to machinery.yaml and write that file with version: 1 and the areas (docs/formats.md section 23), or with version: 1 and none: "<why no area is tiered>"
-not demonstrated: no tier declared and the design has 4 tier candidate(s); machinery assess lists them
+  warn   no tier declared: 4 tier candidate(s): fm:risk-1 (failure mode of kind abuse), tc:LOAN-0a1b2c (transition requires Librarian), tc:LOAN-3d4e5f (transition requires Librarian) and 1 more; declare tiers with design.risk in machinery.yaml (docs/formats.md section 23)
+not demonstrated: no tier declared and the design has 4 tier candidate(s); declare tiers with design.risk in machinery.yaml (docs/formats.md section 23)
 ```
 
 Not demonstrated blocks (section 3.3): `machinery check` exits 1 and `machinery landing` stops at
-it, until the project declares its areas or states that none is tiered. Without a candidate the
-stage stays `not applicable: no formal model and no critical area`. A project with a risk file, or
-with a manifest, is judged by the rules above whatever its candidates.
+it. Set `design.risk` in `machinery.yaml` to the risk file. In that file, set `version: 1` and
+declare the areas or state that none is tiered with `none: "<why no area is tiered>"` (section 23).
+Without a candidate the stage stays `not applicable: no formal model and no critical area`. A project
+with a risk file, or with a manifest, is judged by the rules above whatever its candidates.
 
 ### 16.10 Counterexamples and replay
 

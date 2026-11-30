@@ -1,0 +1,144 @@
+# Trace distinguishes a test claim from a claim that code serves an action.
+fixture shop shop
+cd shop
+exec sed 's/ inv:terminal-is-final / /' e2e/orders.sh
+cp stdout e2e/orders.sh
+exec sed 's/ act:Order.cancel$//' internal/domain/order.go
+cp stdout internal/domain/order.go
+exec mrun 1 check --stage trace
+stdout '^  ERROR  unverified: inv:terminal-is-final; tag a test with machinery:verifies \(docs/formats\.md section 8\)$'
+stdout '^  ERROR  unserved: act:Order\.cancel; tag the serving code with machinery:serves \(docs/formats\.md section 8\)$'
+exec sed '/^# machinery:verifies inv:/s/$/ inv:terminal-is-final/' e2e/orders.sh
+cp stdout e2e/orders.sh
+exec mrun 1 check --stage trace
+! stdout 'unverified:'
+stdout 'unserved: act:Order\.cancel'
+exec sed '/^\/\/ machinery:serves /s/$/ act:Order.cancel/' internal/domain/order.go
+cp stdout internal/domain/order.go
+exec mrun 0 check --stage trace
+stdout '^passed$'
+
+# Remove only the stale entry from waivers in machinery.yaml.
+cp machinery.yaml machinery.keep
+exec sh -c 'cat ../stale-waiver.yaml >> machinery.yaml'
+exec mrun 1 check --stage xref-model-machine
+stdout '^  ERROR  stale waiver: action-event act:Order\.pay; remove the entry from waivers \(docs/formats\.md section 6\.7\)$'
+cp machinery.keep machinery.yaml
+exec mrun 0 check --stage xref-model-machine
+stdout '^passed$'
+
+# A new tests baseline entry and an old obligation becoming owed each fail the ratchet.
+exec sh -c 'cat ../tests.yaml >> machinery.yaml'
+exec machinery gen
+gitinit
+exec git branch base
+cp ../test_order.py internal/test_order.py
+exec mrun 0 tests --write-baseline
+exec mrun 1 check --stage ratchet --base base
+stdout '^  ERROR  ratchet: baseline grew: unit-test internal/test_order\.py; remove the new baseline entry \(docs/formats\.md section 11\.3\)$'
+cp ../empty-baseline.yaml design/tests-baseline.yaml
+exec mrun 0 check --stage ratchet --base base
+stdout '^passed$'
+cp design/owed.yaml owed.keep
+exec sh -c 'cat ../more-owed.yaml >> design/owed.yaml'
+exec mrun 1 check --stage ratchet --base base
+stdout '^  ERROR  ratchet: inv:terminal-is-final was proven at base and is owed now; remove the entry from the owed file \(docs/formats\.md section 11\.1\)$'
+cp owed.keep design/owed.yaml
+exec mrun 0 check --stage ratchet --base base
+stdout '^passed$'
+
+# Use the same gate with a ref that names a commit.
+exec mrun 2 check --stage ratchet --base nowhere
+stderr '^usage: unknown git ref nowhere; use a Git ref that names a commit for --base \(docs/formats\.md section 11\.3\)$'
+! stdout .
+exec mrun 0 check --stage ratchet --base base
+stdout '^passed$'
+cd ..
+
+# Give a subject-less failure mode a real subject and retain its required value.
+fixture shop failure
+cd failure
+exec sed '/^  machines:/d' machinery.yaml
+cp stdout machinery.yaml
+exec sed 's/subject: invoke:order.chargePayment/no_subject: "Payment handling has no link yet."/' design/failure-modes.yaml
+cp stdout design/failure-modes.yaml
+exec mrun 1 check --stage xref-failure
+stdout '^not demonstrated: no failure mode names a subject; link a failure mode to a subject \(docs/formats\.md section 6\.6\)$'
+exec sed 's/no_subject:.*/subject: act:Order.pay/' design/failure-modes.yaml
+cp stdout design/failure-modes.yaml
+exec mrun 0 check --stage xref-failure
+stdout '^passed$'
+cd ..
+
+# Bind the lifecycle machine explicitly. The two unbound waivers become stale.
+fixture shop binding
+cd binding
+cp machinery.yaml machinery.keep
+mv design/machines/Order.machine.json design/machines/Payments.machine.json
+exec sed '/rule: action-event/d' machinery.keep
+cp stdout machinery.yaml
+exec sh -c 'cat ../unbound-waivers.yaml >> machinery.yaml'
+exec mrun 1 check --stage xref-model-machine
+stdout '^not demonstrated: no machine is bound to a model entity; bind a lifecycle machine to a model entity \(docs/formats\.md section 6\.4\)$'
+exec sed -f ../bind-order.sed design/machines/Payments.machine.json
+cp stdout design/machines/Payments.machine.json
+exec mrun 1 check --stage xref-model-machine
+! stdout '^not demonstrated:'
+stdout 'ERROR  stale waiver: machine-binding order'
+cp machinery.keep machinery.yaml
+exec mrun 0 check --stage xref-model-machine
+stdout '^passed$'
+cd ..
+
+# The warning and status tell the user what to do before and after the candidate is committed.
+fixture shop tiers
+cd tiers
+gitinit
+exec sh -c 'cat ../abuse.yaml >> design/failure-modes.yaml'
+exec mrun 1 check --stage formal
+stdout '^  warn   no tier declared: 1 tier candidate\(s\): fm:ship-by-non-clerk \(failure mode of kind abuse\); declare tiers with design\.risk in machinery\.yaml \(docs/formats\.md section 23\)$'
+stdout '^not demonstrated: no tier declared and the design has 1 tier candidate\(s\); declare tiers with design\.risk in machinery\.yaml \(docs/formats\.md section 23\)$'
+cp stdout ../before-commit.txt
+gitcommit 'describe an abuse case'
+exec mrun 1 check --stage formal
+cmp stdout ../before-commit.txt
+exec sed -f ../add-risk.sed machinery.yaml
+cp stdout machinery.yaml
+cp ../risk.yaml design/risk.yaml
+exec mrun 0 check --stage formal
+stdout '^not applicable: design/risk\.yaml states that no area is tiered: The order desk corrects a wrong shipment at the counter\.$'
+! stdout 'no tier declared'
+
+-- stale-waiver.yaml --
+  - {rule: action-event, id: "act:Order.pay", reason: "payment is documented elsewhere"}
+-- tests.yaml --
+tests:
+  baseline: design/tests-baseline.yaml
+-- test_order.py --
+def test_order():
+    assert "paid".upper() == "PAID"
+-- empty-baseline.yaml --
+version: 1
+baseline: []
+-- more-owed.yaml --
+  - id: inv:terminal-is-final
+    reason: "the terminal-state test stopped running"
+-- unbound-waivers.yaml --
+  - {rule: machine-binding, id: order, reason: "the machine awaits a binding"}
+  - {rule: entity-machine, id: "entity:Order", reason: "the lifecycle is not linked"}
+-- bind-order.sed --
+1a\
+  "_lifecycle_of": "Order",
+-- abuse.yaml --
+  - id: ship-by-non-clerk
+    kind: abuse
+    subject: act:Order.ship
+    failure: "A caller who is not a Clerk asks to ship an order."
+    required: refuse
+    behavior: "The request is refused with FORBIDDEN and the order does not change."
+-- add-risk.sed --
+/^design:$/a\
+  risk: design/risk.yaml
+-- risk.yaml --
+version: 1
+none: "The order desk corrects a wrong shipment at the counter."

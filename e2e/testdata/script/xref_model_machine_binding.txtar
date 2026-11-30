@@ -67,7 +67,7 @@ stdout '^passed$'
 # binding it makes the waiver stale
 cp ops.json design/machines/Ops.machine.json
 exec mrun 1 lint --stage xref-model-machine
-stdout '^  ERROR  stale waiver: machine-binding ops$'
+stdout '^  ERROR  stale waiver: machine-binding ops; remove the entry from waivers \(docs/formats\.md section 6\.7\)$'
 cp base.yaml machinery.yaml
 
 # _lifecycle_of binds a machine whose file name is not the entity name

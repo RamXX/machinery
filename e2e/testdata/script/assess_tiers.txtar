@@ -8,7 +8,7 @@ cd $WORK
 
 # without a risk file and with candidates: not demonstrated, as stage formal is
 exec machinery -C proj assess --out out
-stdout '^tiers: not demonstrated: no tier declared and the design has 12 tier candidate\(s\); machinery assess lists them; checked: 12 tier candidates, 0 areas$'
+stdout '^tiers: not demonstrated: no tier declared and the design has 12 tier candidate\(s\); declare tiers with design\.risk in machinery\.yaml \(docs/formats\.md section 23\); checked: 12 tier candidates, 0 areas$'
 stdout '^assess: 11 sections, '
 cmp out/stages/tiers.txt want-undeclared.txt
 grep '^tiers: none declared$' out/report.md
@@ -91,8 +91,8 @@ tier candidates: 12
   tc:DOCU-91c444  refusal event share_refused refuses share
 == tiers ==
 checked: 12 tier candidates, 0 areas
-  warn   no tier declared: 12 tier candidate(s): act:Admin.revoke (entity Admin matches "role" through its supertype Role), act:AuditEntry.append (entity AuditEntry matches "audit"), act:Document.grantAccess (action grantAccess matches "access") and 9 more; add design.risk: design/risk.yaml to machinery.yaml and write that file with version: 1 and the areas (docs/formats.md section 23), or with version: 1 and none: "<why no area is tiered>"
-not demonstrated: no tier declared and the design has 12 tier candidate(s); machinery assess lists them
+  warn   no tier declared: 12 tier candidate(s): act:Admin.revoke (entity Admin matches "role" through its supertype Role), act:AuditEntry.append (entity AuditEntry matches "audit"), act:Document.grantAccess (action grantAccess matches "access") and 9 more; declare tiers with design.risk in machinery.yaml (docs/formats.md section 23)
+not demonstrated: no tier declared and the design has 12 tier candidate(s); declare tiers with design.risk in machinery.yaml (docs/formats.md section 23)
 -- access.yaml --
 version: 1
 areas:

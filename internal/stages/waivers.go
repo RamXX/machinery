@@ -132,7 +132,7 @@ func (w *waivers) refuseUnlinked(s *report.Stage, p *project.Project, d *design.
 func (w *waivers) stale(s *report.Stage) {
 	for i, wv := range w.list {
 		if !w.used[i] {
-			s.Errorf("stale waiver: %s %s", wv.Rule, wv.ID)
+			s.Errorf("stale waiver: %s %s; remove the entry from waivers (docs/formats.md section 6.7)", wv.Rule, wv.ID)
 		}
 	}
 }

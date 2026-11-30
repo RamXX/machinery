@@ -2,7 +2,7 @@
 fixture shop
 cp order_no_cancel.go.in internal/domain/order.go
 exec mrun 1 trace
-stdout 'ERROR  unserved: act:Order.cancel'
+stdout 'ERROR  unserved: act:Order.cancel; tag the serving code with machinery:serves \(docs/formats\.md section 8\)'
 ! stdout 'unserved: act:Order.pay'
 stdout 'failed: 1 finding\(s\)'
 

@@ -26,7 +26,7 @@ cp links-none.yaml design/risk-links.yaml
 cp waive-all.yaml design/adoption.yaml
 exec mrun 1 check --stage xref-failure
 stdout '^checked: 4 failure modes, 0 linked, 4 unlinked, 0 invokes, '
-stdout '^not demonstrated: no failure mode names a subject$'
+stdout '^not demonstrated: no failure mode names a subject; link a failure mode to a subject \(docs/formats\.md section 6\.6\)$'
 stdout -count=4 'waived: unlinked:'
 
 # A linked row, a subject-less row and a missing row each leave a stale waiver.
@@ -34,9 +34,9 @@ cp links-declared.yaml design/risk-links.yaml
 exec sed 's/fm:risk-3/fm:risk-5/' waive-all.yaml
 cp stdout design/adoption.yaml
 exec mrun 1 lint --stage xref-failure
-stdout '^  ERROR  stale waiver: unlinked fm:risk-1$'
-stdout '^  ERROR  stale waiver: unlinked fm:risk-2$'
-stdout '^  ERROR  stale waiver: unlinked fm:risk-5$'
+stdout '^  ERROR  stale waiver: unlinked fm:risk-1; remove the entry from waivers \(docs/formats\.md section 6\.7\)$'
+stdout '^  ERROR  stale waiver: unlinked fm:risk-2; remove the entry from waivers \(docs/formats\.md section 6\.7\)$'
+stdout '^  ERROR  stale waiver: unlinked fm:risk-5; remove the entry from waivers \(docs/formats\.md section 6\.7\)$'
 stdout -count=3 'stale waiver:'
 
 # The invoke is still uncovered when its only row lacks a required value, even with a waiver.
@@ -105,7 +105,7 @@ stderr '^config: waivers: unlinked "": the id of an unlinked waiver is fm:<failu
 exec sed 's/rule: unlinked, id: "@ID@"/rule: subject-resolves, id: "fm:RISK-4"/' waive-id.yaml
 cp stdout design/adoption.yaml
 exec mrun 1 check --stage xref-failure
-stdout '^  ERROR  stale waiver: subject-resolves fm:RISK-4$'
+stdout '^  ERROR  stale waiver: subject-resolves fm:RISK-4; remove the entry from waivers \(docs/formats\.md section 6\.7\)$'
 
 # A line break in the row's failure text or in the reason prints escaped: the warning is one line.
 cp native.yaml machinery.yaml

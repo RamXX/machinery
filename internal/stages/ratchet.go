@@ -113,7 +113,7 @@ func Ratchet(ctx *Context) *report.Stage {
 					s.Warnf("ratchet: %s was proven at %s and is owed now for a platform added since: %s", o.ID, ref, strings.Join(added, ", "))
 					continue
 				}
-				s.Errorf("ratchet: %s was proven at %s and is owed now", o.ID, ref)
+				s.Errorf("ratchet: %s was proven at %s and is owed now; remove the entry from the owed file (docs/formats.md section 11.1)", o.ID, ref)
 			}
 		}
 	}
@@ -428,7 +428,7 @@ func ratchetBaselines(s *report.Stage, p, bp *project.Project, ref string, widen
 			} else if project.Match(widened, file) && !project.Match(bp.Cfg.Scope, file) {
 				continue
 			}
-			s.Errorf("ratchet: baseline grew: %s %s", e.Rule, e.Subject)
+			s.Errorf("ratchet: baseline grew: %s %s; remove the new baseline entry (docs/formats.md section 11.3)", e.Rule, e.Subject)
 		}
 	}
 	return n

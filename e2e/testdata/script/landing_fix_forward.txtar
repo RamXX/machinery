@@ -10,7 +10,7 @@ cp design/owed.yaml owed.keep
 # attempt 1: the check fails, nothing after it runs
 exec sh -c 'printf "  - id: inv:terminal-is-final\n    reason: \"dropped\"\n" >> design/owed.yaml'
 exec mrun 1 landing --base base -- sh e2e/orders.sh
-stdout 'ERROR  ratchet: inv:terminal-is-final was proven at base and is owed now'
+stdout 'ERROR  ratchet: inv:terminal-is-final was proven at base and is owed now; remove the entry from the owed file \(docs/formats\.md section 11\.1\)'
 stdout '^landing: failed at [0-9a-f]{7} \(attempt 1, fix-forward 0 of 2\)$'
 ! stdout '== verify =='
 ! stderr 'machinery run'

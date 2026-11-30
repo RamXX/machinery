@@ -33,7 +33,7 @@ cp machinery.yaml config.orig
 exec sh -c 'printf "  - {rule: subject-resolves, id: \"system:warehouse\", reason: \"the warehouse is declared next\"}\n" >> machinery.yaml'
 exec mrun 1 lint --stage xref-failure
 stdout '^  ERROR  unknown-system: system:warehouse: '
-stdout '^  ERROR  stale waiver: subject-resolves system:warehouse$'
+stdout '^  ERROR  stale waiver: subject-resolves system:warehouse; remove the entry from waivers \(docs/formats\.md section 6\.7\)$'
 ! stdout 'waived'
 cp config.orig machinery.yaml
 exec sh -c 'printf "  - {rule: unknown-system, id: \"system:warehouse\", reason: \"the warehouse is declared next\"}\n" >> machinery.yaml'

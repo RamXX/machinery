@@ -19,7 +19,7 @@ stdout '^gate: commit what adopt wrote and run the first line until it passes; f
 # what it points at: after adoption, stage formal is not demonstrated until the project decides
 gitcommit 'adopt'
 exec mrun 1 check --stage formal
-stdout '^not demonstrated: no tier declared and the design has 1 tier candidate\(s\); machinery assess lists them$'
+stdout '^not demonstrated: no tier declared and the design has 1 tier candidate\(s\); declare tiers with design\.risk in machinery\.yaml \(docs/formats\.md section 23\)$'
 
 # a --write that writes nothing ends with the line too; a rehearsal never prints it
 exec machinery adopt --write

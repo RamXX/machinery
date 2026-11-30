@@ -47,7 +47,7 @@ func (e *Env) CheckRef(p *project.Project, ref string) bool {
 	case err != nil:
 		e.Usage("git ref %s: %v", ref, err)
 	case !known:
-		e.Usage("unknown git ref %s", ref)
+		e.Usage("unknown git ref %s; use a Git ref that names a commit for --base (docs/formats.md section 11.3)", ref)
 	}
 	return err == nil && known
 }

@@ -38,7 +38,7 @@ cp ../test_source.py internal/test_source.py
 exec mrun 0 tests --write-baseline
 gitcommit 'baseline a new unit test'
 exec sh ../gate.sh ../depot-adopt.txt 1 passing
-stdout '^  ERROR  ratchet: baseline grew: unit-test internal/test_source\.py$'
+stdout '^  ERROR  ratchet: baseline grew: unit-test internal/test_source\.py; remove the new baseline entry \(docs/formats\.md section 11\.3\)$'
 cd ..
 
 # Shape B: remove the tier declaration, the debt file and the notice risk link.
@@ -60,7 +60,7 @@ cp stdout ../library-adopt.txt
 # Claim 2: formal is not demonstrated before the library declares its tiers.
 gitcommit 'adopt the library'
 exec sh ../gate.sh ../library-adopt.txt 1
-stdout '(?s)== formal ==\n[^=]*  warn   no tier declared: [^\n]+\nnot demonstrated: no tier declared'
+stdout '(?s)== formal ==\n[^=]*  warn   no tier declared: [^\n]+; declare tiers with design\.risk in machinery\.yaml \(docs/formats\.md section 23\)\nnot demonstrated: no tier declared and the design has [0-9]+ tier candidate\(s\); declare tiers with design\.risk in machinery\.yaml \(docs/formats\.md section 23\)$'
 stdout '^machinery check: [0-9]+ passed, 0 failed, 1 not demonstrated, [0-9]+ not applicable$'
 
 # Claim 3: record the tier decision and gate the adoption against main.
@@ -89,7 +89,7 @@ cp ../test_source.py internal/test_source.py
 exec mrun 0 tests --write-baseline
 gitcommit 'baseline a new unit test'
 exec sh ../gate.sh ../library-adopt.txt 1 passing
-stdout '^  ERROR  ratchet: baseline grew: unit-test internal/test_source\.py$'
+stdout '^  ERROR  ratchet: baseline grew: unit-test internal/test_source\.py; remove the new baseline entry \(docs/formats\.md section 11\.3\)$'
 
 # Claim 8: refuse a dependency without a failure mode, then accept its waiver with a warning.
 exec git switch -c dependency passing

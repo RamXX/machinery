@@ -20,7 +20,7 @@ stdout 'failed: 2 finding\(s\)'
 cp design/failure-modes.yaml.orig design/failure-modes.yaml
 cp waived.yaml machinery.yaml
 exec mrun 1 lint --stage xref-failure
-stdout '^  ERROR  stale waiver: failure-event-mode event:order\.providerDown$'
+stdout '^  ERROR  stale waiver: failure-event-mode event:order\.providerDown; remove the entry from waivers \(docs/formats\.md section 6\.7\)$'
 stdout 'failed: 1 finding\(s\)'
 
 -- machinery.yaml --

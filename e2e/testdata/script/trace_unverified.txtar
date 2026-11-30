@@ -2,8 +2,8 @@
 fixture shop
 cp orders_missing.sh.in e2e/orders.sh
 exec mrun 1 trace
-stdout 'ERROR  unverified: inv:terminal-is-final'
-stdout 'ERROR  unverified: sc:cancelled-order-refuses-payment'
+stdout 'ERROR  unverified: inv:terminal-is-final; tag a test with machinery:verifies \(docs/formats\.md section 8\)'
+stdout 'ERROR  unverified: sc:cancelled-order-refuses-payment; tag a test with machinery:verifies \(docs/formats\.md section 8\)'
 ! stdout 'unverified: inv:paid-before-shipped'
 stdout 'failed: 2 finding\(s\)'
 

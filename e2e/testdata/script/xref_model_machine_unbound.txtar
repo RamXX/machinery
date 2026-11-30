@@ -5,7 +5,7 @@
 exec mrun 1 lint --stage xref-model-machine
 stdout '^checked: 1 machines, 0 lifecycle machines, 1 operational machines, 0 domain states, 1 events, 0 actions, 1 entities with actions$'
 stdout '^  warn   waived: entity-machine: entity:Order: '
-stdout '^not demonstrated: no machine is bound to a model entity$'
+stdout '^not demonstrated: no machine is bound to a model entity; bind a lifecycle machine to a model entity \(docs/formats\.md section 6\.4\)$'
 stdout 'machinery lint: 0 passed, 0 failed, 1 not demonstrated, 0 not applicable'
 
 # a waived unbound machine is not bound either
@@ -13,7 +13,7 @@ cp stray.json design/machines/Stray.machine.json
 exec sh -c 'cat stray-waiver.yaml >> machinery.yaml'
 exec mrun 1 lint --stage xref-model-machine
 stdout '^  warn   waived: machine-binding: stray: not a lifecycle machine of a model entity and not operational; '
-stdout '^not demonstrated: no machine is bound to a model entity$'
+stdout '^not demonstrated: no machine is bound to a model entity; bind a lifecycle machine to a model entity \(docs/formats\.md section 6\.4\)$'
 
 # a finding makes the stage failed, as always
 rm design/machines/Ops.machine.json

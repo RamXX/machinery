@@ -19,7 +19,7 @@ stdout 'machinery check: 1 passed, 0 failed, 0 not demonstrated, 0 not applicabl
 cp design/owed.yaml owed.keep
 exec sh -c 'printf "  - id: inv:terminal-is-final\n    reason: \"not observed any more\"\n" >> design/owed.yaml'
 exec mrun 1 check --stage ratchet --base base
-stdout 'ERROR  ratchet: inv:terminal-is-final was proven at base and is owed now'
+stdout 'ERROR  ratchet: inv:terminal-is-final was proven at base and is owed now; remove the entry from the owed file \(docs/formats\.md section 11\.1\)'
 stdout 'failed: 1 finding\(s\)'
 ! stdout 'ORDE-8bd6e7'
 
@@ -45,9 +45,9 @@ exec git -c user.name=t -c user.email=t@t commit -q -m owe
 exec git branch owing
 exec sh -c 'printf "  - id: inv:paid-before-shipped\n    reason: \"drop\"\n" >> design/owed.yaml'
 exec mrun 1 check --stage ratchet --base owing
-stdout 'ERROR  ratchet: inv:paid-before-shipped was proven at owing and is owed now'
+stdout 'ERROR  ratchet: inv:paid-before-shipped was proven at owing and is owed now; remove the entry from the owed file \(docs/formats\.md section 11\.1\)'
 exec mrun 1 check --stage ratchet --base base
-stdout 'ERROR  ratchet: inv:paid-before-shipped was proven at base and is owed now'
+stdout 'ERROR  ratchet: inv:paid-before-shipped was proven at base and is owed now; remove the entry from the owed file \(docs/formats\.md section 11\.1\)'
 ! stdout 'refunds-are-whole'
 
 -- add.awk --

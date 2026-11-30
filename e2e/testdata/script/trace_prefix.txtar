@@ -7,8 +7,8 @@ stdout '^passed$'
 # a narrower prefix claims only what it matches
 cp orders_narrow.sh.in e2e/orders.sh
 exec mrun 1 trace
-stdout 'ERROR  unverified: tc:ORDE-70d94f'
-stdout 'ERROR  unverified: tc:ORDE-e6d28f'
+stdout 'ERROR  unverified: tc:ORDE-70d94f; tag a test with machinery:verifies \(docs/formats\.md section 8\)'
+stdout 'ERROR  unverified: tc:ORDE-e6d28f; tag a test with machinery:verifies \(docs/formats\.md section 8\)'
 ! stdout 'unverified: tc:ORDE-2e883d'
 ! stdout 'unverified: tc:ORDE-267d12'
 ! stdout 'unverified: tc:ORDE-2fa2af'

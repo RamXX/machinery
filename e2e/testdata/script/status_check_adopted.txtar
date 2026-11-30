@@ -38,7 +38,7 @@ exec machinery status --no-backlog
 ! stdout '^owed, '
 stdout '^check: none recorded in this clone at [0-9a-f]{7}; run machinery check$'
 exec mrun 1 check --no-backlog
-stdout 'ERROR  unverified: tc:SHIP-'
+stdout 'ERROR  unverified: tc:SHIP-[0-9a-f]{6}; tag a test with machinery:verifies \(docs/formats\.md section 8\)'
 exec machinery status --no-backlog
 stdout '^check: failed at [0-9a-f]{7}: fix what machinery check finds before work lands$'
 
