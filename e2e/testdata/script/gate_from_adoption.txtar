@@ -1,0 +1,162 @@
+# Shape A: overlay the design on the depot and commit it before any configuration exists.
+fixture brownfield depot
+fixture brownfield-design depot
+cd depot
+! exists machinery.yaml
+gitinit
+exec git rev-list --count main
+stdout '^1$'
+exec git tag before-adoption
+
+# Claim 0 (A): save the output that supplies the two commands.
+exec mrun 0 adopt --paths 'internal/**' --write
+cp stdout ../depot-adopt.txt
+
+# Claim 1: commit the adoption and run its initial check.
+gitcommit 'adopt the depot'
+exec sh ../gate.sh ../depot-adopt.txt 0
+
+# Claim 4: the ongoing gate passes against the commit before adoption.
+exec sh ../gate.sh ../depot-adopt.txt 0 before-adoption
+
+# Claim 5 (A): gate a README-only commit against its parent.
+cp ../readme.md README.md
+gitcommit 'describe the depot'
+exec sh ../gate.sh ../depot-adopt.txt 0 HEAD^
+exec git branch passing
+
+# Claim 6 (A): reject a new unit test.
+exec git switch -c unit-test passing
+cp ../test_source.py internal/test_source.py
+gitcommit 'add a unit test'
+exec sh ../gate.sh ../depot-adopt.txt 1 passing
+stdout '^  ERROR  unit-test: internal/test_source\.py$'
+
+# Claim 7 (A): reject the same new unit test when it is baselined.
+exec git switch -c baseline-growth passing
+cp ../test_source.py internal/test_source.py
+exec mrun 0 tests --write-baseline
+gitcommit 'baseline a new unit test'
+exec sh ../gate.sh ../depot-adopt.txt 1 passing
+stdout '^  ERROR  ratchet: baseline grew: unit-test internal/test_source\.py$'
+cd ..
+
+# Shape B: remove the tier declaration, the debt file and the notice risk link.
+fixture library library
+cd library
+rm design/owed.yaml design/risk.yaml
+exec sed '/^  risk:/d' machinery.yaml
+cp stdout machinery.yaml
+exec sed '/id: RISK-2,/d' design/risk-links.yaml
+cp stdout design/risk-links.yaml
+exec mrun 0 gen
+gitinit
+exec git switch -c adoption
+
+# Claim 0 (B): use this adoption's own initial and ongoing gate commands.
+exec mrun 0 adopt --write
+cp stdout ../library-adopt.txt
+
+# Claim 2: formal is not demonstrated before the library declares its tiers.
+gitcommit 'adopt the library'
+exec sh ../gate.sh ../library-adopt.txt 1
+stdout '(?s)== formal ==\n[^=]*  warn   no tier declared: [^\n]+\nnot demonstrated: no tier declared'
+stdout '^machinery check: [0-9]+ passed, 0 failed, 1 not demonstrated, [0-9]+ not applicable$'
+
+# Claim 3: record the tier decision and gate the adoption against main.
+exec sed -f ../add-risk.sed machinery.yaml
+cp stdout machinery.yaml
+cp ../risk-none.yaml design/risk.yaml
+gitcommit 'record that no area is tiered'
+exec sh ../gate.sh ../library-adopt.txt 0 main
+
+# Claim 5 (B): gate a README-only commit against its parent.
+cp ../readme.md README.md
+gitcommit 'describe the library'
+exec sh ../gate.sh ../library-adopt.txt 0 HEAD^
+exec git branch passing
+
+# Claim 6 (B): reject a new unit test.
+exec git switch -c unit-test passing
+cp ../test_source.py internal/test_source.py
+gitcommit 'add a unit test'
+exec sh ../gate.sh ../library-adopt.txt 1 passing
+stdout '^  ERROR  unit-test: internal/test_source\.py$'
+
+# Claim 7 (B): reject the same new unit test when it is baselined.
+exec git switch -c baseline-growth passing
+cp ../test_source.py internal/test_source.py
+exec mrun 0 tests --write-baseline
+gitcommit 'baseline a new unit test'
+exec sh ../gate.sh ../library-adopt.txt 1 passing
+stdout '^  ERROR  ratchet: baseline grew: unit-test internal/test_source\.py$'
+
+# Claim 8: refuse a dependency without a failure mode, then accept its waiver with a warning.
+exec git switch -c dependency passing
+exec cat machinery.yaml ../dependency.yaml
+cp stdout machinery.yaml
+gitcommit 'add a catalog dependency'
+exec sh ../gate.sh ../library-adopt.txt 1 passing
+stdout '^  ERROR  dependency-failure-mode: dependency:catalog: '
+exec cat machinery.yaml ../dependency-waiver.yaml
+cp stdout machinery.yaml
+gitcommit 'waive the missing catalog failure mode'
+exec sh ../gate.sh ../library-adopt.txt 0 passing
+stdout '^  warn   ratchet: waiver added since passing: dependency-failure-mode dependency:catalog \(the desk can lend while the catalog is offline\)$'
+
+# Claim 9: refuse an unlinked waiver for a row added since the passing commit.
+exec git switch -c unlinked-waiver passing
+exec cat docs/risks.md ../risk-row.md
+cp stdout docs/risks.md
+exec cat machinery.yaml ../unlinked-waiver.yaml
+cp stdout machinery.yaml
+exec mrun 0 gen
+gitcommit 'add and waive a new unlinked catalog row'
+exec sh ../gate.sh ../library-adopt.txt 1 passing
+stdout '^  ERROR  ratchet: unlinked waiver for a new failure mode since passing: fm:risk-5; '
+
+-- gate.sh --
+set -ef
+expected=$2
+commands=$(sed -n '/^gate:/{n;p;n;p;q;}' "$1")
+if [ "$#" -eq 3 ]; then
+    command=$(printf '%s\n' "$commands" | sed -n '2p')
+    case "$command" in
+        *'<base>'*) command=$(printf '%s\n' "$command" | sed "s/<base>/$3/");;
+        *) exit 1;;
+    esac
+else
+    command=$(printf '%s\n' "$commands" | sed -n '1p')
+fi
+set -- $command
+test "${1-}" = machinery
+shift
+exec mrun "$expected" "$@"
+-- readme.md --
+This project is checked with machinery.
+-- test_source.py --
+from pathlib import Path
+
+
+def test_project_has_source():
+    assert any(Path(__file__).parent.glob("*/*.go"))
+-- add-risk.sed --
+/^design:$/a\
+  risk: design/risk.yaml
+-- risk-none.yaml --
+version: 1
+none: "the librarian can see and reverse a mistaken loan"
+-- dependency.yaml --
+
+dependencies:
+  - {name: catalog, posture: real}
+-- dependency-waiver.yaml --
+
+waivers:
+  - {rule: dependency-failure-mode, id: "dependency:catalog", reason: "the desk can lend while the catalog is offline"}
+-- risk-row.md --
+RISK-5 | low | The catalog is slow. | The desk waits.
+-- unlinked-waiver.yaml --
+
+waivers:
+  - {rule: unlinked, id: "fm:risk-5", reason: "the catalog link is under review"}
