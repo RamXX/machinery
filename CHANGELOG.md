@@ -5,6 +5,17 @@ Notable changes to machinery, newest first. v1, the 0.x releases, keeps its hist
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-11-30
+
+### Upgrading from 2.1.0
+
+- A check that passed can fail after the upgrade: `machinery check --base` now reports an action
+  that the code served at the base and that is owed now, as it does for a proven obligation.
+- Nine lines of `machinery check` end with what to do. A script that matches one of them as a
+  whole line needs the new text (docs/formats.md gives each).
+
+### Changes
+
 - Reject marking a previously served action as owed after removing its serving marker.
 - Count critical and vital areas once each when their formal models are owed.
 - Add remedies to adoption-to-gate diagnostics and point tier findings to the risk declaration.
