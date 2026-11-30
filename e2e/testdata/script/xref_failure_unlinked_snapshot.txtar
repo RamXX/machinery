@@ -1,6 +1,8 @@
 # a links entry that names no subject links nothing, also where stage xref-failure runs on a
 # snapshot: in an assessment and in a rehearsal every row is unlinked, and the stage never
-# passes (docs/formats.md sections 6.6, 17.3 and 18)
+# passes (docs/formats.md sections 6.6, 17.3 and 18). The assessment fails the stage; the
+# rehearsal waives every unlinked row on a first adoption (section 17.2 step 6), so no row
+# is linked and no finding stands: the stage reads not demonstrated, never passed.
 fixture library proj
 cp garbage.yaml proj/design/risk-links.yaml
 cd proj
@@ -14,7 +16,10 @@ grep '^\| xref-failure \| failed \| 4 failure modes, 0 linked, 4 unlinked, ' out
 
 exec machinery -C proj adopt --rehearse --out out2
 grep '^checked: 4 failure modes, 0 linked, 4 unlinked, ' out2/stages/check.txt
-grep '^### xref-failure: failed: ' out2/rehearsal.md
+grep '^### xref-failure: not demonstrated: no failure mode names a subject$' out2/rehearsal.md
+! grep '^### xref-failure: failed: ' out2/rehearsal.md
+grep '^\| xref-failure \| not demonstrated: no failure mode names a subject \|$' out2/rehearsal.md
+! grep '^\| xref-failure \| passed' out2/rehearsal.md
 
 -- garbage.yaml --
 version: 1
