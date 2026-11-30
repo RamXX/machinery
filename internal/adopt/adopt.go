@@ -462,9 +462,8 @@ func (w *worker) addOwed(d *design.Design) error {
 	}
 	served := claims.Served
 	planned := w.planned
-	// Only what is new is owed: an id the committed obligation list already
-	// has was owed, or proven and pruned, before. Owing it again would undo
-	// the ratchet.
+	// After adoption, owing an id from the committed inventory again could
+	// undo the ratchet.
 	known, err := committedIDs(w.p)
 	if err != nil {
 		return err
@@ -501,15 +500,34 @@ func (w *worker) addOwed(d *design.Design) error {
 	return nil
 }
 
-// committedIDs returns the ids of the obligation list at HEAD (empty when
-// there is none, as on a first adoption, outside git or before the first
-// commit).
+// committedIDs returns the ids of the obligation list only if HEAD was adopted.
 func committedIDs(p *project.Project) (map[string]bool, error) {
 	res := map[string]bool{}
-	if head, err := gitx.HeadIfAny(p.Root); err != nil || head == "" {
+	head, err := gitx.HeadIfAny(p.Root)
+	if err != nil || head == "" {
 		return res, err
 	}
-	data, ok, err := gitx.Show(p.Root, "HEAD", strings.TrimSuffix(p.Cfg.Design.Gen, "/")+"/obligations.json")
+	config, ok, err := gitx.Show(p.Root, head, project.ConfigName)
+	if err != nil || !ok {
+		return res, err
+	}
+	adoption, ok, err := gitx.Show(p.Root, head, project.AdoptionName)
+	if err != nil {
+		return res, err
+	}
+	cfg, err := project.ParseWith(config, project.Present(adoption, ok))
+	if err != nil {
+		return res, nil // an invalid historical config cannot establish adoption
+	}
+	owed, _, err := gitx.Show(p.Root, head, cfg.Design.Owed)
+	if err != nil {
+		return res, err
+	}
+	entries, _ := design.ParseOwed(cfg.Design.Owed, owed)
+	if !design.ProjectAdopted(&project.Project{Root: p.Root, Cfg: *cfg}, &design.Design{Owed: entries}) {
+		return res, nil
+	}
+	data, ok, err := gitx.Show(p.Root, head, strings.TrimSuffix(p.Cfg.Design.Gen, "/")+"/obligations.json")
 	if err != nil || !ok {
 		return res, err
 	}

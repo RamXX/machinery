@@ -6204,9 +6204,9 @@ it works with an existing `machinery.yaml` that has one: `design:` counts the fi
 3. **Owed.** Runs `machinery gen` (with no design yet it writes an empty obligation list). When
    design sources exist and stages `model`, `machines` and `failure-modes` pass, it adds to
    `owed.yaml` every obligation and every unserved `act` id that is new: neither in the owed
-   list nor in the obligation list of the last commit (an id that list already has was owed
-   before, or has been proven and pruned since; owing it again would undo the ratchet). Each
-   is added with one of three reasons, the first that applies:
+   list nor, if the project was adopted at the last commit (section 14), in that commit's
+   obligation list (owing a known id again could undo the ratchet). Each is added with one of
+   three reasons, the first that applies:
 
    | Reason | For |
    |---|---|

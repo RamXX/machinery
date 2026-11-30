@@ -8,6 +8,8 @@ grep '"id": "inv:terminal-is-final"' design/gen/obligations.json
 gitinit
 exec git switch -c adoption
 exec machinery adopt --paths 'internal/shipping/**' --write
+# Leave debt for the later commit that tests adding it across the adoption boundary.
+rm design/owed.yaml
 gitcommit 'adopt the project'
 
 # Adoption may baseline a test that was already on main.

@@ -5,6 +5,7 @@ Notable changes to machinery, newest first. v1, the 0.x releases, keeps its hist
 
 ## [Unreleased]
 
+- First adoption records owed ids even when the generated obligation list was committed beforehand.
 - The ratchet lets first adoption record owed obligations and baseline files already present at the base, and warns about added unlinked waivers.
 
 - Adopted projects can waive inherited unlinked failure modes. Waived rows still count as

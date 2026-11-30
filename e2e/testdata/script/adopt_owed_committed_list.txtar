@@ -1,0 +1,61 @@
+# A generated inventory on main must not stand in for the first owed list.
+fixture brownfield p
+fixture brownfield-design p
+cd p
+cp ../team.yaml machinery.yaml
+exec machinery gen
+gitinit
+exec git show main:design/gen/obligations.json
+stdout '"id": "inv:terminal-is-final"'
+! exists design/owed.yaml
+exec git switch -c adoption
+exec machinery adopt --write
+stdout '^  design/owed.yaml$'
+exec machinery owed list
+stdout '^inv:terminal-is-final  '
+cp stdout ../p.owed
+exec sed -n 's/  .*//p' ../p.owed
+cp stdout ../p.ids
+gitcommit 'adopt the project'
+exec mrun 0 check --stage trace
+! stdout 'unverified:|unserved:'
+exec mrun 0 check --stage ratchet --base main
+cd ..
+
+# The same first adoption without a generated inventory owes the same ids.
+fixture brownfield q
+fixture brownfield-design q
+cd q
+cp ../team.yaml machinery.yaml
+! exists design/gen/obligations.json
+gitinit
+exec git switch -c adoption
+exec machinery adopt --write
+exec machinery owed list
+cp stdout ../q.owed
+exec sed -n 's/  .*//p' ../q.owed
+cmp stdout ../p.ids
+gitcommit 'adopt the project'
+exec mrun 0 check --stage trace
+! stdout 'unverified:|unserved:'
+
+# Once adopted, an id in the committed inventory is not owed again after pruning.
+cd ../p
+exec sed -e '/^  - id: inv:terminal-is-final$/{' -e N -e d -e '}' design/owed.yaml
+cp stdout design/owed.yaml
+! grep '^  - id: inv:terminal-is-final$' design/owed.yaml
+gitcommit 'prune the terminal invariant'
+exec machinery adopt --write
+exec machinery owed list
+! stdout '^inv:terminal-is-final  '
+
+-- team.yaml --
+version: 2
+design:
+  models: [design/model/depot.modelith.yaml]
+  machines: design/machines
+scope: ["internal/shipping/**"]
+tests:
+  e2e: ["e2e/**"]
+waivers:
+  - {rule: action-event, id: "act:Shipment.create", reason: "creation enters the initial state Created"}
