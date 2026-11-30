@@ -5,6 +5,8 @@ Notable changes to machinery, newest first. v1, the 0.x releases, keeps its hist
 
 ## [Unreleased]
 
+- The ratchet lets first adoption record owed obligations and baseline files already present at the base, and warns about added unlinked waivers.
+
 - Adopted projects can waive inherited unlinked failure modes. Waived rows still count as
   unlinked and cover no subject. The ratchet rejects waivers for failure modes added since the base.
   The id of such a waiver is `fm:<failure mode id>`; any other id is a config error. In a project

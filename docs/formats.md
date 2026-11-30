@@ -3826,6 +3826,13 @@ either file, and moving one from one file to the other changes nothing. The path
 obligations, the owed list, the risk file and the baselines at the base come from that
 configuration.
 
+When the project is adopted now and was not adopted at `<ref>` (section 14, using the files
+committed at `<ref>` for the base), the ratchet skips `proven-to-owed` and checks `baseline-grew`
+only for entries whose files were absent at `<ref>`. Files already at `<ref>` may enter the
+baseline, and files added since `<ref>` may not, even with wider scope. An added `unlinked`
+waiver gets the usual `waiver-added` warning. The stage prints one line:
+`warn   ratchet: adopted since <ref>: the owed list and the baselines were first recorded by adoption and are not compared`.
+
 ## 12. Verify
 
 Stage `verify` joins obligations to evidence.

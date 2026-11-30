@@ -1,0 +1,67 @@
+# Main has a generated obligation list, but adoption has yet to record debt or a baseline.
+fixture brownfield
+fixture brownfield-design
+cp .home/team.yaml machinery.yaml
+exec machinery gen
+grep '"id": "inv:terminal-is-final"' design/gen/obligations.json
+! exists design/owed.yaml
+gitinit
+exec git switch -c adoption
+exec machinery adopt --paths 'internal/shipping/**' --write
+gitcommit 'adopt the project'
+
+# Adoption may baseline a test that was already on main.
+grep '^  baseline: design/tests-baseline.yaml$' design/adoption.yaml
+grep 'internal/shipping/shipment_test.go' design/tests-baseline.yaml
+exec mrun 0 check --stage ratchet --base main
+stdout -count=1 '^  warn   ratchet: adopted since main: the owed list and the baselines were first recorded by adoption and are not compared$'
+! stdout 'baseline grew'
+
+# The obligation list on main did not establish that the invariant was proven.
+! exists design/owed.yaml
+cp .home/owed.yaml design/owed.yaml
+gitcommit 'owe the terminal invariant'
+exec mrun 0 check --stage ratchet --base main
+! stdout 'was proven at main'
+
+# An added unlinked waiver gets the usual warning even with an inventory at main.
+exec sh -c 'cat .home/waiver.yaml >> machinery.yaml'
+gitcommit 'record an unlinked waiver'
+exec mrun 0 check --stage ratchet --base main
+stdout '^  warn   ratchet: waiver added since main: unlinked fm:missing-link \(link under review\)$'
+! stdout 'unlinked waiver for a new failure mode'
+
+# A test added after main may not enter the baseline during adoption.
+cp .home/test.go internal/shipping/late_test.go
+exec machinery tests --write-baseline
+gitcommit 'baseline a new test'
+exec mrun 1 check --stage ratchet --base main
+stdout '^  ERROR  ratchet: baseline grew: unit-test internal/shipping/late_test\.go$'
+
+# One more new test is rejected against an already adopted base, with no adoption warning.
+cp .home/test.go internal/shipping/later_test.go
+exec machinery tests --write-baseline
+gitcommit 'baseline another new test'
+exec mrun 1 check --stage ratchet --base HEAD^
+stdout '^  ERROR  ratchet: baseline grew: unit-test internal/shipping/later_test\.go$'
+! stdout 'adopted since'
+
+-- .home/team.yaml --
+version: 2
+design:
+  models: [design/model/depot.modelith.yaml]
+  machines: design/machines
+scope: ["internal/shipping/**"]
+tests:
+  e2e: ["e2e/**"]
+waivers:
+  - {rule: action-event, id: "act:Shipment.create", reason: "creation enters the initial state Created"}
+-- .home/owed.yaml --
+version: 1
+owed:
+  - id: inv:terminal-is-final
+    reason: "coverage is still due"
+-- .home/waiver.yaml --
+  - {rule: unlinked, id: "fm:missing-link", reason: "link under review"}
+-- .home/test.go --
+package shipping

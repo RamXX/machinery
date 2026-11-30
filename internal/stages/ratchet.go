@@ -76,28 +76,33 @@ func Ratchet(ctx *Context) *report.Stage {
 			}
 		}
 	}
-	baseOwed := map[string]bool{}
+	var baseDesign design.Design
 	if data, ok := show(s, p.Root, ref, bcfg.Design.Owed); ok {
-		entries, _ := design.ParseOwed(bcfg.Design.Owed, data)
-		for _, e := range entries {
-			baseOwed[e.ID] = true
-		}
+		baseDesign.Owed, _ = design.ParseOwed(bcfg.Design.Owed, data)
+	}
+	baseOwed := baseDesign.OwedSet()
+	adoptedSince := design.ProjectAdopted(p, d) && !design.ProjectAdopted(bp, &baseDesign)
+	if adoptedSince {
+		s.Warnf("ratchet: adopted since %s: the owed list and the baselines were first recorded by adoption and are not compared", ref)
+		baseIDs = nil // the pre-adoption inventory does not restrict unlinked waivers
 	}
 
 	// proven-to-owed, obligation-removed, demoted, retired
 	nowOwed := d.OwedSet()
 	for _, a := range inv.Served {
-		ratchetStatus(s, d, a.ID, baseOwed[a.ID])
+		_, wasOwed := baseOwed[a.ID]
+		ratchetStatus(s, d, a.ID, wasOwed)
 	}
 	for _, o := range inv.Obligations {
-		if ratchetStatus(s, d, o.ID, baseOwed[o.ID]) {
+		_, wasOwed := baseOwed[o.ID]
+		if ratchetStatus(s, d, o.ID, wasOwed) {
 			continue
 		}
 		if !d.Known(o.ID) {
 			s.Warnf("ratchet: obligation removed since %s: %s", ref, o.ID)
 			continue
 		}
-		if !baseOwed[o.ID] {
+		if !adoptedSince && !wasOwed {
 			if e, owed := nowOwed[o.ID]; owed {
 				added, ok, err := addedPlatforms(p.Root, e.Reason, bcfg, &p.Cfg) // section 10.4
 				if err != nil {
@@ -168,7 +173,7 @@ func Ratchet(ctx *Context) *report.Stage {
 	vital := ratchetVital(s, d, base, lowered, inv)
 
 	// baseline-grew
-	entries := ratchetBaselines(s, p, bp, ref, widened)
+	entries := ratchetBaselines(s, p, bp, ref, widened, adoptedSince)
 
 	// spec-weakened
 	entries += ratchetSpecs(s, p, bp, ref)
@@ -393,7 +398,7 @@ func ratchetDeclaration(s *report.Stage, d *design.Design, base baseRisk, ref st
 
 // ratchetBaselines compares the arch and tests baselines with the base's and
 // returns the number of entries looked at.
-func ratchetBaselines(s *report.Stage, p, bp *project.Project, ref string, widened []string) int {
+func ratchetBaselines(s *report.Stage, p, bp *project.Project, ref string, widened []string, adoptedSince bool) int {
 	n := 0
 	for _, pair := range [][2]string{
 		{arch.BaselinePath(bp), arch.BaselinePath(p)},
@@ -415,9 +420,12 @@ func ratchetBaselines(s *report.Stage, p, bp *project.Project, ref string, widen
 			if had[e] {
 				continue
 			}
-			// a new entry is allowed only for a file that is newly in scope
 			file := subjectFile(e.Subject)
-			if project.Match(widened, file) && !project.Match(bp.Cfg.Scope, file) {
+			if adoptedSince {
+				if _, present := show(s, p.Root, ref, file); present {
+					continue
+				}
+			} else if project.Match(widened, file) && !project.Match(bp.Cfg.Scope, file) {
 				continue
 			}
 			s.Errorf("ratchet: baseline grew: %s %s", e.Rule, e.Subject)
