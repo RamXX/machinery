@@ -5,16 +5,32 @@ Notable changes to machinery, newest first. v1, the 0.x releases, keeps its hist
 
 ## [Unreleased]
 
-- First adoption waives uncovered cross-reference errors of waivable rules and inherited unlinked failure modes.
-- `adopt --write` names `machinery check` for the initial check and `machinery check --base <base>` for the ongoing gate.
-- First adoption records owed ids even when the generated obligation list was committed beforehand.
-- The ratchet lets first adoption record owed obligations and baseline files already present at the base, and warns about added unlinked waivers.
+## [2.1.0] - 2026-11-29
+
+### Upgrading from 2.0.0
+
+- A check that passed can fail after the upgrade. In a project without `design.risk` whose
+  design has a tier candidate, stage `formal` is not demonstrated and `machinery check` exits 1
+  until the risk file declares the areas or states `none: "<why>"` (Tiers, below).
+- `machinery adopt --write` prints two gate lines. Run `machinery check` until it passes, then
+  put `machinery check --base <base>` in the project's own check; `<base>` is the branch changes
+  land on.
+
+### Adoption and the gate
+
+- First adoption waives uncovered cross-reference errors of waivable rules and inherited unlinked
+  failure modes.
+- `adopt --write` names `machinery check` for the initial check and
+  `machinery check --base <base>` for the ongoing gate.
+- First adoption records owed ids even when the generated obligation list was committed
+  beforehand.
+- The ratchet lets first adoption record owed obligations and baseline files already present at
+  the base, and warns about added unlinked waivers.
 
 - Adopted projects can waive inherited unlinked failure modes. Waived rows still count as
   unlinked and cover no subject. The ratchet rejects waivers for failure modes added since the base.
   The id of such a waiver is `fm:<failure mode id>`; any other id is a config error. In a project
   that was not adopted the waiver takes no effect and stage `xref-failure` reports it as an ERROR.
-  In any other project the waiver takes no effect and stage `xref-failure` reports it as an ERROR.
 
 - `machinery check --base` warns about each cross-reference waiver added since the base, with
   its reason. Moving a waiver between configuration files or rewording its reason is silent.

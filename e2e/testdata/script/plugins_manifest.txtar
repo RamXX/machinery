@@ -28,9 +28,9 @@ exec sh -c '! grep -l "^model:" $REPO/agents/*.md'
 grep 'Experimental' $REPO/agents/machinery-delegate.md
 
 # A release build reports the version declared by the manifests, even from an archive.
-exec make -C $REPO build TOOLS=$WORK/release VERSION=2.0.0 BUILD_DATE=2026-01-02
+exec make -C $REPO build TOOLS=$WORK/release VERSION=2.1.0 BUILD_DATE=2026-01-02
 exec $WORK/release/machinery --version
-stdout '^machinery 2\.0\.0 \(([0-9a-f]{40}(-dirty)?|unknown), 2026-01-02\)$'
+stdout '^machinery 2\.1\.0 \(([0-9a-f]{40}(-dirty)?|unknown), 2026-01-02\)$'
 
 # every command the skill and the agent prompts name exists
 exec machinery
@@ -60,7 +60,7 @@ for (const f of [".claude-plugin/plugin.json", ".claude-plugin/marketplace.json"
   const who = m.author || m.owner;
   if (!who || who.name !== authors.name || who.url !== authors.url || Object.keys(who).length !== 2) throw new Error(f + ": author " + JSON.stringify(who));
   if (m.interface && m.interface.developerName !== authors.name) throw new Error(f + ": developerName " + m.interface.developerName);
-  if (f.endsWith("plugin.json") && m.version !== "2.0.0") throw new Error(f + ": version");
+  if (f.endsWith("plugin.json") && m.version !== "2.1.0") throw new Error(f + ": version");
   for (const k of ["skills", "agents"]) {
     if (m[k] && !fs.existsSync(path.join(repo, m[k]))) throw new Error(f + ": missing " + m[k]);
   }
