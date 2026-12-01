@@ -10,7 +10,7 @@ stdout 'ERROR  unit-test: internal/domain/calc_test.go'
 stdout 'ERROR  unit-test: internal/test_calc.py'
 ! stdout 'unit-test: e2e/'
 stdout 'failed: 3 finding\(s\)'
-stdout 'checked: 4 test files, 2 files under e2e roots, 12 markers'
+stdout '^checked: 4 test files, 2 files under e2e roots, 12 markers$'
 
 # a unit test with a double is only a unit test
 cp calc_mock_test.go.in internal/domain/calc_test.go

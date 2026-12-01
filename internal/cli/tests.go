@@ -8,7 +8,7 @@ import (
 )
 
 func init() {
-	Register(&Command{Name: "tests", Summary: "Check that tests are end to end: no unit tests, no test doubles.", Run: runTests})
+	Register(&Command{Name: "tests", Summary: "Check end-to-end tests and the adopted project's unit test policy.", Run: runTests})
 }
 
 func runTests(e *Env, args []string) int {
@@ -25,14 +25,14 @@ func runTests(e *Env, args []string) int {
 		return 2
 	}
 	if *write && testpolicy.Applies(p) {
-		vs, _, err := testpolicy.Violations(p)
+		inspection, err := testpolicy.Inspect(p)
 		if err == nil {
-			err = testpolicy.WriteBaseline(p, vs)
+			err = testpolicy.WriteBaseline(p, inspection.Violations)
 		}
 		if err != nil {
 			return e.Fail(err)
 		}
-		fmt.Fprintf(e.Stdout, "tests: wrote %d baseline entries to %s\n", len(vs), testpolicy.BaselinePath(p))
+		fmt.Fprintf(e.Stdout, "tests: wrote %d baseline entries to %s\n", len(inspection.Violations), testpolicy.BaselinePath(p))
 	}
 	return e.RunStages("tests", &stages.Context{P: p}, []string{"tests"})
 }

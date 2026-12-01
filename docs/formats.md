@@ -35,9 +35,9 @@ Three rules shape everything below:
   predicts before reading the proof), critical (plus a formal model), vital (plus the exact
   properties its code must keep, a core shaped so that a later version can prove them, and the
   assumptions that core makes, each with its evidence).
-- **Evidence comes from the real system.** There are no unit tests and no test doubles, in
-  machinery or in a project that uses it (section 9.4). Test quality is measured by probing
-  (section 20), not by counting tests.
+- **Evidence comes from the real system.** End-to-end tests use the real system (section 9.4).
+  An adopted project can keep unit tests in declared paths. Test quality is measured by probing
+  (section 20).
 - **A blocking check protects a named product behavior.** Every finding names a design id or a
   file that carries one. No check exists only to confirm that a sequence of steps was followed
   (section 3.4).
@@ -123,10 +123,13 @@ trace:                          # optional
     verifies: ["Checks:", "Proves:"]
     scenarios: ["Scenario:"]
     scenarios_exact: ["Objective:"]   # claim only when the text is a scenario name, silent otherwise
-tests:                          # optional: the end-to-end-only policy (section 9.4)
+tests:                          # optional: the test policy (section 9.4)
   e2e: ["e2e/**"]               # where tests live; default: trace.tests
   files: []                     # optional: replaces the default test-file patterns
   doubles: []                   # optional: replaces the default test-double markers
+  unit:                         # optional: where an adopted project keeps unit tests
+    paths: ["kernel/**", "service/**"]   # required: globs inside the project
+    reason: "the project's own gate checks unit test coverage"   # required: one line
   baseline: design/tests-baseline.yaml   # optional
 constraints:                    # optional
   layers:                       # ordered from lowest to highest
@@ -459,7 +462,8 @@ waivers:
 ```
 
 - These are all its keys: the ones `adopt` adds (section 17.2, steps 1, 4 and 5). Config errors
-  that name the file: any other key, named by its path (`hooks`, `design.risk`, `waivers.note`),
+  that name the file: any other key, named by its path (`hooks`, `design.risk`, `tests.unit`,
+  `waivers.note`),
   `config: design/adoption.yaml: line <n>: <key> is not a key adopt writes; remove it, or move it to machinery.yaml, which takes every key of section 2`,
   a `version` that is not 1 or a file with no document in it
   (`config: design/adoption.yaml: version must be 1`), and more than one document
@@ -675,7 +679,7 @@ configuration file is the versioned declaration; this command renders it.
 | `formal` | The formal model of a critical area is current, not vacuous and not weakened. |
 | `checkers` | Verdicts of external checkers are for this exact design. |
 | `arch` | The layering the design declares holds in the code. |
-| `tests` | Evidence comes from the real system: no unit tests, no test doubles. |
+| `tests` | End-to-end tests use the real system; unit tests follow the adopted project's policy. |
 | `trace` | Every action is served by code and every obligation is claimed by a test or owed. |
 | `contract` | Stories running in parallel build against the same design. |
 | `intake` | A requirement reaches the backlog only through the design it changed, and is closed once delivered; a closed story the story gate would not accept at HEAD is seen. |
@@ -2085,20 +2089,32 @@ JavaScript (`import`, `require`), Elixir (`alias`, `import`, `use`) and Rust (`u
 `mod`). A relative or project-rooted import is mapped to a project path; anything else is
 external and ignored. Function size is checked for Go only.
 
-### 9.4 Stage `tests`: end-to-end only
+### 9.4 Stage `tests`: end-to-end roots and unit test policy
 
-Evidence is only as good as the system it was taken from. The stage enforces two rules on test
+Evidence is only as good as the system it was taken from. The stage enforces rules on test
 files, where a test file is a file inside `scope` or under the e2e roots that matches a test-file
 pattern:
 
 | Rule | Check |
 |---|---|
-| `unit-test` | A test file must be under one of the e2e roots (`tests.e2e`). Anywhere else it is a unit test: `ERROR  unit-test: <file>`. |
+| `unit-test` | A test file outside the e2e roots (`tests.e2e`) is a unit test. If the project's `tests.unit.paths` allows it, it has no finding. Otherwise: `ERROR  unit-test: <file>`. |
 | `test-double` | A test file under the e2e roots must not contain a test-double marker: `ERROR  test-double: <file>: <marker>`. |
+| `tests.unit` | In an adopted project, each declared glob must match a unit test file: `ERROR  tests.unit: "<glob>" matches no unit test file; remove the glob (docs/formats.md section 9.4)`. In a project that was not adopted (section 14) the setting takes no effect: `ERROR  tests.unit: this setting is for a project brought in by machinery adopt; a project started with machinery keeps no unit tests: remove tests.unit and write the test end to end under an e2e root`. |
+
+`tests.unit` belongs in `machinery.yaml` only. It requires at least one project-relative glob
+in `paths` (`config: tests.unit.paths is required: list the globs where unit tests are allowed`)
+and a nonblank, single-line string in `reason` (`config: tests.unit.reason is required: say why
+this project keeps unit tests` when missing or blank, `config: tests.unit.reason must be one line`
+when it contains a line break or a control character). The path rules of section 2 apply. An
+empty or malformed glob is `config: tests.unit.paths: "<glob>" must be a glob`.
+`**` is allowed. List named directories when the project's unit tests are confined to them.
+A file that matches both a unit path and an e2e root is an e2e file and is checked for test
+doubles. Unit tests may use test doubles.
 
 A test claim outside the e2e roots is a finding of stage `trace` (section 8), even when its
-file is baselined. It does not satisfy `unverified`, supply a claimant or earn an adapter
-receipt (section 10.3). The check applies to tags and markers, regardless of the file's name.
+file is baselined or allowed by `tests.unit`. It does not satisfy `unverified`, supply a claimant
+or earn an adapter receipt (section 10.3). The check applies to tags and markers, regardless of
+the file's name.
 
 Default test-file patterns: `**/*_test.go`, `**/*.{test,spec}.{js,jsx,ts,tsx,mjs,cjs}`,
 `**/test_*.py`, `**/*_test.py`, `**/*_test.exs`, `**/*_test.rs`. Default markers (plain
@@ -2108,7 +2124,9 @@ replace the defaults.
 
 An existing project lists what it already has in the baseline, with the same rules as the
 architecture baseline: a listed violation prints as `warn   baselined: <message>`, a stale entry
-is an ERROR, the file only shrinks, and `machinery tests --write-baseline` writes it.
+is an ERROR, the file only shrinks, and `machinery tests --write-baseline` writes it. An entry
+for a unit test now allowed by `tests.unit.paths` is stale. Rewriting the baseline drops that
+entry and keeps the `tests.baseline` setting.
 
 ```yaml
 version: 1
@@ -2117,11 +2135,12 @@ baseline:
   - {rule: test-double, subject: "e2e/api_test.go: gomock"}
 ```
 
-`checked:` counts test files, files under e2e roots and markers looked for. Not applicable when
-neither `tests:` nor `trace.tests` is configured. A project with nothing under its e2e roots and
-no test file at all is `not demonstrated: nothing to check`. End-to-end tests in a form the
-patterns do not know (a shell script, say) count as files under the e2e roots; name them with
-`tests.files` to have them scanned for test doubles.
+`checked:` counts test files, files under e2e roots and markers looked for. When `tests.unit`
+is set it ends with `, <n> allowed unit test files`, counting each allowed file once. The stage is
+not applicable when neither `tests:` nor `trace.tests` is configured. A project with nothing under
+its e2e roots and no test file at all is `not demonstrated: nothing to check`. End-to-end tests in a
+form the patterns do not know (a shell script, say) count as files under the e2e roots; name them
+with `tests.files` to have them scanned for test doubles.
 
 ## 10. Runs and receipts
 
@@ -4469,7 +4488,7 @@ kind of those paths: `design/owed.yaml (the owed list) changed since`. A record 
 commit is not looked for. `machinery adopt --write` names the
 line the project's own gate runs (section 17.2).
 
-For this line a project is adopted when its configuration (`machinery.yaml` with
+For this line and stage `tests`, a project is adopted when its configuration (`machinery.yaml` with
 `design/adoption.yaml`, section 2.1) sets `tests.baseline` (section 9.4), or when its owed list
 holds an entry with a reason `machinery adopt` wrote. `adopt --write` sets `tests.baseline` in
 every project it adopts, with a design or before any exists (section 17.2, step 1), and nothing
@@ -6229,9 +6248,9 @@ it works with an existing `machinery.yaml` that has one: `design:` counts the fi
    stay there and nothing is moved: both files are read. A `design/adoption.yaml` in a
    directory that has no `machinery.yaml` is refused before anything is written, exit 2:
    `config: design/adoption.yaml exists and machinery.yaml does not: it holds what adopt added to a machinery.yaml; restore that file or remove this one`.
-2. **Baselines.** Writes the tests baseline with every unit test and test double now in scope
-   (section 9.4), and the architecture baseline when `constraints` are configured. Existing
-   entries are kept; entries are added only for paths newly in scope.
+2. **Baselines.** Writes the tests baseline with every `unit-test` and `test-double` violation
+   now in scope (section 9.4), and the architecture baseline when `constraints` are configured.
+   Existing entries are kept; entries are added only for paths newly in scope.
 3. **Owed.** Runs `machinery gen` (with no design yet it writes an empty obligation list). When
    design sources exist and stages `model`, `machines` and `failure-modes` pass, it adds to
    `owed.yaml` every obligation and every unserved `act` id that is new: neither in the owed
@@ -6889,8 +6908,8 @@ passed.
 The probe is expensive: one test run per mutation. It is run per batch and at the end of an epic,
 not per story, and it is never part of `machinery check` or `machinery verify`.
 
-The probe is the measure of test quality in this method. There are no unit tests to count; a
-suite is good when it kills the mutations of the behavior it claims.
+The probe measures the quality of the tests that claim behavior. A suite is good when it kills
+the mutations of the behavior it claims.
 
 ## 21. Agent surfaces
 

@@ -1,4 +1,4 @@
-// Package testpolicy enforces the end-to-end-only rules on test files
+// Package testpolicy enforces the rules for end-to-end and unit test files
 // (docs/formats.md section 9.4).
 package testpolicy
 
@@ -8,17 +8,22 @@ import (
 	"strings"
 
 	"github.com/RamXX/machinery/v2/internal/baseline"
+	"github.com/RamXX/machinery/v2/internal/design"
 	"github.com/RamXX/machinery/v2/internal/project"
 )
 
-// Violation is one finding of the tests stage.
+// Violation is one finding that the tests baseline can record.
 type Violation = baseline.Violation
 
-// Counts is what the stage looked at.
-type Counts struct {
-	TestFiles int // test files in scope or under an e2e root
-	E2EFiles  int // files under the e2e roots
-	Markers   int // test-double markers looked for
+// Inspection is what the stage looked at and what it found.
+type Inspection struct {
+	TestFiles        int // test files in scope or under an e2e root
+	E2EFiles         int // files under the e2e roots
+	Markers          int // test-double markers looked for
+	AllowedUnitFiles int
+	Violations       []Violation
+	UnusedUnitPaths  []string
+	UnitRefused      bool
 }
 
 // DefaultFiles are the test-file patterns used when tests.files is empty.
@@ -65,47 +70,85 @@ func BaselinePath(p *project.Project) string {
 	return p.Cfg.Tests.Baseline
 }
 
-// Violations applies both rules. The result is sorted by rule, then subject.
-func Violations(p *project.Project) ([]Violation, Counts, error) {
+// Inspect scans test files. Violations are sorted by rule, then subject.
+// Problems with tests.unit are kept separate from baseline violations.
+func Inspect(p *project.Project) (Inspection, error) {
 	patterns, markers := Policy(p)
 	roots := p.TestRoots()
 	all, err := p.Files()
 	if err != nil {
-		return nil, Counts{}, err
+		return Inspection{}, err
 	}
-	c := Counts{Markers: len(markers)}
-	var vs []Violation
+	globs, refused := allowedUnitPaths(p)
+	result := Inspection{Markers: len(markers), UnitRefused: refused}
+	matched := make(map[string]bool, len(globs))
+	for _, glob := range globs {
+		matched[glob] = false
+	}
 	for _, f := range all {
 		underRoot := project.Match(roots, f)
 		if underRoot {
-			c.E2EFiles++
+			result.E2EFiles++
 		}
 		if !project.Match(patterns, f) || !(underRoot || p.InScope(f)) {
 			continue
 		}
-		c.TestFiles++
+		result.TestFiles++
 		if !underRoot {
-			vs = append(vs, Violation{Rule: "unit-test", Subject: f, Message: "unit-test: " + f})
+			allowed := false
+			for glob := range matched {
+				if project.Match([]string{glob}, f) {
+					matched[glob] = true
+					allowed = true
+				}
+			}
+			if allowed {
+				result.AllowedUnitFiles++
+			} else {
+				result.Violations = append(result.Violations, Violation{Rule: "unit-test", Subject: f, Message: "unit-test: " + f})
+			}
 			continue
 		}
 		data, err := p.Read(f)
 		if err != nil {
-			return nil, c, err
+			return Inspection{}, err
 		}
 		for _, m := range markers {
 			if strings.Contains(string(data), m) {
 				subject := fmt.Sprintf("%s: %s", f, m)
-				vs = append(vs, Violation{Rule: "test-double", Subject: subject, Message: "test-double: " + subject})
+				result.Violations = append(result.Violations, Violation{Rule: "test-double", Subject: subject, Message: "test-double: " + subject})
 			}
 		}
 	}
-	sort.Slice(vs, func(i, j int) bool {
-		if vs[i].Rule != vs[j].Rule {
-			return vs[i].Rule < vs[j].Rule
+	for glob, hit := range matched {
+		if !hit {
+			result.UnusedUnitPaths = append(result.UnusedUnitPaths, glob)
 		}
-		return vs[i].Subject < vs[j].Subject
+	}
+	sort.Strings(result.UnusedUnitPaths)
+	sort.Slice(result.Violations, func(i, j int) bool {
+		if result.Violations[i].Rule != result.Violations[j].Rule {
+			return result.Violations[i].Rule < result.Violations[j].Rule
+		}
+		return result.Violations[i].Subject < result.Violations[j].Subject
 	})
-	return vs, c, nil
+	return result, nil
+}
+
+// allowedUnitPaths returns the effective allowance and whether the setting was refused.
+func allowedUnitPaths(p *project.Project) (paths []string, refused bool) {
+	t := p.Cfg.Tests
+	if t == nil || t.Unit == nil {
+		return nil, false
+	}
+	var d design.Design
+	if t.Baseline == "" {
+		d.Owed, _ = design.LoadOwed(p)
+	}
+	if !design.ProjectAdopted(p, &d) {
+		return nil, true
+	}
+	return t.Unit.Paths, false
 }
 
 // WriteBaseline records the violations in the configured baseline file.

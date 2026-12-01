@@ -52,7 +52,7 @@ var Defs = []Def{
 	{"formal", "The formal model of a critical area is current, not vacuous and not weakened."},
 	{"checkers", "Verdicts of external checkers are for this exact design."},
 	{"arch", "The layering the design declares holds in the code."},
-	{"tests", "Evidence comes from the real system: no unit tests, no test doubles."},
+	{"tests", "End-to-end tests use the real system; unit tests follow the adopted project's policy."},
 	{"trace", "Every action is served by code and every obligation is claimed by a test or owed."},
 	{"contract", "Stories running in parallel build against the same design."},
 	{"intake", "A requirement reaches the backlog only through the design it changed, and is closed once delivered; a closed story the story gate would not accept at HEAD is seen."},

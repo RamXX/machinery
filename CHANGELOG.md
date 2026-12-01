@@ -9,10 +9,15 @@ Notable changes to machinery, newest first. v1, the 0.x releases, keeps its hist
 
 - Move tests that claim obligations under the e2e roots (`tests.e2e`) or remove their tags,
   because stage `trace` now reports `outside-e2e` and `verify` can lose proof of their claims.
+- With `tests.unit`, stage `tests` adds an allowed-unit-file count and fails on unused globs,
+  use in a project that was not adopted, or stale entries for newly allowed files. Run
+  `machinery tests --write-baseline` to drop the stale entries. The `tests` help and `checks`
+  descriptions now mention the policy for adopted projects.
 
 ### Changes
 
 - Count only claims under the e2e roots in trace and evidence, including Go adapter receipts.
+- Let adopted projects declare the paths where they keep unit tests.
 
 ## [2.2.0] - 2026-11-30
 

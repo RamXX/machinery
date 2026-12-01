@@ -372,10 +372,38 @@ type Markers struct {
 }
 
 type Tests struct {
-	E2E      []string `yaml:"e2e,omitempty"`
-	Files    []string `yaml:"files,omitempty"`
-	Doubles  []string `yaml:"doubles,omitempty"`
-	Baseline string   `yaml:"baseline,omitempty"`
+	E2E      []string   `yaml:"e2e,omitempty"`
+	Files    []string   `yaml:"files,omitempty"`
+	Doubles  []string   `yaml:"doubles,omitempty"`
+	Unit     *UnitTests `yaml:"unit,omitempty"`
+	Baseline string     `yaml:"baseline,omitempty"`
+}
+
+// UnitTests declares where an adopted project keeps unit tests (section 9.4).
+type UnitTests struct {
+	Paths  []string `yaml:"paths"`
+	Reason string   `yaml:"reason"`
+}
+
+func (u *UnitTests) validate() error {
+	if len(u.Paths) == 0 {
+		return Errf("tests.unit.paths is required: list the globs where unit tests are allowed")
+	}
+	for _, g := range u.Paths {
+		if err := CheckPath("tests.unit.paths", g); err != nil {
+			return err
+		}
+		if strings.TrimSpace(g) == "" || !ValidGlob(g) {
+			return Errf("tests.unit.paths: %q must be a glob", g)
+		}
+	}
+	if strings.TrimSpace(u.Reason) == "" {
+		return Errf("tests.unit.reason is required: say why this project keeps unit tests")
+	}
+	if !OneLine(u.Reason) || strings.ContainsAny(u.Reason, "\u2028\u2029") {
+		return Errf("tests.unit.reason must be one line")
+	}
+	return nil
 }
 
 type Layer struct {
@@ -1176,6 +1204,9 @@ func (c *Config) validate() error {
 	}
 	if c.Tests != nil {
 		steps = append(steps, check("tests.e2e", c.Tests.E2E...), check("tests.baseline", c.Tests.Baseline))
+		if c.Tests.Unit != nil {
+			steps = append(steps, c.Tests.Unit.validate())
+		}
 	}
 	if c.Constraints != nil {
 		names := map[string]bool{}

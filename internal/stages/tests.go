@@ -15,7 +15,7 @@ func Tests(ctx *Context) *report.Stage {
 	if !testpolicy.Applies(p) {
 		return s.NotApplicable("no tests or trace.tests configured")
 	}
-	vs, c, err := testpolicy.Violations(p)
+	inspection, err := testpolicy.Inspect(p)
 	if err != nil {
 		s.Errorf("cannot read test files: %v", err)
 		return s
@@ -24,9 +24,18 @@ func Tests(ctx *Context) *report.Stage {
 	for _, msg := range problems {
 		s.Errorf("%s", msg)
 	}
-	baseline.Apply(s, entries, vs)
-	s.Count(c.TestFiles, "test files").Count(c.E2EFiles, "files under e2e roots").Count(c.Markers, "markers")
-	if c.TestFiles == 0 && c.E2EFiles == 0 && s.Blocking() == 0 {
+	baseline.Apply(s, entries, inspection.Violations)
+	if inspection.UnitRefused {
+		s.Errorf("tests.unit: this setting is for a project brought in by machinery adopt; a project started with machinery keeps no unit tests: remove tests.unit and write the test end to end under an e2e root")
+	}
+	for _, glob := range inspection.UnusedUnitPaths {
+		s.Errorf("tests.unit: %q matches no unit test file; remove the glob (docs/formats.md section 9.4)", glob)
+	}
+	s.Count(inspection.TestFiles, "test files").Count(inspection.E2EFiles, "files under e2e roots").Count(inspection.Markers, "markers")
+	if p.Cfg.Tests != nil && p.Cfg.Tests.Unit != nil {
+		s.Count(inspection.AllowedUnitFiles, "allowed unit test files")
+	}
+	if inspection.TestFiles == 0 && inspection.E2EFiles == 0 && s.Blocking() == 0 {
 		s.NotDemonstrated("nothing to check")
 	}
 	return s

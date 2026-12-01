@@ -18,14 +18,14 @@ import (
 func (w *worker) baselines() error {
 	p := w.p
 	if testpolicy.Applies(p) && testpolicy.BaselinePath(p) != "" {
-		vs, _, err := testpolicy.Violations(p)
+		inspection, err := testpolicy.Inspect(p)
 		if err != nil {
 			return err
 		}
 		inTests := func(old *project.Project, f string) bool {
 			return old.InScope(f) || project.Match(old.TestRoots(), f)
 		}
-		if err := w.merge(testpolicy.BaselinePath(p), vs, inTests); err != nil {
+		if err := w.merge(testpolicy.BaselinePath(p), inspection.Violations, inTests); err != nil {
 			return err
 		}
 	}

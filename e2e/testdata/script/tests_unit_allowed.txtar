@@ -1,0 +1,162 @@
+# Adopt a project with unit tests and an existing configuration. Only the owner writes tests.unit.
+fixture brownfield depot
+cd depot
+cp ../depot.yaml machinery.yaml
+gitinit
+exec mrun 0 adopt --paths 'internal/**' --write --no-backlog
+cmp machinery.yaml ../depot.yaml
+! grep '^ *unit:' design/adoption.yaml
+cp design/tests-baseline.yaml before.yaml
+grep '^  - \{rule: unit-test, subject: "internal/billing/invoice_test\.go"\}$' before.yaml
+
+# With no unit setting the summary ends after the markers.
+exec mrun 0 check --stage tests
+stdout '^checked: 2 test files, 1 files under e2e roots, 12 markers$'
+
+# Rewriting drops the allowed file and leaves shipping in the baseline.
+cp ../allowed.yaml machinery.yaml
+exec mrun 0 tests --write-baseline
+stdout '^tests: wrote 1 baseline entries to design/tests-baseline\.yaml$'
+cmp design/tests-baseline.yaml ../shipping-baseline.yaml
+exec mrun 0 check --stage tests
+stdout '^checked: 2 test files, 1 files under e2e roots, 12 markers, 1 allowed unit test files$'
+stdout '^  warn   baselined: unit-test: internal/shipping/shipment_test\.go$'
+! stdout '^.*invoice_test\.go.*$'
+stdout '^passed$'
+
+# A new billing test can use a double and needs no baseline entry.
+cp ../tax_test.go.in internal/billing/tax_test.go
+exec mrun 0 check --stage tests
+stdout '^checked: 3 test files, 1 files under e2e roots, 12 markers, 2 allowed unit test files$'
+! stdout '^.*tax_test\.go.*$'
+stdout '^passed$'
+
+# The original invoice entry is now stale.
+cp before.yaml design/tests-baseline.yaml
+exec mrun 1 check --stage tests
+stdout '^  ERROR  stale baseline entry: unit-test internal/billing/invoice_test\.go$'
+stdout '^failed: 1 finding\(s\)$'
+cp ../shipping-baseline.yaml design/tests-baseline.yaml
+
+# Unused globs are errors, even after a baseline rewrite.
+exec sed 's|"internal/billing/\*\*"|"internal/billing/**", "internal/none/**"|' ../allowed.yaml
+cp stdout machinery.yaml
+exec mrun 1 check --stage tests
+stdout '^  ERROR  tests\.unit: "internal/none/\*\*" matches no unit test file; remove the glob \(docs/formats\.md section 9\.4\)$'
+stdout '^failed: 1 finding\(s\)$'
+exec mrun 1 tests --write-baseline
+stdout '^  ERROR  tests\.unit: "internal/none/\*\*" matches no unit test file; remove the glob \(docs/formats\.md section 9\.4\)$'
+cmp design/tests-baseline.yaml ../shipping-baseline.yaml
+
+# Malformed settings are config errors before any stage runs.
+exec sed '/^    reason:/d' ../allowed.yaml
+cp stdout machinery.yaml
+exec mrun 2 check --stage tests
+stderr '^config: tests\.unit\.reason is required: say why this project keeps unit tests$'
+! stdout .
+exec sed '/^    paths:/d' ../allowed.yaml
+cp stdout machinery.yaml
+exec mrun 2 check --stage tests
+stderr '^config: tests\.unit\.paths is required: list the globs where unit tests are allowed$'
+! stdout .
+exec sed 's|internal/billing|../billing|' ../allowed.yaml
+cp stdout machinery.yaml
+exec mrun 2 check --stage tests
+stderr '^config: tests\.unit\.paths: "\.\./billing/\*\*" must stay inside the project root$'
+exec sed -f ../multiline.sed ../allowed.yaml
+cp stdout machinery.yaml
+exec mrun 2 check --stage tests
+stderr '^config: tests\.unit\.reason must be one line$'
+
+# Adoption's own config refuses the key.
+cp ../depot.yaml machinery.yaml
+cp design/adoption.yaml before-adoption.yaml
+cp ../unit-adoption.yaml design/adoption.yaml
+exec mrun 2 check --stage tests
+stderr '^config: design/adoption\.yaml: line 3: tests\.unit is not a key adopt writes; remove it, or move it to machinery\.yaml, which takes every key of section 2$'
+cp before-adoption.yaml design/adoption.yaml
+
+# End-to-end classification wins. Broad and overlapping globs count each unit file once.
+exec sed 's|"internal/billing/\*\*"|"**", "internal/billing/**"|' ../allowed.yaml
+cp stdout machinery.yaml
+exec mrun 0 tests --write-baseline
+stdout '^tests: wrote 0 baseline entries to design/tests-baseline\.yaml$'
+cp ../double_test.go.in e2e/double_test.go
+exec mrun 1 check --stage tests
+stdout '^checked: 4 test files, 2 files under e2e roots, 12 markers, 3 allowed unit test files$'
+stdout '^  ERROR  test-double: e2e/double_test\.go: gomock$'
+stdout '^failed: 1 finding\(s\)$'
+
+# An e2e file does not make a unit path used.
+exec sed 's|"internal/billing/\*\*"|"**", "e2e/**"|' ../allowed.yaml
+cp stdout machinery.yaml
+exec mrun 1 check --stage tests
+stdout '^  ERROR  tests\.unit: "e2e/\*\*" matches no unit test file; remove the glob \(docs/formats\.md section 9\.4\)$'
+stdout '^failed: 2 finding\(s\)$'
+cd ..
+
+# A project that was not adopted still reports the unit test despite the setting.
+fixture shop shop
+cd shop
+cp ../shop.yaml machinery.yaml
+cp ../calc_test.go.in internal/domain/calc_test.go
+exec mrun 1 check --stage tests
+stdout '^checked: 1 test files, 1 files under e2e roots, 12 markers, 0 allowed unit test files$'
+stdout '^  ERROR  tests\.unit: this setting is for a project brought in by machinery adopt; a project started with machinery keeps no unit tests: remove tests\.unit and write the test end to end under an e2e root$'
+stdout '^  ERROR  unit-test: internal/domain/calc_test\.go$'
+stdout '^failed: 2 finding\(s\)$'
+
+# An adoption reason in the owed list is also an adoption signal, even without a baseline.
+cp ../adopted-owed.yaml design/owed.yaml
+exec mrun 0 check --stage tests
+stdout '^checked: 1 test files, 1 files under e2e roots, 12 markers, 1 allowed unit test files$'
+stdout '^passed$'
+
+-- depot.yaml --
+version: 2
+scope: ["internal/**"]
+tests:
+  e2e: ["e2e/**"]
+-- allowed.yaml --
+version: 2
+scope: ["internal/**"]
+tests:
+  e2e: ["e2e/**"]
+  unit:
+    paths: ["internal/billing/**"]
+    reason: "the project's own gate checks unit test coverage"
+-- shipping-baseline.yaml --
+version: 1
+baseline:
+  - {rule: unit-test, subject: "internal/shipping/shipment_test.go"}
+-- tax_test.go.in --
+package billing
+
+// A unit test can use a gomock double without affecting end-to-end policy.
+-- double_test.go.in --
+package e2e
+
+// gomock
+-- calc_test.go.in --
+package domain
+
+import "testing"
+
+func TestCalc(t *testing.T) {}
+-- unit-adoption.yaml --
+version: 1
+tests:
+  unit: {paths: ["internal/billing/**"], reason: "test coverage gate"}
+-- multiline.sed --
+s/^    reason:.*/    reason: "first line\\nsecond line"/
+-- shop.yaml --
+version: 2
+tests:
+  e2e: ["e2e/**"]
+  unit:
+    paths: ["internal/domain/**"]
+    reason: "the project's own gate checks unit test coverage"
+-- adopted-owed.yaml --
+version: 1
+owed:
+  - {id: "fm:payment-provider-down", reason: "unproven at adoption (1a2b3c4)"}
