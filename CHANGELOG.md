@@ -5,7 +5,9 @@ Notable changes to machinery, newest first. v1, the 0.x releases, keeps its hist
 
 ## [Unreleased]
 
-### Upgrading
+## [2.3.0] - 2026-11-30
+
+### Upgrading from 2.2.0
 
 - Move tests that claim obligations under the e2e roots (`tests.e2e`) or remove their tags,
   because stage `trace` now reports `outside-e2e` and `verify` can lose proof of their claims.

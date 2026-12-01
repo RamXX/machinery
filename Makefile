@@ -2,7 +2,7 @@
 SHELL := /bin/sh
 JOBS ?= 4
 # The release version, stamped by make build. Only a release commit changes it.
-VERSION ?= 2.2.0
+VERSION ?= 2.3.0
 BUILD_DATE ?= $(shell date -u +%Y-%m-%d)
 VERSION_PKG := github.com/RamXX/machinery/v2/internal/version
 TOOLS := $(CURDIR)/.bin

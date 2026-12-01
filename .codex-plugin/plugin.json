@@ -1,6 +1,6 @@
 {
   "name": "machinery",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "description": "Join a design to evidence from real end-to-end runs, plan the unproven as a backlog graph, and gate each story by its risk tier.",
   "author": {
     "name": "The Machinery Authors",
