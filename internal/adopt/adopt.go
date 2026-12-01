@@ -28,6 +28,9 @@ type Options struct {
 	Write bool     // --write
 	// NoBacklog never runs the backlog tool (a rehearsal, section 17.3).
 	NoBacklog bool
+	// ForeignBacklogRoot is the project work tree for detection during a rehearsal.
+	// Ordinary adoption leaves it empty and detects in Root.
+	ForeignBacklogRoot string
 	// SkipBacklog never runs the backlog tool either: --no-backlog or
 	// MACHINERY_NO_BACKLOG=1 (section 15.1).
 	SkipBacklog bool
@@ -155,7 +158,8 @@ func Run(o Options) (*Result, error) {
 	if oldP != nil {
 		exe = oldP.Cfg.Tools.BD
 	}
-	res := &Result{Name: filepath.Base(root), Write: o.Write, Sha: "no commit", Backlog: readBacklog(root, exe, o.NoBacklog, o.SkipBacklog)}
+	res := &Result{Name: filepath.Base(root), Write: o.Write, Sha: "no commit",
+		Backlog: readBacklog(root, o.ForeignBacklogRoot, exe, o.NoBacklog, o.SkipBacklog)}
 	commit, err := gitx.HeadIfAny(root)
 	if err != nil {
 		return nil, err

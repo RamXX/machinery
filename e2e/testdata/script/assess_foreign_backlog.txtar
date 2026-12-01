@@ -1,0 +1,72 @@
+fixture tracker-files files
+mv files/.vault vault
+cd files
+gitinit
+cd ..
+mv vault files/.vault
+
+# 1. Count only regular Markdown files directly in the issue directory.
+mkdir files/.vault/issues/nested.md
+cp files/.vault/issues/first.md files/.vault/issues/nested.md/third.md
+cp files/.vault/issues/first.md files/.vault/issues/notes.txt
+exec ln -s first.md files/.vault/issues/link.md
+exec mrun 0 -C files assess --out assessed
+stdout '^backlog: not demonstrated: a backlog in nd is not read$'
+grep '^backlog: nd found \(\.vault/issues: 2 issue file\(s\)\); move its issues to bd \(docs/brownfield\.md, step 1\)$' assessed/report.md
+grep '^not demonstrated: a backlog in nd is not read$' assessed/stages/backlog.txt
+
+# 2. A shared-vault marker alone identifies the tracker.
+fixture tracker-shared shared
+cp files/machinery.yaml shared/machinery.yaml
+cd shared
+gitinit
+cd ..
+exec mrun 0 -C shared assess --out assessed-shared
+stdout '^backlog: not demonstrated: a backlog in nd is not read$'
+grep '^backlog: nd found \(\.vault/\.nd-shared\.yaml\); its issues are kept outside the work tree$' assessed-shared/report.md
+
+# An ordinary nd config is also a sign. Its contents are not parsed.
+mv shared/.vault/.nd-shared.yaml shared/.vault/.nd.yaml
+exec mrun 0 -C shared assess --out assessed-config
+stdout '^backlog: not demonstrated: a backlog in nd is not read$'
+grep '^backlog: nd found \(\.vault/\.nd\.yaml\); move its issues to bd \(docs/brownfield\.md, step 1\)$' assessed-config/report.md
+
+# 3. With neither tracker the existing report and outcome still print.
+mkdir empty
+cp files/machinery.yaml empty/machinery.yaml
+cd empty
+gitinit
+cd ..
+exec mrun 0 -C empty assess --out assessed-empty
+stdout '^backlog: not applicable: none found \(no \.beads/issues\.jsonl\)$'
+grep '^backlog: none found$' assessed-empty/report.md
+exec ln -s ../files/.vault empty/.vault
+exec mrun 0 -C empty adopt
+stdout '^backlog: none found$'
+
+# 4. A bd export keeps its lines and outcome. The nd sign follows them.
+mkdir files/.beads
+exec touch files/.beads/issues.jsonl
+exec mrun 0 -C files assess --out assessed-both
+stdout '^backlog: passed; checked: 0 issues, 0 open, 0 naming an obligation$'
+grep '^export: \.beads/issues\.jsonl, 0 issues$' assessed-both/report.md
+grep '^gates needing the backlog: none in 0 gate file\(s\)\nalso found: nd \(\.vault/issues: 2 issue file\(s\)\)$' assessed-both/report.md
+rm -r files/.beads
+
+# 5. Adopt reports the tracker, including when bd reads are disabled.
+exec mrun 0 -C files adopt
+stdout '^backlog: nd found; move its issues to bd \(docs/brownfield\.md, step 1\)$'
+exec mrun 0 -C files adopt --no-backlog
+stdout '^backlog: nd found; move its issues to bd \(docs/brownfield\.md, step 1\)$'
+
+# 6. Plan still needs a configured bd backlog and gives specific guidance.
+exec mrun 2 -C files plan --summary
+stderr '^config: no backlog configured: nd found; move its issues to bd \(docs/brownfield\.md, step 1\), then set backlog\.tool: bd in machinery\.yaml$'
+exec mrun 2 -C empty plan --summary
+stderr '^config: no backlog configured: set backlog\.tool: bd in machinery\.yaml$'
+
+# 7. The rehearsal reports the live signs although they are outside the snapshot.
+exec mrun 0 -C files adopt --rehearse --out rehearsed
+grep '^- backlog: nd found; move its issues to bd \(docs/brownfield\.md, step 1\)$' rehearsed/rehearsal.md
+! exists rehearsed/snapshot/.vault
+! grep '^backlog:' rehearsed/snapshot/design/adoption.yaml

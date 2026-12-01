@@ -7,11 +7,14 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+
+	"github.com/RamXX/machinery/v2/internal/backlog"
 )
 
-// Backlog is what adopt reads of the project's own bd backlog. It never writes.
+// Backlog is what adopt reads of the project's backlog. It never writes.
 type Backlog struct {
 	Found    bool // a .beads directory exists
+	Foreign  string
 	Runnable bool // bd answered
 	NotRead  bool // a rehearsal: bd is never run (section 17.3)
 	Skipped  bool // --no-backlog or MACHINERY_NO_BACKLOG=1: bd is never run (section 15.1)
@@ -24,6 +27,8 @@ type Backlog struct {
 // Line is the backlog line of the report.
 func (b Backlog) Line() string {
 	switch {
+	case !b.Found && b.Foreign != "":
+		return fmt.Sprintf("backlog: %s found; %s", b.Foreign, backlog.NDMigrationHint)
 	case !b.Found:
 		return "backlog: none found"
 	case b.NotRead:
@@ -64,9 +69,15 @@ type rawIssue struct {
 // readBacklog runs bd in the project directory when a .beads directory exists,
 // unless notRead (a rehearsal) or skip (the switch of section 15.1) says not
 // to. A missing or failing bd is reported in the result, never as an error.
-func readBacklog(root, exe string, notRead, skip bool) Backlog {
+func readBacklog(root, foreignRoot, exe string, notRead, skip bool) Backlog {
 	var b Backlog
 	if info, err := os.Stat(filepath.Join(root, ".beads")); err != nil || !info.IsDir() {
+		if foreignRoot == "" {
+			foreignRoot = root
+		}
+		if foreign, found := backlog.DetectForeign(foreignRoot); found {
+			b.Foreign = foreign.Name
+		}
 		return b
 	}
 	b.Found = true
