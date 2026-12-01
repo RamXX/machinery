@@ -35,7 +35,7 @@ cd ..
 # dropping the abuse case for the consequential action fails the cross-reference tier only
 cp failure-modes-no-abuse.yaml design/failure-modes.yaml
 exec mrun 1 lint --stage xref-failure
-stdout 'ERROR  tiered-action-abuse: act:Order.ship: consequential action \(area shipping-permission\) has no failure mode of kind abuse'
+stdout '^  ERROR  tiered-action-abuse: act:Order\.ship: consequential action \(area shipping-permission\) has no failure mode of kind abuse; add one with subject act:Order\.ship or waive this rule for the action with a reason \(docs/formats\.md section 6\.7\)$'
 
 -- machinery-full.yaml --
 version: 2

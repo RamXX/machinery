@@ -6,19 +6,19 @@ stdout '^passed$'
 # no abuse case for the consequential action
 cp no-abuse.yaml design/failure-modes.yaml
 exec mrun 1 lint --stage xref-failure
-stdout 'ERROR  tiered-action-abuse: act:Order.pay: consequential action \(area payment-permission\) has no failure mode of kind abuse; add one with subject act:Order.pay'
+stdout '^  ERROR  tiered-action-abuse: act:Order\.pay: consequential action \(area payment-permission\) has no failure mode of kind abuse; add one with subject act:Order\.pay or waive this rule for the action with a reason \(docs/formats\.md section 6\.7\)$'
 stdout 'failed: 1 finding\(s\)'
 
 # a fault on the action is not an abuse case, and neither is an abuse case on the entity
 cp fault-only.yaml design/failure-modes.yaml
 exec mrun 1 lint --stage xref-failure
-stdout 'ERROR  tiered-action-abuse: act:Order.pay: consequential action'
+stdout '^  ERROR  tiered-action-abuse: act:Order\.pay: consequential action \(area payment-permission\) has no failure mode of kind abuse; add one with subject act:Order\.pay or waive this rule for the action with a reason \(docs/formats\.md section 6\.7\)$'
 
 # critical actions need one too; an action in two areas names both and takes the higher tier
 cp two-areas.yaml design/risk.yaml
 cp no-abuse.yaml design/failure-modes.yaml
 exec mrun 1 lint --stage xref-failure
-stdout 'ERROR  tiered-action-abuse: act:Order.pay: critical action \(area order-payment, payment-permission\) has no failure mode of kind abuse'
+stdout '^  ERROR  tiered-action-abuse: act:Order\.pay: critical action \(area order-payment, payment-permission\) has no failure mode of kind abuse; add one with subject act:Order\.pay or waive this rule for the action with a reason \(docs/formats\.md section 6\.7\)$'
 ! stdout 'act:Order.cancel'
 stdout 'checked: 2 failure modes, 1 invokes, 1 dependencies, 1 tiered actions'
 

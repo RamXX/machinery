@@ -1550,12 +1550,13 @@ Operations without a binding are counted and are not an error (reads and queries
 | `subject-resolves` | Every failure-mode subject names an existing invoke, a configured dependency, a model action, a model entity, a state of the named machine that is tagged `failure`, an event in the named machine's `_failure_events` or `_refusal_events`, or, for `machine:<id>`, a machine of the design, bound to the model or not. |
 | `invoke-failure-mode` | Every `invoke` `src` of every machine is the subject of at least one failure mode. |
 | `dependency-failure-mode` | Every configured dependency is the subject of at least one failure mode. |
-| `tiered-action-abuse` | Every action that belongs to a consequential, critical or vital area (section 23) is the subject of at least one failure mode of kind `abuse`. |
+| `tiered-action-abuse` | Every action that yields an obligation (section 4.1) and belongs to a consequential, critical or vital area (section 23) is the subject of at least one failure mode of kind `abuse`. |
 | `failure-state-mode` | Every state tagged `failure` of every machine is the subject (`state:<machine id>.<State>`) of at least one failure mode. |
 | `failure-event-mode` | Every `_failure_events` entry of every machine is the subject (`event:<machine id>.<event>`) of at least one failure mode. |
 
-The stage applies when `design.failure_modes` or `import.failure_modes` is configured, or when
-any machine declares a failure state or a failure event (section 5.2). An imported row that is
+The stage applies when `design.failure_modes` or `import.failure_modes` is configured, when any
+machine declares a failure state or a failure event (section 5.2), or when an action that yields
+an obligation belongs to a consequential, critical or vital area (section 23). An imported row that is
 not linked (section 5.4.1) and a failure mode declared subject-less (`no_subject`, section 5.4)
 are counted among the failure modes and take part in no rule. A `machine:` subject takes part in
 `subject-resolves` alone: naming a machine covers none of its invokes, failure states and
@@ -1569,7 +1570,8 @@ A `system:` subject takes part in none of the rules of the table. Its name must 
 `ERROR  unknown-system: system:<name>: failure mode <id>: <name> is not a configured system; declare it under systems in machinery.yaml (no waiver covers an unknown system)`.
 `unknown-system` is not a rule a waiver may name (section 6.7), and a waiver of
 `subject-resolves` for a `system:` subject matches no finding and is stale. A
-finding that asks for a failure mode says where to declare it: in the file of
+finding that asks for a failure mode for an invoke, dependency, failure state or failure event
+says where to declare it: in the file of
 `design.failure_modes` when there is one, else in the links file of `import.failure_modes`
 (`a links file (import.failure_modes.links)` when none is configured). When every failure mode
 that names the subject of such a finding of `invoke-failure-mode`, `dependency-failure-mode`,
@@ -1595,11 +1597,14 @@ When at least one of the unlinked ones names a subject that resolves and only la
 `..., 4 unlinked, 3 name a subject and no required value, ...`. Stage `failure-modes` prints the
 same counts from the same account (section 6.3). `machinery assess` carries the line as it is
 (section 18).
-With no failure-mode file
-configured only `failure-state-mode` and `failure-event-mode` run: each failure state and failure
-event is a finding that says to configure `design.failure_modes`, and `checked:` counts failure
-states and failure events only. Not applicable when there is neither a failure-mode file nor a
-failure state or failure event.
+A tiered action without abuse coverage prints this finding:
+`ERROR  tiered-action-abuse: <action id>: <tier> action (area <area names>) has no failure mode of kind abuse; add one with subject <action id> or waive this rule for the action with a reason (docs/formats.md section 6.7)`.
+The finding uses the highest tier and lists the area names in sorted order, separated by commas
+and spaces. With no failure-mode file configured, only `tiered-action-abuse`, `failure-state-mode`
+and `failure-event-mode` check subjects. Each failure state and failure event has a finding that
+says to configure `design.failure_modes`. The `checked:` line counts tiered actions when there
+are any, followed by failure states and failure events. With no failure-mode file, tiered action,
+failure state or failure event, the stage is `not applicable: no design.failure_modes configured`.
 
 A failure mode, native or imported, is **linked** when all of this holds: its subject has one of
 the forms of section 5.4, its `required` value is one of the four, it has no `no_subject` key,
@@ -7295,6 +7300,11 @@ order routine, consequential, critical, vital.
 | consequential | Published contract semantics, authorization, tenant isolation, money or audit integrity, data migrations. | An abuse case for every action in the area (section 6.6), and acceptance by a fresh verifier who predicts a disproving observation before reading the proof (section 15.6). |
 | critical | Promises whose break harms users and that tests rarely reach: races, lost or repeated work, structural rules that must hold for every shape of data. | A formal model with the checks of section 16. The area yields the obligation `fv:<name>`. |
 | vital | Paths that must never go wrong: a customer charged twice, an audit record lost, a signature attributed to the wrong person. | Everything critical adds; the exact properties the code must keep, the core that holds them, shaped for a proof (section 9), and what that core assumes, each assumption with its evidence (section 23.1). Each property yields the proof obligation `pf:<area>:<name>` (section 23.2) and the area its property record (section 23.4). |
+
+Every action that yields an obligation (section 4.1) in a consequential, critical or vital
+area needs an abuse failure mode that names it as the subject. Stage `xref-failure` checks this
+even when no failure-mode file is configured (section 6.6). A waiver of `tiered-action-abuse`
+for the action requires a reason (section 6.7).
 
 **What vital is for, and what it is not.** A formal model (section 16) checks the design; it does
 not check the code that runs. On most paths that gap is acceptable: the tests and the model

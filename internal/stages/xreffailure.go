@@ -12,13 +12,14 @@ import (
 
 func init() { Bind("xref-failure", XrefFailure) }
 
-var xrefFailureRules = []string{"subject-resolves", "invoke-failure-mode", "dependency-failure-mode", "tiered-action-abuse",
-	"failure-state-mode", "failure-event-mode", project.RuleUnlinked}
+var xrefFailureRules = []string{"subject-resolves", "invoke-failure-mode", "dependency-failure-mode", ruleTieredActionAbuse,
+	ruleFailureState, ruleFailureEvent, project.RuleUnlinked}
 
-// The rules that hold the failure states and failure events of the machines.
+// The subject rules that apply without a failure-mode file.
 const (
-	ruleFailureState = "failure-state-mode"
-	ruleFailureEvent = "failure-event-mode"
+	ruleTieredActionAbuse = "tiered-action-abuse"
+	ruleFailureState      = "failure-state-mode"
+	ruleFailureEvent      = "failure-event-mode"
 )
 
 // XrefFailure is stage xref-failure (section 6.6).
@@ -28,14 +29,18 @@ func XrefFailure(ctx *Context) *report.Stage {
 	d := ctx.Design()
 	fstates, fevents := failureSubjects(d)
 	if !d.HasFailureModes() {
-		if len(fstates) == 0 && len(fevents) == 0 {
+		abuseWaivers := waiversFor(p, ruleTieredActionAbuse)
+		tiered := tieredActionGaps(s, abuseWaivers, d, nil)
+		if tiered == 0 && len(fstates) == 0 && len(fevents) == 0 {
 			w := waiversFor(p, project.RuleUnlinked)
 			w.refuseUnlinked(s, p, d)
 			w.stale(s)
 			return s.NotApplicable("no design.failure_modes configured")
 		}
-		// the machines declare failures and nothing says what to do about
-		// them: only the two rules that ask for it run
+		if tiered > 0 {
+			abuseWaivers.stale(s)
+			s.Count(tiered, "tiered actions")
+		}
 		w := waiversFor(p, ruleFailureState, ruleFailureEvent, project.RuleUnlinked)
 		w.refuseUnlinked(s, p, d)
 		failureGaps(s, w, fstates, fevents, nil, func(_, what, when string) string {
@@ -67,22 +72,7 @@ func XrefFailure(ctx *Context) *report.Stage {
 			w.find(s, "dependency-failure-mode", id, "%s", a.gap(p, d, id, "dependency", "declare what happens when it fails in "+d.FailureModeTarget()))
 		}
 	}
-	tiered := 0
-	for _, sv := range d.Served {
-		tier, areas := d.Tier(sv.ID)
-		if tier == design.Routine {
-			continue
-		}
-		tiered++
-		if !abused[sv.ID] {
-			var names []string
-			for _, a := range areas {
-				names = append(names, a.Name)
-			}
-			sort.Strings(names)
-			w.find(s, "tiered-action-abuse", sv.ID, "%s action (area %s) has no failure mode of kind abuse; add one with subject %s", tier, strings.Join(names, ", "), sv.ID)
-		}
-	}
+	tiered := tieredActionGaps(s, w, d, abused)
 	failureGaps(s, w, fstates, fevents, named, func(id, what, when string) string {
 		return a.gap(p, d, id, what, "declare what the system must do when it "+when+" in "+d.FailureModeTarget())
 	})
@@ -124,6 +114,30 @@ func XrefFailure(ctx *Context) *report.Stage {
 		s.NotDemonstrated("no failure mode names a subject; link a failure mode to a subject (docs/formats.md section 6.6)")
 	}
 	return s
+}
+
+// tieredActionGaps checks abuse coverage and counts the actions it checked.
+func tieredActionGaps(s *report.Stage, w *waivers, d *design.Design, abused map[string]bool) int {
+	tiered := 0
+	for _, sv := range d.Served {
+		tier, areas := d.Tier(sv.ID)
+		if tier == design.Routine {
+			continue
+		}
+		tiered++
+		if abused[sv.ID] {
+			continue
+		}
+		var names []string
+		for _, a := range areas {
+			names = append(names, a.Name)
+		}
+		sort.Strings(names)
+		w.find(s, ruleTieredActionAbuse, sv.ID,
+			"%s action (area %s) has no failure mode of kind abuse; add one with subject %s or waive this rule for the action with a reason (docs/formats.md section 6.7)",
+			tier, strings.Join(names, ", "), sv.ID)
+	}
+	return tiered
 }
 
 // linksTarget names where an imported row is linked or declared subject-less.

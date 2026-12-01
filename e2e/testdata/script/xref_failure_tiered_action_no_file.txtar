@@ -1,0 +1,125 @@
+# A tiered action needs abuse coverage even without a failure-mode file.
+cp no-file.yaml minimal/machinery.yaml
+cd minimal
+gitinit
+exec mrun 1 check --stage xref-failure
+stdout '^checked: 1 tiered actions, 0 failure states, 0 failure events$'
+stdout '^  ERROR  tiered-action-abuse: act:Document\.publish: consequential action \(area publishing\) has no failure mode of kind abuse; add one with subject act:Document\.publish or waive this rule for the action with a reason \(docs/formats\.md section 6\.7\)$'
+stdout '^failed: 1 finding\(s\)$'
+stdout '^machinery check: 0 passed, 1 failed, 0 not demonstrated, 0 not applicable$'
+
+# A waiver names the action and prints its reason.
+cp ../waived.yaml machinery.yaml
+exec mrun 0 check --stage xref-failure
+stdout '^  warn   waived: tiered-action-abuse: act:Document\.publish: consequential action \(area publishing\) has no failure mode of kind abuse; add one with subject act:Document\.publish or waive this rule for the action with a reason \(docs/formats\.md section 6\.7\) \(publishing is disabled for now\)$'
+stdout '^passed$'
+
+# A linked abuse failure mode covers the action.
+cp ../with-file.yaml machinery.yaml
+cp ../abuse.yaml design/failure-modes.yaml
+exec mrun 0 check --stage xref-failure
+stdout '^checked: 1 failure modes, 0 invokes, 0 dependencies, 1 tiered actions, 0 failure states, 0 failure events$'
+stdout '^passed$'
+! stdout '^  (ERROR|DRIFT|warn) +.*$'
+
+# A risk area with only an invariant leaves the stage inapplicable.
+rm design/failure-modes.yaml
+cp ../no-file.yaml machinery.yaml
+cp ../invariant-only.yaml design/risk.yaml
+exec mrun 0 check --stage xref-failure
+stdout '^not applicable: no design\.failure_modes configured$'
+cmp stdout ../not-applicable.txt
+! stderr '.'
+
+# With neither file configured the output has the same bytes.
+cp ../no-risk.yaml machinery.yaml
+rm design/risk.yaml
+exec mrun 0 check --stage xref-failure
+stdout '^not applicable: no design\.failure_modes configured$'
+cmp stdout ../not-applicable.txt
+! stderr '.'
+
+# Existing fixtures with failure-mode files retain their xref-failure blocks in a full check.
+cd ..
+fixture shop shop
+cd shop
+gitinit
+exec mrun 1 check
+stdout '^== xref-failure ==\nchecked: 1 failure modes, 1 invokes, 0 dependencies, 0 tiered actions, 0 failure states, 0 failure events\npassed$'
+cd ..
+fixture shop formal
+fixture shop-formal formal
+cd formal
+gitinit
+exec mrun 1 check
+stdout '^== xref-failure ==\nchecked: 4 failure modes, 1 invokes, 0 dependencies, 3 tiered actions, 0 failure states, 0 failure events\npassed$'
+cd ..
+fixture shop vital
+fixture shop-vital vital
+cd vital
+gitinit
+exec mrun 1 check
+stdout '^== xref-failure ==\nchecked: 5 failure modes, 1 invokes, 0 dependencies, 3 tiered actions, 0 failure states, 0 failure events\npassed$'
+
+-- no-file.yaml --
+version: 2
+design:
+  models: [design/document.modelith.yaml]
+  risk: design/risk.yaml
+-- waived.yaml --
+version: 2
+design:
+  models: [design/document.modelith.yaml]
+  risk: design/risk.yaml
+waivers:
+  - {rule: tiered-action-abuse, id: "act:Document.publish", reason: "publishing is disabled for now"}
+-- with-file.yaml --
+version: 2
+design:
+  models: [design/document.modelith.yaml]
+  risk: design/risk.yaml
+  failure_modes: design/failure-modes.yaml
+-- no-risk.yaml --
+version: 2
+design:
+  models: [design/document.modelith.yaml]
+-- minimal/design/document.modelith.yaml --
+kind: DomainModel
+version: v1
+title: Documents
+entities:
+  Document:
+    definition: "A document."
+    attributes:
+      - {name: title, type: string}
+    invariants:
+      - {id: document-has-title, statement: "A document has a title."}
+    actions:
+      - {name: publish, actor: Editor}
+-- minimal/design/risk.yaml --
+version: 1
+areas:
+  - name: publishing
+    tier: consequential
+    why: "Publishing requires permission."
+    ids: ["act:Document.publish"]
+-- invariant-only.yaml --
+version: 1
+areas:
+  - name: titles
+    tier: consequential
+    why: "The title appears in the published index."
+    ids: ["inv:document-has-title"]
+-- abuse.yaml --
+version: 1
+failure_modes:
+  - id: publish-without-permission
+    kind: abuse
+    subject: act:Document.publish
+    failure: "A caller without permission tries to publish."
+    required: refuse
+    behavior: "The request is refused and the document stays private."
+-- not-applicable.txt --
+== xref-failure ==
+not applicable: no design.failure_modes configured
+machinery check: 0 passed, 0 failed, 0 not demonstrated, 1 not applicable
