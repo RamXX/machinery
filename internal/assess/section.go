@@ -39,6 +39,7 @@ type section struct {
 	own    *report.Stage
 	stages []*report.Stage
 	lines  []string
+	notice string // a line also printed on stdout after the summary
 	facts  map[string]any
 	text   string // the saved output of a section of its own, before its block
 	rules  []rule

@@ -46,6 +46,9 @@ func Tests(ctx *Context) *report.Stage {
 	if p.Cfg.Tests != nil && p.Cfg.Tests.Unit != nil {
 		s.Count(inspection.AllowedUnitFiles, "allowed unit test files")
 	}
+	if inspection.OutsideScope > 0 {
+		s.Warnf("%s", testpolicy.OutsideScopeLine(inspection.OutsideScope))
+	}
 	if inspection.TestFiles == 0 && inspection.E2EFiles == 0 && s.Blocking() == 0 {
 		s.NotDemonstrated("nothing to check")
 	}

@@ -40,18 +40,49 @@ func ratchetUnit(s *report.Stage, p, base *project.Project, ref string) {
 }
 
 func ratchetE2E(s *report.Stage, p, base *project.Project, ref string, baseTests []baseline.Entry, baseAdopted bool) {
-	seen := set(base.TestRoots().Paths)
+	baseRoots, nowRoots := base.TestRoots(), p.TestRoots()
+	seen := set(baseRoots.Paths)
 	var added []string
-	for _, glob := range p.TestRoots().Paths {
+	for _, glob := range nowRoots.Paths {
 		if !seen[glob] {
 			added = append(added, glob)
 			seen[glob] = true
 		}
 	}
-	if len(added) == 0 {
-		return
+	addedMarked, retained := markedRootChanges(baseRoots.Marked, nowRoots.Marked)
+	if len(added)+len(addedMarked.Marked) > 0 {
+		files, err := baseUnitFiles(base, ref, baseTests, baseAdopted)
+		if err != nil {
+			s.Errorf("ratchet: cannot list test files at %s: %v", ref, err)
+			return
+		}
+		for _, glob := range added {
+			root := project.TestRoots{Paths: []string{glob}}
+			var matches []string
+			for _, file := range files {
+				match, _ := root.Match(file, nil) // a path-only root never reads the file
+				if match.Included() {
+					matches = append(matches, file)
+				}
+			}
+			widenedE2ERoot(s, ref, fmt.Sprintf("%q", glob), matches)
+		}
+		if len(addedMarked.Marked) > 0 {
+			if err := ratchetAddedMarked(s, p, ref, addedMarked, files); err != nil {
+				s.Errorf("ratchet: cannot compare marked e2e roots at %s: %v", ref, err)
+				return
+			}
+		}
 	}
+	if len(retained.Marked) > 0 {
+		retained.Paths = nowRoots.Paths
+		if err := ratchetMarkedFiles(s, p, base, ref, retained); err != nil {
+			s.Errorf("ratchet: cannot compare marked e2e roots at %s: %v", ref, err)
+		}
+	}
+}
 
+func baseUnitFiles(base *project.Project, ref string, baseTests []baseline.Entry, baseAdopted bool) ([]string, error) {
 	unitFiles := map[string]bool{}
 	for _, e := range baseTests {
 		if e.Rule == "unit-test" && e.Subject != "" {
@@ -61,35 +92,29 @@ func ratchetE2E(s *report.Stage, p, base *project.Project, ref string, baseTests
 	if t := base.Cfg.Tests; baseAdopted && t != nil && t.Unit != nil {
 		allowed, err := unitTestsAt(base, ref, t.Unit.Paths)
 		if err != nil {
-			s.Errorf("ratchet: cannot list test files at %s: %v", ref, err)
-			return
+			return nil, err
 		}
 		for _, file := range allowed {
 			unitFiles[file] = true
 		}
 	}
-	files := slices.Sorted(maps.Keys(unitFiles))
-	for _, glob := range added {
-		root := project.TestRoots{Paths: []string{glob}}
-		first, count := "", 0
-		for _, file := range files {
-			match, _ := root.Match(file, nil) // a path-only root never reads the file
-			if match.Included() {
-				if count == 0 {
-					first = file
-				}
-				count++
-			}
-		}
-		if count == 0 {
-			s.Warnf("ratchet: e2e roots widened since %s: %q", ref, glob)
-			continue
-		}
-		if count > 1 {
-			first += fmt.Sprintf(" (and %d more)", count-1)
-		}
-		s.Errorf("ratchet: e2e roots widened: %q takes in unit tests of %s: %s; a unit test does not become end to end by configuration: move the tests, or allow the path in tests.unit", glob, ref, first)
+	return slices.Sorted(maps.Keys(unitFiles)), nil
+}
+
+// widenedE2ERoot expects matches in path order.
+func widenedE2ERoot(s *report.Stage, ref, root string, matches []string) {
+	if len(matches) == 0 {
+		s.Warnf("ratchet: e2e roots widened since %s: %s", ref, root)
+		return
 	}
+	s.Errorf("ratchet: e2e roots widened: %s takes in unit tests of %s: %s; a unit test does not become end to end by configuration: move the tests, or allow the path in tests.unit", root, ref, firstTestPath(matches))
+}
+
+func firstTestPath(files []string) string {
+	if len(files) == 1 {
+		return files[0]
+	}
+	return fmt.Sprintf("%s (and %d more)", files[0], len(files)-1)
 }
 
 // unitTestsAt finds unit test files at the base that match the given paths.
@@ -101,25 +126,12 @@ func unitTestsAt(base *project.Project, ref string, paths []string) ([]string, e
 	patterns, _ := testpolicy.Policy(base)
 	roots := base.TestRoots()
 	var matches []string
-filesAtBase:
 	for _, file := range files {
-		if !project.Match(paths, file) || !project.Match(patterns, file) || !base.InScope(file) {
+		if !project.Match(paths, file) || !project.Match(patterns, file) || !base.InScope(file) || skippedTestPath(file) {
 			continue
 		}
-		for dir := path.Dir(file); dir != "."; dir = path.Dir(dir) {
-			if project.SkipDir(path.Base(dir)) {
-				continue filesAtBase
-			}
-		}
 		root, err := roots.Match(file, func() ([]byte, error) {
-			data, ok, err := gitx.Show(base.Root, ref, file)
-			if err != nil {
-				return nil, fmt.Errorf("%s: %w", file, err)
-			}
-			if !ok {
-				return nil, fmt.Errorf("%s: missing from the committed tree", file)
-			}
-			return data, nil
+			return readTestAt(base.Root, ref, file)
 		})
 		if err != nil {
 			return nil, err
@@ -129,4 +141,24 @@ filesAtBase:
 		}
 	}
 	return matches, nil
+}
+
+func skippedTestPath(file string) bool {
+	for dir := path.Dir(file); dir != "."; dir = path.Dir(dir) {
+		if project.SkipDir(path.Base(dir)) {
+			return true
+		}
+	}
+	return false
+}
+
+func readTestAt(root, ref, file string) ([]byte, error) {
+	data, ok, err := gitx.Show(root, ref, file)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", file, err)
+	}
+	if !ok {
+		return nil, fmt.Errorf("%s: missing from the committed tree", file)
+	}
+	return data, nil
 }

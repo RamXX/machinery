@@ -14,6 +14,7 @@ import (
 	"github.com/RamXX/machinery/v2/internal/report"
 	"github.com/RamXX/machinery/v2/internal/stages"
 	"github.com/RamXX/machinery/v2/internal/tags"
+	"github.com/RamXX/machinery/v2/internal/testpolicy"
 	"github.com/RamXX/machinery/v2/internal/tiers"
 	"github.com/RamXX/machinery/v2/internal/vital"
 )
@@ -35,6 +36,10 @@ func (a *assessment) inventory(s *section) {
 		return
 	}
 	s.lines = r.FactLines()
+	if r.Counts.OutsideScope > 0 {
+		s.notice = testpolicy.OutsideScopeLine(r.Counts.OutsideScope)
+		s.lines = append(s.lines, s.notice)
+	}
 	langs := r.Languages
 	if langs == nil {
 		langs = []string{}

@@ -1,0 +1,86 @@
+fixture marked-lanes project
+cd project
+gitinit
+
+# 1. An added marked pair that takes in no baselined or allowed unit test warns.
+cp ../marked.yaml machinery.yaml
+exec mrun 0 check --stage ratchet --base HEAD
+stdout '^== ratchet ==\nchecked: 0 obligations, 1 scope globs, 0 tiered ids, 0 baseline entries\n  warn   ratchet: e2e roots widened since HEAD: "test/\*\*/\*_test\.py" containing "lane: e2e"\npassed$'
+
+# 2. The same pair over a baselined unit test replaces the warning with an error.
+cp ../baselined.yaml machinery.yaml
+cp ../baseline.yaml test-baseline.yaml
+gitcommit 'baseline the unit tests'
+exec cat ../marked.yaml ../baseline-setting.yaml
+cp stdout machinery.yaml
+cp ../empty-baseline.yaml test-baseline.yaml
+exec mrun 1 check --stage ratchet --base HEAD
+stdout '^  ERROR  ratchet: e2e roots widened: "test/\*\*/\*_test\.py" containing "lane: e2e" takes in unit tests of HEAD: test/a_test\.py; a unit test does not become end to end by configuration: move the tests, or allow the path in tests\.unit$'
+! stdout '^  warn   ratchet: e2e roots widened since HEAD: "test/\*\*/\*_test\.py" containing "lane: e2e"$'
+stdout '^failed: 1 finding\(s\)$'
+
+# Adding the marker alongside the pair also takes in the base's baselined test.
+exec cat ../marker.txt test/b_test.py
+cp stdout test/b_test.py
+exec mrun 1 check --stage ratchet --base HEAD
+stdout '^  ERROR  ratchet: e2e roots widened: "test/\*\*/\*_test\.py" containing "lane: e2e" takes in unit tests of HEAD: test/a_test\.py \(and 1 more\); a unit test does not become end to end by configuration: move the tests, or allow the path in tests\.unit$'
+stdout '^failed: 1 finding\(s\)$'
+cd ..
+
+fixture marked-lanes retained
+cd retained
+cp ../marked.yaml machinery.yaml
+gitinit
+
+# 3. With the configuration unchanged, adding the marker counts base unit tests.
+exec cat ../marker.txt test/c_test.py
+cp stdout test/c_test.py
+exec mrun 0 check --stage ratchet --base HEAD
+stdout '^== ratchet ==\nchecked: 0 obligations, 1 scope globs, 0 tiered ids, 0 baseline entries\n  warn   ratchet: 1 unit test file\(s\) of HEAD are end to end by marker now: test/c_test\.py\npassed$'
+exec cat ../marker.txt test/b_test.py
+cp stdout test/b_test.py
+exec mrun 0 check --stage ratchet --base HEAD
+stdout '^== ratchet ==\nchecked: 0 obligations, 1 scope globs, 0 tiered ids, 0 baseline entries\n  warn   ratchet: 2 unit test file\(s\) of HEAD are end to end by marker now: test/b_test\.py \(and 1 more\)\npassed$'
+gitcommit 'mark the remaining files'
+
+# 4. Removing the entry is quiet in ratchet. Tests judges all three as unit tests.
+cp ../unmarked.yaml machinery.yaml
+exec mrun 0 check --stage ratchet --base HEAD
+stdout '^== ratchet ==\nchecked: 0 obligations, 1 scope globs, 0 tiered ids, 0 baseline entries\npassed$'
+exec mrun 1 check --stage tests
+stdout '^checked: 3 test files, 0 files under e2e roots, 12 markers$'
+stdout '^  ERROR  unit-test: test/a_test\.py; tests are end to end: move it under an e2e root \(tests\.e2e\) or delete it \(docs/formats\.md section 9\.4\)$'
+stdout '^  ERROR  unit-test: test/b_test\.py; tests are end to end: move it under an e2e root \(tests\.e2e\) or delete it \(docs/formats\.md section 9\.4\)$'
+stdout '^  ERROR  unit-test: test/c_test\.py; tests are end to end: move it under an e2e root \(tests\.e2e\) or delete it \(docs/formats\.md section 9\.4\)$'
+stdout '^failed: 3 finding\(s\)$'
+
+-- unmarked.yaml --
+version: 2
+scope: ["test/**"]
+tests:
+  e2e: ["e2e/**"]
+-- marked.yaml --
+version: 2
+scope: ["test/**"]
+tests:
+  e2e: ["e2e/**"]
+  e2e_marked:
+    - {paths: ["test/**/*_test.py"], contains: ["lane: e2e"]}
+-- baselined.yaml --
+version: 2
+scope: ["test/**"]
+tests:
+  e2e: ["e2e/**"]
+  baseline: test-baseline.yaml
+-- baseline-setting.yaml --
+  baseline: test-baseline.yaml
+-- baseline.yaml --
+version: 1
+baseline:
+  - {rule: unit-test, subject: "test/a_test.py"}
+  - {rule: unit-test, subject: "test/b_test.py"}
+-- empty-baseline.yaml --
+version: 1
+baseline: []
+-- marker.txt --
+# lane: e2e

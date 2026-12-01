@@ -1,0 +1,4 @@
+version: 2
+scope: ["test/**"]
+tests:
+  e2e: ["e2e/**"]

@@ -1,0 +1,87 @@
+fixture scoped-tests project
+cd project
+gitinit
+
+# 1. A narrow scope reports each excluded test once and judges none of them.
+exec mrun 1 check --stage tests
+stdout '^== tests ==\nchecked: 0 test files, 0 files under e2e roots, 12 markers\n  warn   test files outside scope: 3; add their directories to scope so they are judged\nnot demonstrated: nothing to check$'
+exec mrun 0 assess --out $WORK/narrow
+stdout '^inventory: passed; checked: 6 files\ntest files outside scope: 3; add their directories to scope so they are judged$'
+grep '^test files outside scope: 3; add their directories to scope so they are judged$' $WORK/narrow/stages/inventory.txt
+grep '^test files: 0 under e2e roots, 0 elsewhere \(unit tests\), 0 with test doubles$' $WORK/narrow/stages/inventory.txt
+
+# 2. Adding the directory removes the line and all three tests are judged.
+cp machinery.yaml $WORK/narrow.yaml
+cp ../wide.yaml machinery.yaml
+gitcommit 'include the test directory'
+exec mrun 1 check --stage tests
+! stdout '^  warn   test files outside scope: [0-9]+; add their directories to scope so they are judged$'
+stdout '^checked: 3 test files, 0 files under e2e roots, 12 markers$'
+stdout '^  ERROR  unit-test: test/a_test\.py; tests are end to end: move it under an e2e root \(tests\.e2e\) or delete it \(docs/formats\.md section 9\.4\)$'
+stdout '^  ERROR  unit-test: test/b_test\.py; tests are end to end: move it under an e2e root \(tests\.e2e\) or delete it \(docs/formats\.md section 9\.4\)$'
+stdout '^  ERROR  unit-test: test/c_test\.py; tests are end to end: move it under an e2e root \(tests\.e2e\) or delete it \(docs/formats\.md section 9\.4\)$'
+stdout '^failed: 3 finding\(s\)$'
+
+# 3. All-in-scope output matches the branch-cut binary byte for byte.
+cmp stdout ../base-check.stdout
+exec mrun 0 assess --out $WORK/inside
+! stdout '^test files outside scope: [0-9]+; add their directories to scope so they are judged$'
+stdout '^tests: failed: 3 finding\(s\); checked: 3 test files, 0 files under e2e roots, 12 markers$'
+cp stdout $WORK/inside.stdout
+exec sed -E 's|^out: .*$|out: <out>|;s|^project: project at [0-9a-f]+$|project: project at <head>|' $WORK/inside.stdout
+cmp stdout ../base-assess.stdout
+cmp $WORK/inside/stages/inventory.txt ../base-inventory.txt
+exec sed '$d' ../base-check.stdout
+cmp stdout $WORK/inside/stages/tests.txt
+
+# 4. A vendored directory and a generated directory on the skip list add nothing.
+mkdir test/node_modules test/.bin
+cp test/a_test.py test/node_modules/a_test.py
+cp test/b_test.py test/.bin/b_test.py
+cp $WORK/narrow.yaml machinery.yaml
+gitcommit 'add files under skipped directories'
+exec git ls-files test/.bin test/node_modules
+stdout '^test/\.bin/b_test\.py\ntest/node_modules/a_test\.py$'
+exec mrun 1 check --stage tests
+stdout '^== tests ==\nchecked: 0 test files, 0 files under e2e roots, 12 markers\n  warn   test files outside scope: 3; add their directories to scope so they are judged\nnot demonstrated: nothing to check$'
+exec mrun 0 assess --out $WORK/skipped
+stdout '^inventory: passed; checked: 6 files\ntest files outside scope: 3; add their directories to scope so they are judged$'
+grep '^test files outside scope: 3; add their directories to scope so they are judged$' $WORK/skipped/stages/inventory.txt
+
+-- wide.yaml --
+version: 2
+scope: ["lib/**", "test/**"]
+tests:
+  e2e: ["e2e/**"]
+-- base-check.stdout --
+== tests ==
+checked: 3 test files, 0 files under e2e roots, 12 markers
+  ERROR  unit-test: test/a_test.py; tests are end to end: move it under an e2e root (tests.e2e) or delete it (docs/formats.md section 9.4)
+  ERROR  unit-test: test/b_test.py; tests are end to end: move it under an e2e root (tests.e2e) or delete it (docs/formats.md section 9.4)
+  ERROR  unit-test: test/c_test.py; tests are end to end: move it under an e2e root (tests.e2e) or delete it (docs/formats.md section 9.4)
+failed: 3 finding(s)
+machinery check: 0 passed, 1 failed, 0 not demonstrated, 0 not applicable
+-- base-assess.stdout --
+out: <out>
+project: project at <head>
+inventory: passed; checked: 6 files
+design: not applicable: no design.models configured; no design.machines configured; no design.failure_modes configured; no design.risk configured; no contracts configured; tools.xstate is not enabled
+tiers: not applicable: no tier declared and no tier candidate
+generation: passed; checked: 1 generated files, 1 written
+trace: not applicable: no trace configured
+tests: failed: 3 finding(s); checked: 3 test files, 0 files under e2e roots, 12 markers
+arch: not applicable: no constraints configured
+formal: not applicable: no machine and no model
+history: not applicable: no model configured
+decisions: not applicable: no assess.decisions configured and no CLAUDE.md or AGENTS.md at the root
+backlog: not applicable: none found (no .beads/issues.jsonl)
+assess: 11 sections, 2 passed, 1 failed, 0 not demonstrated, 8 not applicable
+-- base-inventory.txt --
+scope: lib/**, test/**
+languages: python
+code files: 1 in scope
+test files: 0 under e2e roots, 3 elsewhere (unit tests), 0 with test doubles
+design: 0 model(s), 0 machine(s), 0 contract(s)
+== inventory ==
+checked: 6 files
+passed

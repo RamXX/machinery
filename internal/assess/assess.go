@@ -88,6 +88,9 @@ func Run(o Options) error {
 		s := a.run(def)
 		a.sections = append(a.sections, s)
 		fmt.Fprintln(w, s.summaryLine())
+		if s.notice != "" {
+			fmt.Fprintln(w, s.notice)
+		}
 	}
 	if err := a.writeReports(); err != nil {
 		return fmt.Errorf("assess: cannot write the report: %v", err)

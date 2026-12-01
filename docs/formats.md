@@ -417,8 +417,9 @@ Rules:
   `assess.decisions.record is not a regular expression: <error>`).
 - Globs use doublestar syntax: `**` matches any number of directories, `*` matches inside one path
   segment, `{a,b}` alternates.
-- `scope` bounds the static stages that read code (`arch`, `tests`, `trace`): a file outside every
-  scope glob is not looked at. This is what lets an existing project adopt one area at a time
+- `scope` bounds the static stages that read code (`arch`, `tests`, `trace`). Stage `tests` also
+  checks tests under e2e roots and counts the excluded test files by path (section 9.4).
+  Scope lets an existing project adopt one area at a time
   (section 17.2). Scope only widens: narrowing it against the base is a ratchet error
   (section 11.3).
 - `posture: real` means tests run against the real dependency. `posture: sandbox` means tests run
@@ -2152,6 +2153,13 @@ An empty text gives `config: tests.e2e_marked: entry <n>: contains: text <n> mus
 The stage enforces rules on test files. A file is a test file if a marked entry matches it or
 if it matches a test-file pattern and is inside `scope` or under an e2e root.
 
+Regular files matching a test-file pattern outside `scope` and every e2e root are counted
+once each. They are excluded from the checks and from `checked:`. Directories skipped by the
+project scan (`.git`, `node_modules`, `.machinery`, `.beads`, `.worktrees`, `.bin`) are excluded
+from the count. When the stage applies and the count is positive, it prints one line:
+`warn   test files outside scope: <n>; add their directories to scope so they are judged`.
+The line leaves the stage result unchanged.
+
 | Rule | Check |
 |---|---|
 | `unit-test` | A test file outside the e2e roots is a unit test. If the project's `tests.unit.paths` allows it, it has no finding. An unbaselined violation in an adopted project prints `ERROR  unit-test: <file>; move it under an e2e root (tests.e2e) or under a path of tests.unit (docs/formats.md section 9.4)`. In a project that was not adopted (section 14), it prints `ERROR  unit-test: <file>; tests are end to end: move it under an e2e root (tests.e2e) or delete it (docs/formats.md section 9.4)`. |
@@ -3884,7 +3892,7 @@ that was established at the base may quietly stop being established:
 | `baseline-grew` | The file configured by `constraints.baseline` or `tests.baseline` has an entry the base did not have, unless the entry's file is newly in scope (it matches a scope glob the base did not have and was outside the base's scope). For `unit-test` the finding is `ERROR  ratchet: baseline grew: unit-test <subject>; remove the new baseline entry: the baseline holds the tests the project had at adoption; a new unit test goes under a path of tests.unit, or end to end under an e2e root (docs/formats.md section 11.3)`. For other rules it is `ERROR  ratchet: baseline grew: <rule> <subject>; remove the new baseline entry (docs/formats.md section 11.3)`. |
 | `unit-allowed` | Each distinct `tests.unit.paths` glob the base did not list, compared as written, prints `warn   ratchet: unit tests allowed since <ref>: "<glob>" (<reason>)`. Dropping globs or changing only the reason prints nothing. |
 | `unit-not-inherited` | With `tests.unit` set, at least one unit test file committed at `<ref>` must match the current `tests.unit.paths`. The base's scope, test-file patterns and e2e roots classify its files as in section 9.4. If no unit test file matches, `ERROR  ratchet: unit tests allowed in a project that had none at <ref>; a project without unit tests keeps none: write the test end to end under an e2e root and remove tests.unit` replaces all `unit-allowed` warnings. This applies even when the project records its first baseline in the change. |
-| `e2e-widened` | Each distinct effective e2e root glob the base did not list, compared as written, prints `warn   ratchet: e2e roots widened since <ref>: "<glob>"`. On each side the roots are `tests.e2e`, or `trace.tests` when `tests.e2e` is empty or omitted. Removing a glob prints nothing. If a new glob matches a file recorded as `unit-test` in the base's tests baseline or a unit test file the base allowed under `tests.unit.paths` (section 9.4), it prints `ERROR  ratchet: e2e roots widened: "<glob>" takes in unit tests of <ref>: <file> (and <n> more); a unit test does not become end to end by configuration: move the tests, or allow the path in tests.unit`. Use the first matching path in sorted order, count each path once, and omit ` (and <n> more)` for one match. |
+| `e2e-widened` | Each effective e2e path glob or marked glob and text pair added since the base is reported, as is a unit test that became end to end by a retained marker. See below. |
 | `spec-weakened` | A formal baseline acceptance (section 16.6) that the base did not have prints as `warn   ratchet: weakened since <ref>: <spec>: <change> (<reason>)`. |
 | `waiver-added` | A waiver (section 6.7) whose rule and id pair the base's merged `machinery.yaml` and `design/adoption.yaml` did not have prints as `warn   ratchet: waiver added since <ref>: <rule> <id> (<reason>)`, one warning line per added waiver, sorted by rule then id. An added `unlinked` waiver whose `fm:<id>` is absent from the base's generated obligation list is `ERROR  ratchet: unlinked waiver for a new failure mode since <ref>: fm:<id>; link it or declare it with no_subject and a reason: only a failure mode the base already had may be waived`. With no generated obligation list at the base it is the usual warning. Line breaks within a value print as `\n` or `\r`. A waiver records a reviewed decision with its reason. Moving a waiver between the files, removing it, or changing only its reason prints nothing. With no configuration at the base, the ratchet stage is not applicable, so this rule prints nothing. |
 | `rendering-off` | The tool compared the rendering beside a model at the base (`design.rendering` `tool`, which a base without the key had) and does not now: `warn   ratchet: rendering switched off: design.rendering was tool at <ref> and is <project|off> now`. A project whose house-style pass rewrites the Markdown changes it on purpose; the ratchet makes the change seen. |
@@ -3939,8 +3947,31 @@ either file, and moving one from one file to the other changes nothing. The path
 obligations, the owed list, the risk file and the baselines at the base come from that
 configuration.
 
-For `unit-not-inherited` and the allowed unit tests of `e2e-widened`, marked-root membership
-at the base uses the contents of the files committed at that ref.
+**End-to-end roots (`e2e-widened`).** Compare distinct path globs and marked glob and text
+pairs as written. A marked entry contributes every pair of one of its `paths` and one of its
+`contains` texts. Effective path globs come from `tests.e2e`, or `trace.tests` when `tests.e2e`
+is empty or omitted. Removing a glob or pair produces no finding.
+
+- An added path glob gives `warn   ratchet: e2e roots widened since <ref>: "<glob>"`.
+- An added marked pair gives `warn   ratchet: e2e roots widened since <ref>: "<glob>" containing "<text>"`.
+- Either warning is replaced by
+  `ERROR  ratchet: e2e roots widened: <root> takes in unit tests of <ref>: <file> (and <n> more); a unit test does not become end to end by configuration: move the tests, or allow the path in tests.unit`
+  when the added root matches a path recorded as `unit-test` in the base's tests baseline or a
+  unit test file the base allowed under `tests.unit.paths` (section 9.4). `<root>` is `"<glob>"`
+  for a path glob and `"<glob>" containing "<text>"` for a marked pair. An added marked pair
+  matches a regular file if the path and text match the file committed at the base or the
+  regular file at the same path in the work tree, so adding the entry and the marker in one
+  change is still reported as configuration widening.
+- A unit test file classified at the base that is now end to end by a retained marked pair
+  and has no current e2e path root is counted once at the same regular-file path. If any such
+  files exist, print one line:
+  `warn   ratchet: <total> unit test file(s) of <ref> are end to end by marker now: <file> (and <n> more)`.
+
+For both counted findings, use the first matching path in sorted order and omit
+` (and <n> more)` for one match. For `unit-not-inherited` and `e2e-widened`, classification
+of unit tests at the base uses the base scope, test-file patterns, roots and committed contents.
+When the marked-root comparison cannot list or read files, it gives
+`ERROR  ratchet: cannot compare marked e2e roots at <ref>: <error>`.
 
 When the project is adopted now and was not adopted at `<ref>` (section 14, using the files
 committed at `<ref>` for the base), the ratchet skips `proven-to-owed` and `served-to-owed` and
@@ -6709,7 +6740,7 @@ each section is saved under `<out>/stages/`.
 
 | Section | What runs | Saved as |
 |---|---|---|
-| `inventory` | The facts of the adopt report (section 17.2) for the snapshot: scope, languages, code files, test files (under e2e roots, elsewhere, with test doubles), design sources. The test-file line includes the path and marker breakdown of section 17.2 when marked roots are configured. `checked:` counts the files. | `inventory.txt` |
+| `inventory` | The facts of the adopt report (section 17.2) for the snapshot: scope, languages, code files, test files (under e2e roots, elsewhere, with test doubles), design sources. The test-file line includes the path and marker breakdown of section 17.2 when marked roots are configured. When the snapshot has excluded test files (section 9.4), the inventory includes `test files outside scope: <n>; add their directories to scope so they are judged`. This line also prints after the inventory summary on stdout. `checked:` counts the files. | `inventory.txt` |
 | `design` | The stages of `machinery lint` (section 3.1), and one ERROR of the section's own per problem of the owed file (section 11.1). When at least one machine was read, `checked:` adds the machines bound to the model and those unbound (section 6.4): `checked: 8 stages, 1 bound machines, 1 unbound machines`. The line `ids: <n> proposed, <n> owed, <n> proven, <n> retired` counts the ids by status (section 14). When the risk file has a vital area, `proofs awaiting: <n>` follows, then `vital: <id> proven (by test and model; proof awaited)` for every id a property is over that is not owed, and `assumed, unproven: <area> <name>: <statement>` for every assumption whose evidence is owed (section 23.2). Then the candidates of section 23.3, always: `vital candidates: <n>, dismissed: <n>`, and one line `  <id>  <reason>` per candidate. | `<stage>.txt` each |
 | `tiers` | The tier declaration and the candidates of section 23.5. Lines: `tiers: <n> area(s) in <risk file>`, `tiers: <risk file> states that no area is tiered: <reason>` or `tiers: none declared`; then `tier candidates: <n>` and one line `  <id>  <evidence>` per candidate. Before them, `tier vocabulary: <word>, <word>, ... (<n> words)`, the vocabulary of section 23.5 in its order. `checked:` counts the candidates and the areas, and when the risk file lists an area and a candidate is in none, `<n> in no area` after them: `checked: 8 tier candidates, 1 areas, 8 in no area`, the warn line of stage `risk` (section 23) following among the findings. With `design.risk` set the section passes (an ERROR of the risk file is stage `risk`'s, in the section `design`): a candidate in no area is the project's recorded choice to leave it routine, and the count and the warn line keep it in view. Without it, the section is not demonstrated when there is a candidate, with the warn line and the reason of stage `formal` (section 16.9), and `not applicable: no tier declared and no tier candidate` when there is none. | `tiers.txt` |
 | `generation` | `machinery gen` (section 7). When gen refuses, not demonstrated: `gen refused: <stages> have errors`. | `generation.txt` |

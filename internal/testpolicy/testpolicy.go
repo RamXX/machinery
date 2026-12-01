@@ -19,6 +19,7 @@ type Violation = baseline.Violation
 // Inspection is what the stage looked at and what it found.
 type Inspection struct {
 	TestFiles        int // test files in scope or under an e2e root
+	OutsideScope     int // test files excluded by scope and the e2e roots
 	E2EFiles         int // files under the e2e roots
 	MarkerRootFiles  int // files under an e2e root by marker alone
 	Markers          int // test-double markers looked for
@@ -57,6 +58,24 @@ func Policy(p *project.Project) (files, markers []string) {
 		}
 	}
 	return files, markers
+}
+
+// ClassifyFile distinguishes the test files judged by the policy from test
+// files excluded by scope. A marked root can identify a test by itself.
+func ClassifyFile(p *project.Project, patterns []string, file string, root project.TestRootMatch) (judged, outsideScope bool) {
+	if len(root.MarkedEntries) > 0 {
+		return true, false
+	}
+	if !project.Match(patterns, file) {
+		return false, false
+	}
+	judged = root.ByPath || p.InScope(file)
+	return judged, !judged
+}
+
+// OutsideScopeLine describes test files that a wider scope would include.
+func OutsideScopeLine(n int) string {
+	return fmt.Sprintf("test files outside scope: %d; add their directories to scope so they are judged", n)
 }
 
 // Applies reports whether the project configures the policy: a tests block or
@@ -117,7 +136,11 @@ func Inspect(p *project.Project) (Inspection, error) {
 				result.MarkerRootFiles++
 			}
 		}
-		if len(root.MarkedEntries) == 0 && !(project.Match(patterns, f) && (underRoot || p.InScope(f))) {
+		judged, outsideScope := ClassifyFile(p, patterns, f, root)
+		if outsideScope {
+			result.OutsideScope++
+		}
+		if !judged {
 			continue
 		}
 		result.TestFiles++

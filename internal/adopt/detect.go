@@ -131,6 +131,7 @@ func languages(p *project.Project, files []string) []string {
 // counts is what the report says about code and tests in scope.
 type counts struct {
 	Code, E2E, Unit, Doubles int
+	OutsideScope             int
 	MarkerRootFiles          int
 	HasMarkedRoots           bool
 }
@@ -147,7 +148,11 @@ func count(p *project.Project, files []string) (counts, error) {
 			return c, err
 		}
 		underRoot := root.Included()
-		if len(root.MarkedEntries) > 0 || (project.Match(patterns, f) && (underRoot || p.InScope(f))) {
+		judged, outsideScope := testpolicy.ClassifyFile(p, patterns, f, root)
+		if outsideScope {
+			c.OutsideScope++
+		}
+		if judged {
 			if underRoot {
 				c.E2E++
 				if !root.ByPath {
