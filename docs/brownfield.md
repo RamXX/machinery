@@ -2,9 +2,10 @@
 
 You have code, tests, a way of working and a `bd` backlog, and work is in flight. This guide
 brings one area under machinery without a rewrite, a freeze or a migration of the backlog.
-Every command in a `sh` block runs, in order, in the test suite (`brownfield_walkthrough.txtar`)
-on the `brownfield` fixture: a small Go depot with a shipping and a billing area, unit tests, a
-smoke script and its own backlog. The contract is `docs/formats.md`.
+The test suite runs the `sh` blocks in order. `brownfield_walkthrough.txtar` follows the depot
+example through shipping, billing and its own backlog. `brownfield_other_stacks.txtar` runs the
+configuration, unit test and shell evidence subsections on a separate fixture. The contract is
+`docs/formats.md`.
 
 | Step | Command | Writes in the project | Contract |
 |---|---|---|---|
@@ -184,8 +185,9 @@ skip it with `--no-backlog` or `MACHINERY_NO_BACKLOG=1` and say `backlog: not re
 that is missing or fails is never an error for them (`verify`, `trace` and `owed` never run it).
 `adopt` never edits `.gitignore`: it tells you to add
 `.machinery/`, where receipts are kept. `check` passes on day one: the unit tests of the area
-are listed in `design/tests-baseline.yaml` and print as warnings, and a new unit test or test
-double in the area fails from now on.
+are listed in `design/tests-baseline.yaml` and print as warnings. See the
+[test policy contract](formats.md#94-stage-tests-end-to-end-roots-and-unit-test-policy) before
+adding to the suite.
 
 On the first adoption, `adopt --write` also records waivers for uncovered waivable cross-reference
 errors and unlinked failure modes (section 17.2).
@@ -288,6 +290,42 @@ Mark failures where the code records them: tag the state `failure` and list the 
 `import.machines.annotate`. Bind every machine: a lifecycle machine names its entity, an
 operational one lists in `_serves` what it exists for, and an entity whose state lives in two
 attributes gets one lifecycle machine per `_aspect`.
+
+### Put the configuration in the project before you adopt
+
+Copy the configuration you rehearsed into the project root as `machinery.yaml`. `adopt` reads
+that file and refuses `--config` unless you also pass `--rehearse`. See the contract for
+[adoption](formats.md#172-machinery-adopt) and [rehearsal](formats.md#173-rehearsing-machinery-adopt---rehearse).
+
+```sh
+cp ../project.machinery.yaml machinery.yaml
+machinery adopt
+machinery adopt --write
+```
+
+### Unit tests your project keeps
+
+Use `tests.unit` in machinery 2.3.0 to declare where you keep unit tests. Give `paths`
+project-relative globs and put your reason on one line. See the
+[test policy contract](formats.md#94-stage-tests-end-to-end-roots-and-unit-test-policy).
+
+In this example, start with the adoption committed and an inherited unit test in `unit/`. Add
+`unit` under `tests`, the last mapping in the example's `machinery.yaml`, and add a new test in
+`unit/`. Regenerate the baseline so it holds the remaining violations, such as the inherited
+unit test outside `unit/` in this example. Stage `tests` passes with the new test in place.
+The ratchet prints `unit tests allowed since` with the new glob and its reason. See the
+[ratchet contract](formats.md#113-stage-ratchet-machinery-check---base-git-ref) for the base requirements.
+
+```sh
+cat >> machinery.yaml <<'EOF'
+  unit:
+    paths: ["unit/**"]
+    reason: "Keep the input parsing tests"
+EOF
+machinery tests --write-baseline
+machinery check --stage tests
+machinery check --stage ratchet --base HEAD
+```
 
 ## 6. Evidence
 
@@ -511,6 +549,51 @@ passes on the platform of the fail count. A run that exits non-zero without a `f
 nothing of an id: have the test emit `fail` when it cannot reach its stack, so that the failure is
 its id's. The ratchet reports a lower value, or the key set where the base had none, as a
 weakening.
+
+### Your tests are not in Go
+
+Put `machinery:verifies <id>` on its own comment line in the end-to-end test file. Use the
+comment syntax for your language and see the [trace contract](formats.md#8-trace) for how to
+include the file in `trace.tests` and `tests.e2e`.
+
+Assert first, then append one JSON line to the file named by `MACHINERY_RECEIPTS`. Use the
+fields below for this failure-mode receipt. For other kinds, see the
+[receipt contract](formats.md#10-runs-and-receipts).
+
+Commit your configuration and baseline before running the example. The shell test claims
+`fm:empty-input` and checks that `bin/validate` rejects an empty argument and reports `EMPTY_INPUT`.
+
+```sh
+mkdir -p e2e
+cat > e2e/empty-input_test.sh <<'EOF'
+#!/bin/sh
+# machinery:verifies fm:empty-input
+set -eu
+if output=$(sh bin/validate ''); then
+  exit 1
+fi
+[ "$output" = EMPTY_INPUT ]
+[ -n "${MACHINERY_RECEIPTS:-}" ] || exit 0
+printf '%s\n' '{"v":1,"type":"receipt","id":"fm:empty-input","outcome":"pass","test":"e2e/empty-input_test.sh","observed":"The command rejected empty input."}' >> "$MACHINERY_RECEIPTS"
+EOF
+git add e2e/empty-input_test.sh
+git commit -qm "Add the empty input test"
+machinery run -- sh e2e/empty-input_test.sh
+machinery owed sync --prune-only
+machinery verify
+```
+
+The `verify` summary shows one proven obligation, `fm:empty-input`.
+
+When the suite runs in a container, give `machinery run` your container-launching wrapper.
+Have the wrapper mount the host file named by `MACHINERY_RECEIPTS` so the test can append to it.
+Set `MACHINERY_RECEIPTS` inside the container to the mounted file's path and set
+`MACHINERY_PLATFORM` when you call `machinery run` to state the container's `os/arch`. See the
+[platform contract](formats.md#104-where-a-run-ran-evidenceplatforms).
+
+```sh
+MACHINERY_PLATFORM=linux/amd64 machinery run -- sh scripts/e2e-wrapper.sh
+```
 
 ## 7. Sync the owed list, then verify
 

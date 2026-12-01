@@ -1,0 +1,132 @@
+# Run the alternate examples from the guide in order, on a shell project.
+cd project
+gitinit
+env GUIDE=$REPO/docs/brownfield.md
+env BLOCKS=$REPO/e2e/testdata/bin/brownfield-blocks.awk
+
+# Adoption reads the project config and refuses an override outside rehearsal.
+exec awk -v example=config -f $BLOCKS $GUIDE
+cp stdout ../config.sh
+exec sh -eu ../config.sh
+stdout '^scope: bin/\*\*, legacy/\*\*, unit/\*\*$'
+cmp machinery.yaml ../project.machinery.yaml
+exec mrun 2 adopt --config ../project.machinery.yaml
+stderr '^usage: --config and --out go with --rehearse$'
+gitcommit 'Record adoption'
+
+# The initial baseline contains both inherited unit tests.
+grep '^  - \{rule: unit-test, subject: "unit/parse_test\.sh"\}$' design/tests-baseline.yaml
+grep '^  - \{rule: unit-test, subject: "legacy/check_test\.sh"\}$' design/tests-baseline.yaml
+cp ../parse_empty_test.sh unit/parse_empty_test.sh
+exec awk -v example=unit -f $BLOCKS $GUIDE
+cp stdout ../unit.sh
+exec sh -eu ../unit.sh
+stdout '^tests: wrote 1 baseline entries to design/tests-baseline\.yaml$'
+stdout '^  warn   baselined: unit-test: legacy/check_test\.sh$'
+stdout '^checked: 4 test files, 1 files under e2e roots, 12 markers, 2 allowed unit test files$'
+stdout '^machinery check: 1 passed, 0 failed, 0 not demonstrated, 0 not applicable$'
+stdout '^  warn   ratchet: unit tests allowed since HEAD: "unit/\*\*" \(Keep the input parsing tests\)$'
+grep '^  - \{rule: unit-test, subject: "legacy/check_test\.sh"\}$' design/tests-baseline.yaml
+! grep '^  - \{rule: unit-test, subject: "unit/(parse|parse_empty)_test\.sh"\}$' design/tests-baseline.yaml
+gitcommit 'Declare kept unit tests and add a test'
+
+# The documented test claims its id. Its receipt is accepted and the wrapper
+# appends a second receipt through a different path to the same file.
+exec awk -v example=shell -f $BLOCKS $GUIDE
+cp stdout ../shell.sh
+exec sh -eu ../shell.sh
+stdout '^owed: 0 kept, 0 added, 1 removed$'
+stdout '^checked: 1 obligations, 1 proven, 0 partial, 0 owed, 1 receipts$'
+stdout '^machinery verify: 1 passed, 0 failed, 0 not demonstrated, 0 not applicable$'
+exec cat .machinery/wrapper/receipts.jsonl
+stdout '^\{"v":1,"type":"run","commit":"[0-9a-f]{40}","tool":\{[^}]+\},"platform":"linux/amd64","platform_stated":true,"dirty":false,"command":\["sh","scripts/e2e-wrapper\.sh"\],"stack":"","started":"[^"]+"\}$'
+stdout '^\{"v":1,"type":"receipt","id":"fm:empty-input","outcome":"pass","test":"e2e/empty-input_test\.sh","observed":"The command rejected empty input\."\}$'
+
+# Plain verify names a proven id if its old owed entry is still present.
+cp design/owed.yaml ../pruned.yaml
+exec git show HEAD:design/owed.yaml
+cp stdout design/owed.yaml
+exec mrun 1 verify
+stdout '^  ERROR  stale owed entry: fm:empty-input is proven$'
+stdout '^checked: 1 obligations, 1 proven, 0 partial, 1 owed, 2 receipts$'
+cp ../pruned.yaml design/owed.yaml
+
+# At a commit with the same assertion and marker but no emit, the test
+# command passes and verify leaves the id unproven.
+exec sed '/^printf .*MACHINERY_RECEIPTS/d' e2e/empty-input_test.sh
+cp stdout e2e/empty-input_test.sh
+grep '^# machinery:verifies fm:empty-input$' e2e/empty-input_test.sh
+grep '^\[ "\$output" = EMPTY_INPUT \]$' e2e/empty-input_test.sh
+gitcommit 'Remove the receipt append'
+exec machinery run -- sh e2e/empty-input_test.sh
+exec mrun 1 verify
+stdout '^  ERROR  unproven: fm:empty-input$'
+stdout '^checked: 1 obligations, 0 proven, 0 partial, 0 owed, 0 receipts$'
+
+# A wrong result reaches no append, even with the receipt code restored.
+exec git show HEAD^:e2e/empty-input_test.sh
+cp stdout e2e/empty-input_test.sh
+exec sed 's/EMPTY_INPUT/OTHER_OUTPUT/' bin/validate
+cp stdout bin/validate
+gitcommit 'Change the command output'
+exec mrun 1 run -- sh e2e/empty-input_test.sh
+stderr '^machinery run: \.machinery/receipts/[^ ]+\.jsonl \(exit 1\)$'
+exec mrun 1 verify
+stdout '^  ERROR  unproven: fm:empty-input$'
+stdout '^checked: 1 obligations, 0 proven, 0 partial, 0 owed, 0 receipts$'
+
+-- project.machinery.yaml --
+version: 2
+scope: ["bin/**", "legacy/**", "unit/**"]
+design:
+  failure_modes: design/failure-modes.yaml
+trace:
+  code: ["bin/**"]
+  tests: ["e2e/**"]
+systems:
+  - {name: input-validation, about: "validation of command-line input"}
+tests:
+  e2e: ["e2e/**"]
+  files: ["**/*_test.sh"]
+-- parse_empty_test.sh --
+#!/bin/sh
+set -eu
+if sh bin/validate ''; then
+  exit 1
+fi
+-- project/bin/validate --
+#!/bin/sh
+set -eu
+if [ -z "$1" ]; then
+  printf '%s\n' EMPTY_INPUT
+  exit 1
+fi
+printf '%s\n' "$1"
+-- project/design/failure-modes.yaml --
+version: 1
+failure_modes:
+  - id: empty-input
+    subject: system:input-validation
+    failure: "The caller provides an empty input."
+    required: surface
+    behavior: "The command rejects the input and reports EMPTY_INPUT."
+-- project/e2e/valid-input_test.sh --
+#!/bin/sh
+set -eu
+[ "$(sh bin/validate valid)" = valid ]
+-- project/unit/parse_test.sh --
+#!/bin/sh
+set -eu
+[ "$(sh bin/validate 'two words')" = 'two words' ]
+-- project/legacy/check_test.sh --
+#!/bin/sh
+set -eu
+[ "$(sh bin/validate x)" = x ]
+-- project/scripts/e2e-wrapper.sh --
+#!/bin/sh
+set -eu
+# Use a second path to the receipt file to exercise the path handoff locally.
+mkdir -p .machinery/wrapper
+mapped="$PWD/.machinery/wrapper/receipts.jsonl"
+ln -sf "$MACHINERY_RECEIPTS" "$mapped"
+MACHINERY_RECEIPTS=$mapped exec sh e2e/empty-input_test.sh

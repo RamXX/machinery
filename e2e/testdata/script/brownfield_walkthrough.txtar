@@ -1,4 +1,4 @@
-# Every command of the brownfield guide runs, in order, on an existing project
+# The depot commands of the brownfield guide run, in order, on an existing project
 # with its own backlog (a throwaway bd database in the work directory).
 env MACHINERY_REPO=$REPO
 fixture brownfield
@@ -8,7 +8,9 @@ gitinit
 exec sh backlog.sh
 stdout 'backlog.sh: 1 epic, 4 stories'
 
-exec rundoc $REPO/docs/brownfield.md
+exec awk -v example=walkthrough -f $REPO/e2e/testdata/bin/brownfield-blocks.awk $REPO/docs/brownfield.md
+cp stdout ../walkthrough.sh
+exec sh -eux ../walkthrough.sh
 
 # 1. assess reports on a snapshot and writes outside the project
 stdout '^out: .*/depot-assessment$'
