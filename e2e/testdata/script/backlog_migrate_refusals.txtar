@@ -9,9 +9,12 @@ stderr '^config: bd not runnable: no beads database found: run bd init --prefix 
 ! stdout .
 ! exists target/.beads
 
-# A future reader is refused before reading a source or running bd.
-exec mrun 2 -C target backlog migrate --from nd --apply
-stderr '^usage: --from nd is not available: use --from file with an export$'
+# Bad reader flags are refused before reading a source or running bd.
+exec mrun 2 -C target backlog migrate --from other --apply
+stderr '^usage: --from must be nd or file$'
+! stdout .
+exec mrun 2 -C target backlog migrate --from nd --file issues.jsonl --apply
+stderr '^usage: --from nd does not take --file$'
 ! stdout .
 ! exists target/.beads
 

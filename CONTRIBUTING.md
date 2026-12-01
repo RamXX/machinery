@@ -15,7 +15,7 @@ This is machinery v2. v1, the 0.x releases, lives on branch `v1`.
 ## Setup
 
 ```
-make tools     # modelith 0.6.0, xstate 5.33.4 and the formal jars into .bin/ (needs Go, Node, Java)
+make tools     # modelith 0.6.0, nd 0.11.0, xstate 5.33.4 and the formal jars into .bin/ (needs Go, Node, Java)
 make check     # gofmt, go vet, build, and machinery check on this repository
 make e2e-one S=gen_shop    # one script
 make formal    # the formal_ scripts: TLC and Alloy for real
@@ -24,7 +24,8 @@ make verify    # check, e2e and the reference project (needs Docker)
 ```
 
 The scripts that exercise the backlog bridge need the `bd` command on PATH. Each creates a
-throwaway database in its own work directory.
+throwaway database in its own work directory. The nd migration scripts also use the pinned
+`nd` in `.bin/` to create their source vaults.
 
 ## A change, start to finish
 

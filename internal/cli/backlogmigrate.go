@@ -2,6 +2,7 @@ package cli
 
 import (
 	"errors"
+	"flag"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -13,29 +14,37 @@ import (
 )
 
 func init() {
-	Register(&Command{Name: "backlog migrate", Summary: "Preview or import a JSONL backlog into bd.", Run: runBacklogMigrate})
+	Register(&Command{Name: "backlog migrate", Summary: "Preview or import an nd or JSONL backlog into bd.", Run: runBacklogMigrate})
 }
 
 func runBacklogMigrate(e *Env, args []string) int {
 	fs := e.Flags("backlog migrate")
-	from := fs.String("from", "", "export format: file")
+	from := fs.String("from", "", "source format: nd or file")
 	file := fs.String("file", "", "path to the JSONL export")
-	source := fs.String("source", "file", "name of the tracker that produced the export")
+	source := fs.String("source", "", "source name for provenance (defaults to --from)")
 	var statuses StringList
 	fs.Var(&statuses, "status", "map a source status to a bd status (repeatable)")
 	apply := fs.Bool("apply", false, "import the creates and updates")
 	if !e.Parse(fs, args) {
 		return 2
 	}
+	sourceSet, fileSet := false, false
+	fs.Visit(func(f *flag.Flag) {
+		sourceSet = sourceSet || f.Name == "source"
+		fileSet = fileSet || f.Name == "file"
+	})
+	if !sourceSet {
+		*source = *from
+	}
 	switch {
 	case fs.NArg() > 0:
 		return e.Usage("machinery backlog migrate takes no arguments")
-	case *from == "nd":
-		return e.Usage("--from nd is not available: use --from file with an export")
-	case *from != "file":
-		return e.Usage("--from must be file")
-	case *file == "":
+	case *from != "nd" && *from != "file":
+		return e.Usage("--from must be nd or file")
+	case *from == "file" && *file == "":
 		return e.Usage("--from file needs --file <path>")
+	case *from == "nd" && fileSet:
+		return e.Usage("--from nd does not take --file")
 	case *source == "" || strings.ContainsRune(*source, ':') || strings.ContainsFunc(*source, unicode.IsSpace):
 		return e.Usage("--source must be one word without a colon")
 	}
@@ -54,7 +63,7 @@ func runBacklogMigrate(e *Env, args []string) int {
 	if err != nil {
 		return e.Fail(err)
 	}
-	err = backlog.Migrate(p, backlog.Migration{File: *file, Source: *source, Statuses: mappings, Apply: *apply}, e.Stdout)
+	err = backlog.Migrate(p, backlog.Migration{From: *from, File: *file, Source: *source, Statuses: mappings, Apply: *apply}, e.Stdout)
 	if err != nil {
 		var configErr *project.ConfigError
 		if errors.As(err, &configErr) {
@@ -77,5 +86,5 @@ func migrationProject(dir string) (*project.Project, error) {
 	if _, err := os.Stat(filepath.Join(root, project.ConfigName)); !errors.Is(err, os.ErrNotExist) {
 		return project.Load(dir)
 	}
-	return &project.Project{Root: root, Cfg: project.Config{Tools: project.Tools{BD: "bd"}}}, nil
+	return &project.Project{Root: root, Cfg: project.Config{Tools: project.Tools{BD: "bd", ND: "nd"}}}, nil
 }

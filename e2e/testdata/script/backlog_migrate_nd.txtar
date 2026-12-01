@@ -1,0 +1,93 @@
+fixture tracker-migration
+gitinit
+exec $MACHINERY_TOOLS/nd --version
+exec nd init --prefix sample --author 'Fixture Author'
+exec nd config set sync.auto off
+exec nd migrate --from-beads seed.jsonl
+exec nd update sample-01 --body-file description.md
+exec sh seed-child.sh
+exec nd dep add sample-02 sample-01
+exec nd comments add sample-01 'Keep the original label.'
+exec chmod +x repeat-comment.sh
+env EDITOR=$WORK/repeat-comment.sh
+exec nd edit sample-01
+exec bd init --stealth --non-interactive -p dest
+
+# The real nd body contains the authored and structural copies of the headings.
+exec nd list --all --json
+stdout '^    "Body": "\\n## Description\\nCheck the address\.\\n\\n## Description\\n\\nKeep the original address\.\\n\\n## Acceptance Criteria\\n\\nThis heading is part of the description\.(\\n)+## Acceptance Criteria\\nThe label is readable\.\\n\\n## Design\\n.*",$'
+cp stdout source-before.json
+
+# 1. The preview counts both the blocker and the parent edge and leaves bd empty.
+exec mrun 0 backlog migrate --from nd
+stdout '\Abacklog migrate: 3 issue\(s\) from nd: 3 to create, 0 to update, 0 unchanged; 2 dependency edge\(s\)\n  create sample-01  open  Print the label\n  create sample-02  open  Pack the parcel\n  create sample-[a-z0-9]{4}  closed  Find a box\ndry run: nothing written; add --apply\n\z'
+! stderr .
+exec bd list --all --json
+stdout '^\[\]$'
+
+# 2. Apply populates the bd fields and preserves the source-only history and links.
+# 6. The source listing is byte-identical and the notice is the last output line.
+exec mrun 0 backlog migrate --from nd --apply
+stdout '\Abacklog migrate: 3 issue\(s\) from nd: 3 to create, 0 to update, 0 unchanged; 2 dependency edge\(s\)\n  create sample-01  open  Print the label\n  create sample-02  open  Pack the parcel\n  create sample-[a-z0-9]{4}  closed  Find a box\nthe nd backlog is unchanged: both trackers now hold these issues; retire one\n\z'
+! stderr .
+exec nd list --all --json
+cmp stdout source-before.json
+exec bd show sample-01 --json
+stdout '^    "id": "sample-01",$'
+stdout '^    "description": "Check the address\.\\n\\n## Description\\n\\nKeep the original address\.\\n\\n## Acceptance Criteria\\n\\nThis heading is part of the description\.",$'
+stdout '^    "acceptance_criteria": "The label is readable\.",$'
+stdout '^    "design": "Use one label\.",$'
+stdout '^    "notes": "Keep one copy\.\\n\\n## From nd: History\\n- [0-9TZ:-]+ dep_added: blocks sample-02\\n\\n## From nd: Links\\n- Blocks: \[\[sample-02\]\]\\n\\n## From nd: Comments\\n### [0-9TZ:-]+ Fixture Author\\nKeep the original label\.",$'
+stdout '^    "priority": 0,$'
+stdout '^    "issue_type": "epic",$'
+stdout '^    "assignee": "Fixture Owner",$'
+stdout '^    "created_at": "2020-01-01T00:00:00Z",$'
+stdout '^    "created_by": "Fixture Author",$'
+stdout '^    "external_ref": "nd:sample-01",$'
+stdout '^    "source_system": "nd",$'
+stdout '^      "migrated:nd",$'
+stdout '^      "shipping"$'
+exec bd comments sample-01 --json
+stdout '^    "author": "Fixture Author",$'
+stdout -count=1 '^    "text": "Keep the original label\.",$'
+stdout '^    "created_at": "[0-9TZ:-]+"$'
+exec bd show sample-02 --json
+stdout '^    "notes": "## From nd: History\\n.*\\n\\n## From nd: Links\\n.*\\n\\n## From nd: LedTo\\nsample-[a-z0-9]{4}\\n\\n## From nd: WasBlockedBy\\nsample-[a-z0-9]{4}",$'
+
+# 3. bd applies the parent and blocking edges, including a closed child.
+exec bd children sample-01 --json
+stdout '^    "id": "sample-[a-z0-9]{4}",$'
+stdout '^    "title": "Find a box",$'
+stdout '^    "status": "closed",$'
+stdout '^    "closed_at": "[0-9TZ:-]+",$'
+stdout '^    "close_reason": "Found a box\.",$'
+stdout '^    "notes": "## From nd: History\\n.*\\n\\n## From nd: Links\\n.*\\n\\n## From nd: Follows\\nsample-02\\n\\n## From nd: DeferUntil\\n2099-01-02",$'
+! stdout '^    "defer_until": .*$'
+exec bd ready --json
+stdout '^    "id": "sample-01",$'
+! stdout '^    "id": "sample-02",$'
+
+# Reapplying the identical listing leaves all three destination rows unchanged.
+exec mrun 0 backlog migrate --from nd --apply
+stdout '^backlog migrate: 3 issue\(s\) from nd: 0 to create, 0 to update, 3 unchanged; 2 dependency edge\(s\)$'
+! stderr .
+
+# 4. A source-only status is refused before changing any bd issue.
+exec nd config set status.custom queued
+exec nd update sample-02 --status queued
+exec bd list --all --json
+cp stdout bd-before.json
+exec mrun 1 backlog migrate --from nd --apply
+stderr '^backlog migrate: status "queued" of 1 issue\(s\) \(sample-02\) has no bd status: add --status queued=<bd status>$'
+! stdout .
+exec bd list --all --json
+cmp stdout bd-before.json
+
+# 5. Missing nd is a configuration error, with a file migration fallback.
+mkdir no-nd
+exec cp $REPO/.bin/machinery no-nd/machinery
+exec cp $REPO/e2e/testdata/bin/mrun no-nd/mrun
+env PATH=$WORK/no-nd
+exec mrun 2 backlog migrate --from nd --apply
+stderr '^config: nd not runnable: exec: "nd": executable file not found in \$PATH: install nd, or export its issues and use --from file$'
+! stdout .

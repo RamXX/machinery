@@ -198,6 +198,7 @@ tools:
   java: java                    # optional
   node: node                    # optional
   bd: bd                        # optional
+  nd: nd                        # optional, used by backlog migrate --from nd (section 15.12)
   dir: ""                       # optional: tools directory (section 16.8)
   xstate: false                 # optional: true enables stage xstate (section 6.8)
 waivers:                        # optional, see section 6.7
@@ -571,7 +572,7 @@ excused:                        # the entries, exactly as in evidence.adapter.ex
 | `machinery formal baseline` | Records the baseline of properties, fairness and bounds (section 16.6). |
 | `machinery formal sync [<spec>]` | Shows or classifies source drift (section 16.7). |
 | `machinery formal tools` | Fetches the pinned formal tools by checksum (section 16.8). |
-| `machinery backlog migrate --from file --file <path>` | Previews the import of a JSONL backlog into bd. `--apply` imports it (section 15.12). |
+| `machinery backlog migrate --from nd` or `--from file --file <path>` | Previews the import of an nd or JSONL backlog into bd. `--apply` imports it (section 15.12). |
 | `machinery plan` | Prints backlog stories for owed ids. `--summary` prints the counts alone and `--apply` creates the stories in the backlog (section 15.2). |
 | `machinery waves` | Prints the parallel waves of the backlog graph (section 15.3). `--freeze`, `--thaw` (section 15.4). |
 | `machinery brief <story>` | Prints a brief by file pointer (section 15.5). |
@@ -4640,8 +4641,8 @@ directory and reading its JSON output. The backlog is never committed and machin
 its files directly. When `bd` cannot be run, a command that needs it exits 2 with
 `config: bd not runnable: <reason>`.
 
-`backlog migrate` reads a source export. It writes to bd only through `bd import -`
-(section 15.12).
+`backlog migrate` can also read nd through its executable, or read a source export from a file.
+It writes to bd only through `bd import -` (section 15.12).
 
 **Commands that read only design and evidence.** `adopt`, `status`, `trace` and `owed`,
 and `verify` and `check` without `--story`, never need the backlog tool. `trace`, `owed`
@@ -5844,31 +5845,58 @@ story (section 21.1).
 
 ```
 machinery backlog migrate --from file --file <path> [--source <name>] [--status <src>=<bd>]... [--apply]
+machinery backlog migrate --from nd [--source <name>] [--status <src>=<bd>]... [--apply]
 ```
 
 Run in the destination project directory or select it with `-C`. Relative export paths are
 resolved there. The command uses `tools.bd` when the directory has a `machinery.yaml`, or `bd`
 on PATH otherwise. Initialize the bd database before running the command. `--source` names the
-tracker that produced the export, defaults to `file`, and takes one word without a colon.
-`--from nd` exits 2 with `usage: --from nd is not available: use --from file with an export`.
-Other usage errors exit 2:
+source for migration provenance, defaults to the value of `--from`, and takes one word without a
+colon. Usage errors exit 2:
 
 - `usage: machinery backlog migrate takes no arguments`
-- `usage: --from must be file`
+- `usage: --from must be nd or file`
 - `usage: --from file needs --file <path>`
+- `usage: --from nd does not take --file`
 - `usage: --source must be one word without a colon`
 - `usage: --status <value> must be <source status>=<bd status>` (`<value>` is quoted)
 - `usage: --status maps <status> more than once` (`<status>` is quoted)
 
-The export is JSONL in bd's import schema, with one issue object per nonblank line. Each issue
+The file export is JSONL in bd's import schema, with one issue object per nonblank line. Each issue
 must have `id`, `title` and `status` as nonblank strings. Optional
 fields include `issue_type`, `priority`, `labels`, `dependencies`, `description`,
 `acceptance_criteria`, `design`, `notes`, `comments`, timestamps and `assignee`. An edge is in
 the `dependencies` of its `issue_id` and names its target by `depends_on_id`. Both issues must be
-in the export. The command keeps the id as the bd id, sets `external_ref` to `<source>:<id>`
+in the source. The command keeps the id as the bd id, sets `external_ref` to `<source>:<id>`
 and `source_system` to `<source>`, and adds `migrated:<source>` to the labels if absent.
 `--status` maps a source spelling to a built-in or configured bd status. Other spellings must
 already be valid in the destination.
+
+The nd reader runs `nd list --all --json` in the selected project directory using `tools.nd`,
+which defaults to `nd` on PATH. nd resolves its own vault, including a vault outside the work
+tree. The reader translates the JSON array to the same bd import rows as the file reader.
+
+| nd issue field or body section | bd import field |
+|---|---|
+| `ID`, `Title`, `Status`, `Type`, `Priority`, `Labels` | `id`, `title`, `status`, `issue_type`, `priority`, `labels` |
+| `Assignee`, `CreatedBy`, `CreatedAt`, `UpdatedAt`, `CloseReason` | `assignee`, `created_by`, `created_at`, `updated_at`, `close_reason` |
+| `ClosedAt`, `DeferUntil` | `closed_at`, `defer_until` for RFC3339 timestamps. Other nonempty values go verbatim into notes under `## From nd: ClosedAt` or `## From nd: DeferUntil`, including the date-only value written by `nd defer --until`. |
+| Description, Acceptance Criteria, Design, Notes | `description`, `acceptance_criteria`, `design`, `notes` |
+| Comments | `comments`, with `created_at`, `author` and `text` taken from each `### <RFC3339 timestamp> <author>` entry. Unattributed text and repeated entries that bd would deduplicate go verbatim under `## From nd: Comments` in notes. |
+| `BlockedBy`, `Parent`, `Related` | `blocks`, `parent-child`, `related` edges from the issue to the named issue |
+| History, Links | Verbatim in notes under `## From nd: History` and `## From nd: Links` |
+| `Follows`, `LedTo`, `WasBlockedBy` | In notes under `## From nd: <field>`, one original id per line |
+| `Blocks` | Represented by the other issue's `BlockedBy` edge. Unmatched entries go under `## From nd: Blocks` in notes, one original id per line. |
+
+The reader uses nd's ordered body template. It takes the first Description heading and finds the
+subsequent structural headings from the end of the template, so repeated headings within the
+description remain part of the description. Only surrounding line breaks are removed from
+section text. Text before the template, or a body without a Description heading, goes in notes
+under `## From nd: Body`. `ContentHash`, `FilePath`, and the computed `AllBlockedBy` are nd
+bookkeeping and have no import fields.
+
+The edge count covers the edges read from the source. bd applies its own dependency constraints
+during import. The original nd link text remains in notes.
 
 The command reads bd before writing. An existing issue must carry the same `external_ref`.
 Only a strictly newer `updated_at`, compared at bd's second precision, counts as an update.
@@ -5906,6 +5934,13 @@ Before import, these refusals exit 1 and print one line on stderr:
 
 File names in the messages are relative to the destination project. If more than one status
 is unknown, the first by status spelling is printed, with its issue count and first sorted id.
+For nd, an empty list exits 1 with `backlog migrate: nd: no issues: create at least one issue or select the source vault`.
+Malformed output exits 1 with `backlog migrate: nd list --all --json: unreadable issue array: <reason>`.
+For errors in an nd issue, `nd:<row>` identifies its one-based position in the array, using the
+same validation as file rows. If nd cannot run the list command, the exit code is 2 and stderr
+says `config: nd not runnable: <reason>: install nd, or export its issues and use --from file`.
+If nd starts and exits unsuccessfully, the reason is `nd list --all --json: <process error>`,
+with the exit status or signal.
 An unavailable bd database exits 2 with
 `config: bd not runnable: <reason>: run bd init --prefix <prefix of the source ids> first`.
 The suggested prefix is the part before the last hyphen of the first sorted id when present,

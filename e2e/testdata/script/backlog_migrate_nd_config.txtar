@@ -1,0 +1,38 @@
+fixture tracker-migration source
+cd source
+gitinit
+exec $MACHINERY_TOOLS/nd --version
+exec nd init --prefix sample --author 'Fixture Author'
+exec nd config set sync.auto off
+exec nd migrate --from-beads seed.jsonl
+exec nd migrate --from-beads dated.jsonl
+exec nd dep relate sample-01 sample-02
+cd ..
+
+# nd resolves its own vault outside the destination and uses the configured executable.
+mkdir destination
+cp source/destination.yaml destination/machinery.yaml
+cd destination
+gitinit
+mkdir tools
+exec cp $MACHINERY_TOOLS/nd tools/read-nd
+env ND_VAULT_DIR=$WORK/source/.vault
+exec bd init --stealth --non-interactive -p dest
+cd ..
+exec mrun 0 -C destination backlog migrate --from nd --source prior --apply
+stdout '\Abacklog migrate: 3 issue\(s\) from prior: 3 to create, 0 to update, 0 unchanged; 2 dependency edge\(s\)\n  create sample-01  open  Print the label\n  create sample-02  open  Pack the parcel\n  create sample-03  deferred  Check the postage\nthe prior backlog is unchanged: both trackers now hold these issues; retire one\n\z'
+! stderr .
+cd destination
+exec bd show sample-03 --json
+stdout '^    "status": "deferred",$'
+stdout '^    "external_ref": "prior:sample-03",$'
+stdout '^    "defer_until": "2099-01-02T12:00:00Z",$'
+exec bd export
+stdout '^\{"_type":"issue","id":"sample-01",.*"issue_id":"sample-01","depends_on_id":"sample-02","type":"related",.*\}$'
+stdout '^\{"_type":"issue","id":"sample-02",.*"issue_id":"sample-02","depends_on_id":"sample-01","type":"related",.*\}$'
+
+# An unavailable explicitly configured executable fails even when nd is on PATH.
+rm tools/read-nd
+exec mrun 2 backlog migrate --from nd
+stderr '^config: nd not runnable: fork/exec \./tools/read-nd: no such file or directory: install nd, or export its issues and use --from file$'
+! stdout .

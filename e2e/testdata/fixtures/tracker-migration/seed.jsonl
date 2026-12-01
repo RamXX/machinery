@@ -1,0 +1,2 @@
+{"id":"sample-01","title":"Print the label","status":"open","issue_type":"epic","priority":0,"labels":["shipping"],"assignee":"Fixture Owner","acceptance_criteria":"The label is readable.","design":"Use one label.","notes":"Keep one copy.","created_at":"2020-01-01T00:00:00Z","updated_at":"2020-01-02T00:00:00Z"}
+{"id":"sample-02","title":"Pack the parcel","status":"open","issue_type":"task"}

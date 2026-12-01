@@ -15,11 +15,11 @@ import (
 	"github.com/RamXX/machinery/v2/internal/project"
 )
 
-// Migration describes one file export and how to import it.
+// Migration describes a source backlog and how to import it.
 type Migration struct {
-	File, Source string
-	Statuses     map[string]string
-	Apply        bool
+	From, File, Source string
+	Statuses           map[string]string
+	Apply              bool
 }
 
 type migrationIssue struct {
@@ -46,7 +46,7 @@ type importedIssue struct {
 // Migrate validates the whole export and compares it with the destination before
 // printing a preview or sending the changed rows to bd import.
 func Migrate(p *project.Project, m Migration, w io.Writer) error {
-	issues, err := m.read(p.Root)
+	issues, err := m.read(p)
 	if err != nil {
 		return err
 	}
@@ -109,7 +109,15 @@ func Migrate(p *project.Project, m Migration, w io.Writer) error {
 	return nil
 }
 
-func (m Migration) read(root string) ([]migrationIssue, error) {
+func (m Migration) read(p *project.Project) ([]migrationIssue, error) {
+	if m.From == "nd" {
+		data, err := readND(p)
+		if err != nil {
+			return nil, err
+		}
+		return m.readRows("nd", data)
+	}
+	root := p.Root
 	path := m.File
 	if !filepath.IsAbs(path) {
 		path = filepath.Join(root, path)
@@ -127,6 +135,10 @@ func (m Migration) read(root string) ([]migrationIssue, error) {
 		}
 		return nil, fmt.Errorf("%s: cannot read the export: %v", name, err)
 	}
+	return m.readRows(name, data)
+}
+
+func (m Migration) readRows(name string, data []byte) ([]migrationIssue, error) {
 	var issues []migrationIssue
 	seen := map[string]int{}
 	for i, line := range bytes.Split(data, []byte{'\n'}) {

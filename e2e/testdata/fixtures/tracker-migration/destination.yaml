@@ -1,0 +1,3 @@
+version: 2
+tools:
+  nd: ./tools/read-nd

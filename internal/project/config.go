@@ -976,6 +976,7 @@ type Tools struct {
 	Java     string `yaml:"java,omitempty"`
 	Node     string `yaml:"node,omitempty"`
 	BD       string `yaml:"bd,omitempty"`
+	ND       string `yaml:"nd,omitempty"`
 	Dir      string `yaml:"dir,omitempty"`
 	XState   bool   `yaml:"xstate,omitempty"`
 }
@@ -1650,6 +1651,9 @@ func (c *Config) applyDefaults() {
 	}
 	if t.BD == "" {
 		t.BD = "bd"
+	}
+	if t.ND == "" {
+		t.ND = "nd"
 	}
 	for i := range c.Checkers {
 		if c.Checkers[i].Evidence == "" {

@@ -13,9 +13,10 @@ export MACHINERY_TOOLS := $(TOOLS)
 help: ## List the targets
 	@grep -E '^[a-zA-Z0-9_-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  %-10s %s\n", $$1, $$2}'
 
-tools: ## Install the pinned external tools into .bin (modelith, xstate, formal jars)
+tools: ## Install the pinned external tools into .bin (modelith, nd, xstate, formal jars)
 	GOBIN=$(TOOLS) go install github.com/stacklok/modelith/cmd/modelith@v0.6.0
 	GOBIN=$(TOOLS)/old go install github.com/stacklok/modelith/cmd/modelith@v0.5.0
+	GOBIN=$(TOOLS) go install github.com/paivot-ai/nd@v0.11.0
 	mkdir -p $(TOOLS)/xstate && cd $(TOOLS)/xstate && { [ -f package.json ] || npm init -y >/dev/null; } && npm install --no-audit --no-fund --save-exact xstate@5.33.4
 	go run ./cmd/machinery formal tools
 
