@@ -81,7 +81,8 @@ func Ratchet(ctx *Context) *report.Stage {
 		baseDesign.Owed, _ = design.ParseOwed(bcfg.Design.Owed, data)
 	}
 	baseOwed := baseDesign.OwedSet()
-	adoptedSince := design.ProjectAdopted(p, d) && !design.ProjectAdopted(bp, &baseDesign)
+	baseAdopted := design.ProjectAdopted(bp, &baseDesign)
+	adoptedSince := design.ProjectAdopted(p, d) && !baseAdopted
 	if adoptedSince {
 		s.Warnf("ratchet: adopted since %s: the owed list and the baselines were first recorded by adoption and are not compared", ref)
 		baseIDs = nil // the pre-adoption inventory does not restrict unlinked waivers
@@ -178,8 +179,10 @@ func Ratchet(ctx *Context) *report.Stage {
 	vital := ratchetVital(s, d, base, lowered, inv)
 
 	// baseline-grew
-	entries := ratchetBaselines(s, p, bp, ref, widened, adoptedSince)
+	baseTests := baselineAt(s, bp, ref, testpolicy.BaselinePath(bp))
+	entries := ratchetBaselines(s, p, bp, ref, widened, adoptedSince, baseTests)
 	ratchetUnit(s, p, bp, ref)
+	ratchetE2E(s, p, bp, ref, baseTests, baseAdopted)
 
 	// spec-weakened
 	entries += ratchetSpecs(s, p, bp, ref)
@@ -402,25 +405,32 @@ func ratchetDeclaration(s *report.Stage, d *design.Design, base baseRisk, ref st
 	}
 }
 
+func baselineAt(s *report.Stage, p *project.Project, ref, rel string) []baseline.Entry {
+	if rel != "" {
+		if data, ok := show(s, p.Root, ref, rel); ok {
+			entries, _ := baseline.Parse(rel, data)
+			return entries
+		}
+	}
+	return nil
+}
+
 // ratchetBaselines compares the arch and tests baselines with the base's and
 // returns the number of entries looked at.
-func ratchetBaselines(s *report.Stage, p, bp *project.Project, ref string, widened []string, adoptedSince bool) int {
+func ratchetBaselines(s *report.Stage, p, bp *project.Project, ref string, widened []string, adoptedSince bool, baseTests []baseline.Entry) int {
 	n := 0
-	for _, pair := range [][2]string{
-		{arch.BaselinePath(bp), arch.BaselinePath(p)},
-		{testpolicy.BaselinePath(bp), testpolicy.BaselinePath(p)},
+	for _, pair := range []struct {
+		base []baseline.Entry
+		now  string
+	}{
+		{baselineAt(s, bp, ref, arch.BaselinePath(bp)), arch.BaselinePath(p)},
+		{baseTests, testpolicy.BaselinePath(p)},
 	} {
-		baseRel, nowRel := pair[0], pair[1]
-		had := map[baseline.Entry]bool{}
-		if baseRel != "" {
-			if data, ok := show(s, p.Root, ref, baseRel); ok {
-				es, _ := baseline.Parse(baseRel, data)
-				for _, e := range es {
-					had[e] = true
-				}
-			}
+		had := make(map[baseline.Entry]bool, len(pair.base))
+		for _, e := range pair.base {
+			had[e] = true
 		}
-		now, _ := baseline.Load(p, nowRel)
+		now, _ := baseline.Load(p, pair.now)
 		for _, e := range now {
 			n++
 			if had[e] {

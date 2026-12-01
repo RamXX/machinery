@@ -1,0 +1,113 @@
+# Adopt with two unit test files in the baseline.
+fixture brownfield depot
+cd depot
+cp ../base.yaml machinery.yaml
+gitinit
+exec mrun 0 adopt --paths 'internal/**' --write --no-backlog
+gitcommit 'adopt the project'
+exec git branch base
+grep '^  - \{rule: unit-test, subject: "internal/billing/invoice_test\.go"\}$' design/tests-baseline.yaml
+grep '^  - \{rule: unit-test, subject: "internal/shipping/shipment_test\.go"\}$' design/tests-baseline.yaml
+
+# Emptying the baseline and widening tests.e2e still reports both base files.
+# The new tax test is outside the base, so it does not count.
+cp ../tax_test.go.in internal/billing/tax_test.go
+cp ../wide.yaml machinery.yaml
+cp ../empty-baseline.yaml design/tests-baseline.yaml
+exec mrun 1 check --stage ratchet --base base
+stdout '^  ERROR  ratchet: e2e roots widened: "internal/\*\*" takes in unit tests of base: internal/billing/invoice_test\.go \(and 1 more\); a unit test does not become end to end by configuration: move the tests, or allow the path in tests\.unit$'
+stdout '^failed: 1 finding\(s\)$'
+
+# A root that covers no base unit tests is a warning.
+cp ../safe.yaml machinery.yaml
+exec mrun 0 check --stage ratchet --base base
+stdout '^  warn   ratchet: e2e roots widened since base: "systest/\*\*"$'
+stdout '^passed$'
+
+# Removing a root alone raises no finding.
+cp ../narrow.yaml machinery.yaml
+exec mrun 0 check --stage ratchet --base base
+! stdout '^  (ERROR  |warn   )ratchet: e2e roots widened.*$'
+stdout '^passed$'
+
+# Both files still count when the base allows one and baselines the other.
+rm internal/billing/tax_test.go
+cp ../base.yaml machinery.yaml
+exec sh -c 'cat ../unit.yaml >> machinery.yaml'
+exec mrun 0 tests --write-baseline
+stdout '^tests: wrote 1 baseline entries to design/tests-baseline\.yaml$'
+! grep '^  - \{rule: unit-test, subject: "internal/billing/invoice_test\.go"\}$' design/tests-baseline.yaml
+gitcommit 'allow billing unit tests'
+exec git branch allowed
+cp ../wide.yaml machinery.yaml
+cp ../empty-baseline.yaml design/tests-baseline.yaml
+exec mrun 1 check --stage ratchet --base allowed
+stdout '^  ERROR  ratchet: e2e roots widened: "internal/\*\*" takes in unit tests of allowed: internal/billing/invoice_test\.go \(and 1 more\); a unit test does not become end to end by configuration: move the tests, or allow the path in tests\.unit$'
+stdout '^failed: 1 finding\(s\)$'
+
+# A single inherited file has no count suffix.
+exec sed '/^  e2e:/s|internal/\*\*|internal/billing/**|' ../wide.yaml
+cp stdout machinery.yaml
+exec mrun 1 check --stage ratchet --base allowed
+stdout '^  ERROR  ratchet: e2e roots widened: "internal/billing/\*\*" takes in unit tests of allowed: internal/billing/invoice_test\.go; a unit test does not become end to end by configuration: move the tests, or allow the path in tests\.unit$'
+stdout '^failed: 1 finding\(s\)$'
+cd ..
+
+# With tests.e2e absent on both sides, trace.tests supplies the effective roots.
+fixture brownfield fallback
+cd fallback
+cp ../trace-base.yaml machinery.yaml
+gitinit
+exec mrun 0 adopt --paths 'internal/**' --write --no-backlog
+! grep '^  e2e:.*$' design/adoption.yaml
+gitcommit 'adopt with roots from trace'
+exec git branch base
+cp ../trace-wide.yaml machinery.yaml
+cp ../empty-baseline.yaml design/tests-baseline.yaml
+exec mrun 1 check --stage ratchet --base base
+stdout '^  ERROR  ratchet: e2e roots widened: "internal/\*\*" takes in unit tests of base: internal/billing/invoice_test\.go \(and 1 more\); a unit test does not become end to end by configuration: move the tests, or allow the path in tests\.unit$'
+stdout '^failed: 1 finding\(s\)$'
+
+-- base.yaml --
+version: 2
+scope: ["internal/**"]
+tests:
+  e2e: ["e2e/**", "legacy/**"]
+-- wide.yaml --
+version: 2
+scope: ["internal/**"]
+tests:
+  e2e: ["e2e/**", "legacy/**", "internal/**"]
+-- safe.yaml --
+version: 2
+scope: ["internal/**"]
+tests:
+  e2e: ["e2e/**", "legacy/**", "systest/**"]
+-- narrow.yaml --
+version: 2
+scope: ["internal/**"]
+tests:
+  e2e: ["e2e/**"]
+-- unit.yaml --
+  unit:
+    paths: ["internal/billing/**", "internal/billing/*_test.go"]
+    reason: "unit coverage is a project gate"
+-- trace-base.yaml --
+version: 2
+scope: ["internal/**"]
+trace:
+  tests: ["e2e/**"]
+-- trace-wide.yaml --
+version: 2
+scope: ["internal/**"]
+trace:
+  tests: ["e2e/**", "internal/**"]
+-- empty-baseline.yaml --
+version: 1
+baseline: []
+-- tax_test.go.in --
+package billing
+
+import "testing"
+
+func TestTax(t *testing.T) {}
