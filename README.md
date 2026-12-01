@@ -21,7 +21,7 @@ It works in three steps:
 Whatever is not proven yet stays on one list. That list is the backlog, so what is left to do is
 never a matter of opinion.
 
-This is **machinery 2.3.0**. The 2.x line is a rewrite of the 0.x line. v1 lives on branch
+This is **machinery 2.4.0**. The 2.x line is a rewrite of the 0.x line. v1 lives on branch
 [`v1`](https://github.com/RamXX/machinery/tree/v1), and [CHANGELOG.md](CHANGELOG.md), "Upgrading
 from v1", says how to move a project.
 
@@ -134,7 +134,7 @@ Go test suite you already have produce evidence without rewriting its tests.
 With Go 1.27.4 and git:
 
 ```
-go install github.com/RamXX/machinery/v2/cmd/machinery@v2.3.0
+go install github.com/RamXX/machinery/v2/cmd/machinery@v2.4.0
 go install github.com/stacklok/modelith/cmd/modelith@v0.6.0   # the model linter it runs
 ```
 
@@ -146,12 +146,12 @@ bridge).
 build prints `machinery dev (unknown, unknown)`: Go records no revision in a build from the
 module cache, and `go version -m "$(command -v machinery)"` shows the module version. In a
 checkout of the tag, `make tools && make build` puts the pinned tools and a binary that prints
-`machinery 2.3.0 (<commit>, <build date>)` in `.bin/`.
+`machinery 2.4.0 (<commit>, <build date>)` in `.bin/`.
 
 ## Ten minutes
 
 A ticket desk, from an empty directory to a proven design. `MACHINERY_REPO` is a checkout of
-this repository at the tag (`git clone --branch v2.3.0 https://github.com/RamXX/machinery`);
+this repository at the tag (`git clone --branch v2.4.0 https://github.com/RamXX/machinery`);
 `docs/getting-started.md` explains each step. The test suite runs this block
 (`docs_readme.txtar`):
 

@@ -5,6 +5,83 @@ Notable changes to machinery, newest first. v1, the 0.x releases, keeps its hist
 
 ## [Unreleased]
 
+## [2.4.0] - 2026-12-01
+
+### Upgrading from 2.3.0
+
+- A check that passed can fail after the upgrade. Each of these is a new failure:
+  - Stage `xref-failure` now checks `tiered-action-abuse` when no failure-mode file is
+    configured, as long as a consequential, critical or vital area names an action that yields
+    an obligation. Add a failure mode of kind `abuse` for each reported action, or waive
+    `tiered-action-abuse` for it with a reason (docs/formats.md section 6.7).
+  - A claim or a receipt from a test file with a `test-double` finding no longer counts, even
+    when the finding is in the tests baseline. Stage `trace` reports `test-double` for each
+    claim, `verify` ignores the receipts of the file, and the Go adapter writes none. Remove
+    the double, or move the claim to a test that runs against the real dependency, then run
+    `machinery run` again. A baseline entry for the double only turns the finding of stage `tests` into a warning.
+  - An explicit `tests.e2e: []` now means zero path roots. Before, it fell back to
+    `trace.tests`. Without a `tests.e2e_marked` entry it is a config error. Omit `tests.e2e`
+    to keep the fallback.
+  - A `tests.e2e_marked` entry that matches no file by both path and text is an error in
+    stage `tests`.
+  - `machinery check --base` fails when a path glob or a marked pair added since the base
+    takes in a unit test that the base baselined or allowed under `tests.unit`. It warns when
+    a retained marker makes a unit test file of the base end to end.
+  - Digits now separate the words of a name in the tier vocabulary, so `store2tenants` matches
+    `tenant`. Tier candidates can be added, and the candidate lists of `assess` and stage
+    `tiers` can change.
+- Update scripts that match these lines as a whole:
+  - `ERROR  tiered-action-abuse: ...` now ends with a second remedy, to waive the rule for the
+    action with a reason (docs/formats.md section 6.7). With no failure-mode file, the stage is no longer
+    `not applicable` while a tiered action exists, and its `checked:` line counts the tiered
+    actions first.
+  - An `unsupported key` or `unsupported root key` machine error ends with a remedy that
+    starts `; read the machines through import.machines with rename`. In `adopt`, an error
+    with that remedy does not trigger the last line of the blockers.
+  - An unknown command that was a machinery v1 command prints
+    `usage: unknown command "<name>": a command of machinery v1; v2: <guidance>`. A `check`
+    with one positional argument and only v1 flags prints
+    `usage: machinery check takes no arguments: this is a v1 command line ...`. Both exit 2.
+  - With nd files in the project (`.vault/issues`, `.vault/.nd-shared.yaml` or
+    `.vault/.nd.yaml`) and no bd, `assess`, `adopt` and `adopt --rehearse` print
+    `backlog: nd found ...` in place of `backlog: none found`, and the `assess` backlog section
+    is `not demonstrated` in place of `not applicable`. `plan` with no `backlog.tool` says
+    `config: no backlog configured: this project keeps a backlog in nd: ...`, and the
+    remedy names `machinery backlog migrate --from nd`.
+  - Stage `tests` and the `inventory` section of `assess` print
+    `warn   test files outside scope: <n>; add their directories to scope so they are judged`
+    when test files sit outside `scope` and every e2e root. The line does not change a result.
+  - With a `tests.e2e_marked` entry, the `checked:` line of stage `tests` and the test-file
+    line of `adopt` and of the `assess` inventory split the files under e2e roots by path and
+    by marker. The `unit-test` and `outside-e2e` remedies read `(tests.e2e or tests.e2e_marked)`.
+  - The `ratchet: e2e roots widened` lines now cover marked pairs, and the ERROR line names the
+    added root. A new warning line reports unit tests that became end to end by a marker.
+  - `verify` can print `ERROR  receipt test-double: <file>: ignored receipts for <n> id(s); ...`,
+    and `run` can print `adapter: <file>: no receipts written; the file uses a test double`.
+
+### Changes
+
+- Add `machinery backlog migrate --from file --file <path>`, which previews and imports a bd
+  JSONL export into bd with its issue ids, dependencies and provenance. `--apply` writes.
+- Add `machinery backlog migrate --from nd`, which reads nd through its executable
+  (`tools.nd`) and imports into bd with original ids, history and relationships.
+- Keep an nd body whole when its section headings are not certain: it is split only when the
+  seven headings occur once each, in nd's order, outside fenced code. Otherwise the whole body is
+  the bd description, the label `migrated:unsplit` is added and the issues are named in the output.
+- Detect nd backlogs from local files in `assess`, `adopt`, rehearsals and `plan`, and point to the
+  migration command.
+- Add `tests.e2e_marked`: a file is end to end when its path matches a glob and it contains
+  marker text.
+- Hold marked roots to the ratchet, and count test files outside scope in `tests` and `assess`.
+- Exclude claims and receipts from files with a test double from trace, verify and the Go
+  adapter, baselined or not.
+- Treat `tests.e2e: []` as an empty set of path roots, and require a marked root then.
+- Check tiered actions for abuse coverage without a failure-mode file.
+- Split tier vocabulary words at digits.
+- Say how to keep machine sources as written when an import key is unsupported.
+- Guide usage errors for retired v1 commands and v1 `check` syntax to the v2 command.
+- Add a section on other test stacks to the brownfield guide.
+
 ## [2.3.0] - 2026-11-30
 
 ### Upgrading from 2.2.0
