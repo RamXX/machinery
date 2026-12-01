@@ -12,7 +12,7 @@ cp files/.vault/issues/first.md files/.vault/issues/notes.txt
 exec ln -s first.md files/.vault/issues/link.md
 exec mrun 0 -C files assess --out assessed
 stdout '^backlog: not demonstrated: a backlog in nd is not read$'
-grep '^backlog: nd found \(\.vault/issues: 2 issue file\(s\)\); move its issues to bd \(docs/brownfield\.md, step 1\)$' assessed/report.md
+grep '^backlog: nd found \(\.vault/issues: 2 issue file\(s\)\); not in bd: run machinery backlog migrate --from nd$' assessed/report.md
 grep '^not demonstrated: a backlog in nd is not read$' assessed/stages/backlog.txt
 
 # 2. A shared-vault marker alone identifies the tracker.
@@ -29,7 +29,7 @@ grep '^backlog: nd found \(\.vault/\.nd-shared\.yaml\); its issues are kept outs
 mv shared/.vault/.nd-shared.yaml shared/.vault/.nd.yaml
 exec mrun 0 -C shared assess --out assessed-config
 stdout '^backlog: not demonstrated: a backlog in nd is not read$'
-grep '^backlog: nd found \(\.vault/\.nd\.yaml\); move its issues to bd \(docs/brownfield\.md, step 1\)$' assessed-config/report.md
+grep '^backlog: nd found \(\.vault/\.nd\.yaml\); not in bd: run machinery backlog migrate --from nd$' assessed-config/report.md
 
 # 3. With neither tracker the existing report and outcome still print.
 mkdir empty
@@ -55,18 +55,18 @@ rm -r files/.beads
 
 # 5. Adopt reports the tracker, including when bd reads are disabled.
 exec mrun 0 -C files adopt
-stdout '^backlog: nd found; move its issues to bd \(docs/brownfield\.md, step 1\)$'
+stdout '^backlog: nd found, not migrated: run machinery backlog migrate --from nd$'
 exec mrun 0 -C files adopt --no-backlog
-stdout '^backlog: nd found; move its issues to bd \(docs/brownfield\.md, step 1\)$'
+stdout '^backlog: nd found, not migrated: run machinery backlog migrate --from nd$'
 
 # 6. Plan still needs a configured bd backlog and gives specific guidance.
 exec mrun 2 -C files plan --summary
-stderr '^config: no backlog configured: nd found; move its issues to bd \(docs/brownfield\.md, step 1\), then set backlog\.tool: bd in machinery\.yaml$'
+stderr '^config: no backlog configured: this project keeps a backlog in nd: run machinery backlog migrate --from nd, then set backlog\.tool: bd in machinery\.yaml$'
 exec mrun 2 -C empty plan --summary
 stderr '^config: no backlog configured: set backlog\.tool: bd in machinery\.yaml$'
 
 # 7. The rehearsal reports the live signs although they are outside the snapshot.
 exec mrun 0 -C files adopt --rehearse --out rehearsed
-grep '^- backlog: nd found; move its issues to bd \(docs/brownfield\.md, step 1\)$' rehearsed/rehearsal.md
+grep '^- backlog: nd found, not migrated: run machinery backlog migrate --from nd$' rehearsed/rehearsal.md
 ! exists rehearsed/snapshot/.vault
 ! grep '^backlog:' rehearsed/snapshot/design/adoption.yaml

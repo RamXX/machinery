@@ -1,0 +1,53 @@
+fixture backlog-export
+gitinit
+exec bd init --stealth --non-interactive -p dest
+
+# 1. The preview sorts rows by the original id and leaves bd empty.
+exec mrun 0 backlog migrate --from file --file issues.jsonl --source export
+stdout '^backlog migrate: 3 issue\(s\) from export: 3 to create, 0 to update, 0 unchanged; 1 dependency edge\(s\)\n  create sample-01  open  Print the label\n  create sample-02  closed  Find a box\n  create sample-03  open  Pack the parcel\ndry run: nothing written; add --apply$'
+! stderr .
+exec bd list --all --json
+stdout '^\[\]$'
+cp issues.jsonl original.jsonl
+
+# 2. Apply keeps the source id and imports the original issue fields plus provenance.
+exec mrun 0 backlog migrate --from file --file issues.jsonl --source export --apply
+stdout '^backlog migrate: 3 issue\(s\) from export: 3 to create, 0 to update, 0 unchanged; 1 dependency edge\(s\)$'
+stdout '^the export backlog is unchanged: both trackers now hold these issues; retire one$'
+! stderr .
+cmp issues.jsonl original.jsonl
+exec bd show sample-01 --json
+stdout '^    "id": "sample-01",$'
+stdout '^    "external_ref": "export:sample-01",$'
+stdout '^    "source_system": "export",$'
+stdout '^      "migrated:export",$'
+stdout '^      "shipping"$'
+stdout '^    "acceptance_criteria": "The label is readable\.",$'
+stdout '^    "description": "Use the address on the order\.",$'
+stdout '^    "design": "Use the standard label\.",$'
+stdout '^    "notes": "Keep one copy\.",$'
+stdout '^    "assignee": "tester",$'
+stdout '^    "created_at": "2020-01-01T00:00:00Z",$'
+
+# 3. The open blocker is ready, and the open dependent is not.
+exec bd ready --json
+stdout '^    "id": "sample-01",$'
+! stdout '^    "id": "sample-03",$'
+
+# 4. Reapplying leaves the same three issues and their timestamps intact.
+exec bd list --all --json
+stdout -count=3 '^    "id": "sample-0[123]",$'
+cp stdout before.json
+exec mrun 0 backlog migrate --from file --file issues.jsonl --source export --apply
+stdout '^backlog migrate: 3 issue\(s\) from export: 0 to create, 0 to update, 3 unchanged; 1 dependency edge\(s\)\n  unchanged sample-01  open  Print the label\n  unchanged sample-02  closed  Find a box\n  unchanged sample-03  open  Pack the parcel\nthe export backlog is unchanged: both trackers now hold these issues; retire one$'
+exec bd list --all --json
+cmp stdout before.json
+
+# A newer source timestamp updates the issue. An older timestamp keeps the local row.
+exec mrun 0 backlog migrate --from file --file updated.jsonl --source export --apply
+stdout '^backlog migrate: 2 issue\(s\) from export: 0 to create, 1 to update, 1 unchanged; 0 dependency edge\(s\)\n  update sample-01  open  Print and check the label\n  unchanged sample-02  closed  Find a different box\nthe export backlog is unchanged: both trackers now hold these issues; retire one$'
+exec bd show sample-01 --json
+stdout '^    "title": "Print and check the label",$'
+stdout '^    "updated_at": "2020-01-02T00:00:00Z",$'
+exec bd show sample-02 --json
+stdout '^    "title": "Find a box",$'

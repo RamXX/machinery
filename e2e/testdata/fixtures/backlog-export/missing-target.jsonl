@@ -1,0 +1,2 @@
+{"id":"sample-01","title":"Print the label","status":"open"}
+{"id":"sample-03","title":"Pack the parcel","status":"open","dependencies":[{"issue_id":"sample-03","depends_on_id":"sample-02","type":"blocks"}]}

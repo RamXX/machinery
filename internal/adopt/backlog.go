@@ -28,7 +28,7 @@ type Backlog struct {
 func (b Backlog) Line() string {
 	switch {
 	case !b.Found && b.Foreign != "":
-		return fmt.Sprintf("backlog: %s found; %s", b.Foreign, backlog.NDMigrationHint)
+		return fmt.Sprintf("backlog: %s found, not migrated: %s", b.Foreign, backlog.NDMigrationHint)
 	case !b.Found:
 		return "backlog: none found"
 	case b.NotRead:

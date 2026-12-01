@@ -8,7 +8,7 @@ import (
 )
 
 // NDMigrationHint tells projects how to prepare for commands that need bd.
-const NDMigrationHint = "move its issues to bd (docs/brownfield.md, step 1)"
+const NDMigrationHint = "run machinery backlog migrate --from nd"
 
 // ForeignTracker describes the first file sign of a backlog other than bd.
 type ForeignTracker struct {

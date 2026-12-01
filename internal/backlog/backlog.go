@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"regexp"
@@ -76,15 +77,26 @@ func ResolveActor(p *project.Project, flag string) (string, error) {
 }
 
 func (c *Client) run(args ...string) ([]byte, error) {
+	return c.runInput(nil, args...)
+}
+
+func (c *Client) runInput(input io.Reader, args ...string) ([]byte, error) {
 	cmd := exec.Command(c.exe, args...)
 	cmd.Dir = c.p.Root
-	cmd.Env = append(os.Environ(), "BEADS_ACTOR="+c.Actor, "BD_NON_INTERACTIVE=1")
+	cmd.Env = append(os.Environ(), "BD_NON_INTERACTIVE=1")
+	if c.Actor != "" {
+		cmd.Env = append(cmd.Env, "BEADS_ACTOR="+c.Actor)
+	}
+	cmd.Stdin = input
 	var out, errb bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errb
 	if err := cmd.Run(); err != nil {
 		msg := strings.TrimSpace(errb.String())
 		if msg == "" {
 			msg = strings.TrimSpace(out.String())
+		}
+		if msg == "" {
+			msg = err.Error()
 		}
 		return nil, fmt.Errorf("bd %s: %s", args[0], firstLine(msg))
 	}

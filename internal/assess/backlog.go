@@ -85,7 +85,7 @@ func (a *assessment) backlog(s *section) {
 	if err != nil {
 		line := "backlog: none found"
 		if found {
-			hint := backlog.NDMigrationHint
+			hint := "not in bd: " + backlog.NDMigrationHint
 			if foreign.Shared {
 				hint = "its issues are kept outside the work tree"
 			}

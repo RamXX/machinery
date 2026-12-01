@@ -563,6 +563,7 @@ excused:                        # the entries, exactly as in evidence.adapter.ex
 | `machinery formal baseline` | Records the baseline of properties, fairness and bounds (section 16.6). |
 | `machinery formal sync [<spec>]` | Shows or classifies source drift (section 16.7). |
 | `machinery formal tools` | Fetches the pinned formal tools by checksum (section 16.8). |
+| `machinery backlog migrate --from file --file <path>` | Previews the import of a JSONL backlog into bd. `--apply` imports it (section 15.12). |
 | `machinery plan` | Prints backlog stories for owed ids. `--summary` prints the counts alone and `--apply` creates the stories in the backlog (section 15.2). |
 | `machinery waves` | Prints the parallel waves of the backlog graph (section 15.3). `--freeze`, `--thaw` (section 15.4). |
 | `machinery brief <story>` | Prints a brief by file pointer (section 15.5). |
@@ -601,8 +602,8 @@ the binary's Go build information, with `-dirty` appended when `vcs.modified` is
 order, and the exit code depends on them alone. An unknown stage name is a usage error (exit 2).
 
 `machinery` with no arguments prints help and exits 0. `version`, `init`, `adopt`,
-`formal tools`, `hook` and help work without a `machinery.yaml`, and `assess` with `--config`; every
-other command needs one.
+`formal tools`, `hook`, `backlog migrate` and help work without a `machinery.yaml`, and `assess` with
+`--config`; every other command needs one.
 
 ### 3.2 Stage output
 
@@ -4539,7 +4540,8 @@ keep their own rule (above).
 The backlog is the plan and the record of delivery. machinery bridges the design to it: what is
 owed becomes stories, the dependency graph becomes parallel waves, and a story is accepted with
 the formality of its tier. The backlog tool is `bd`; these commands apply when `backlog.tool` is
-set, and are a config error otherwise.
+set, and are a config error otherwise. `backlog migrate` can prepare a bd backlog before that
+setting is added (section 15.12).
 
 ### 15.1 The adapter and story tags
 
@@ -4547,6 +4549,9 @@ machinery talks to the backlog only by running the `bd` executable (`tools.bd`) 
 directory and reading its JSON output. The backlog is never committed and machinery never writes
 its files directly. When `bd` cannot be run, a command that needs it exits 2 with
 `config: bd not runnable: <reason>`.
+
+`backlog migrate` reads a source export. It writes to bd only through `bd import -`
+(section 15.12).
 
 **Commands that read only design and evidence.** `adopt`, `status`, `trace` and `owed`,
 and `verify` and `check` without `--story`, never need the backlog tool. `trace`, `owed`
@@ -4758,7 +4763,7 @@ finds in the backlog.
 `machinery plan --summary` prints only these count lines and does not read or write the backlog.
 `--summary` cannot be combined with `--apply`, `--json` or `--link`.
 With no `backlog.tool` set, all forms of `plan` exit 2. When the project has an nd sign
-(section 18.8), stderr says `config: no backlog configured: nd found; move its issues to bd (docs/brownfield.md, step 1), then set backlog.tool: bd in machinery.yaml`.
+(section 18.8), stderr says `config: no backlog configured: this project keeps a backlog in nd: run machinery backlog migrate --from nd, then set backlog.tool: bd in machinery.yaml`.
 Otherwise it says `config: no backlog configured: set backlog.tool: bd in machinery.yaml`.
 
 **A story the project supplied.** An entry planned at adoption carries the story of the
@@ -5745,6 +5750,79 @@ hold is `usage: no story <id> in the backlog: <reason>`, and a project without a
 config error (section 15.1). The pre-commit hook runs the stage when the branch is named after a
 story (section 21.1).
 
+### 15.12 `machinery backlog migrate`
+
+```
+machinery backlog migrate --from file --file <path> [--source <name>] [--status <src>=<bd>]... [--apply]
+```
+
+Run in the destination project directory or select it with `-C`. Relative export paths are
+resolved there. The command uses `tools.bd` when the directory has a `machinery.yaml`, or `bd`
+on PATH otherwise. Initialize the bd database before running the command. `--source` names the
+tracker that produced the export, defaults to `file`, and takes one word without a colon.
+`--from nd` exits 2 with `usage: --from nd is not available: use --from file with an export`.
+Other usage errors exit 2:
+
+- `usage: machinery backlog migrate takes no arguments`
+- `usage: --from must be file`
+- `usage: --from file needs --file <path>`
+- `usage: --source must be one word without a colon`
+- `usage: --status <value> must be <source status>=<bd status>` (`<value>` is quoted)
+- `usage: --status maps <status> more than once` (`<status>` is quoted)
+
+The export is JSONL in bd's import schema, with one issue object per nonblank line. Each issue
+must have `id`, `title` and `status` as nonblank strings. Optional
+fields include `issue_type`, `priority`, `labels`, `dependencies`, `description`,
+`acceptance_criteria`, `design`, `notes`, `comments`, timestamps and `assignee`. An edge is in
+the `dependencies` of its `issue_id` and names its target by `depends_on_id`. Both issues must be
+in the export. The command keeps the id as the bd id, sets `external_ref` to `<source>:<id>`
+and `source_system` to `<source>`, and adds `migrated:<source>` to the labels if absent.
+`--status` maps a source spelling to a built-in or configured bd status. Other spellings must
+already be valid in the destination.
+
+The command reads bd before writing. An existing issue must carry the same `external_ref`.
+Only a strictly newer `updated_at`, compared at bd's second precision, counts as an update.
+An existing issue with an equal, older or absent source timestamp is unchanged and omitted from
+the import. Apply sends the creates and updates to `bd import -` in one call, or makes no import
+call when all rows are unchanged. bd holds its own timestamp guard during import. Run migration
+without other writers creating issues with the source ids, since the ownership check uses the
+list read before import. A successful import leaves the source and its export intact.
+
+On success both forms print the following summary and one detail line per issue, sorted by id.
+Line breaks in ids and titles are shown as spaces, and the status shown is the mapped status.
+
+```
+backlog migrate: <n> issue(s) from <source>: <n> to create, <n> to update, <n> unchanged; <n> dependency edge(s)
+  <create|update|unchanged> <id>  <status>  <title>
+```
+
+Without `--apply`, the final line is `dry run: nothing written; add --apply`. With `--apply`,
+it is `the <source> backlog is unchanged: both trackers now hold these issues; retire one`.
+Both exit 0.
+
+Before import, these refusals exit 1 and print one line on stderr:
+
+- `backlog migrate: <file>: cannot read the export: <reason>`
+- `backlog migrate: <file>: no issues: export at least one issue`
+- `backlog migrate: <file>:<line>: not a bd issue object: <reason>`
+- `backlog migrate: <file>:<line>: no id: every issue keeps the id it had in <source>`
+- `backlog migrate: <file>:<line>: no <title|status>: include it in the export`
+- `backlog migrate: <file>:<line>: duplicate id <id>; first seen at <file>:<line>`
+- `backlog migrate: <file>:<line>: dependency on <target id> has issue_id <issue id>; put the edge in the row for <issue id>`
+- `backlog migrate: <id> depends on <missing id>: export every issue, closed ones too, or remove the edge`
+- `backlog migrate: --status target <status> is not a bd status` (`<status>` is quoted)
+- `backlog migrate: status "<status>" of <n> issue(s) (<first id>) has no bd status: add --status <status>=<bd status>`
+- `backlog migrate: <id> is already an issue of bd that did not come from <source>`
+
+File names in the messages are relative to the destination project. If more than one status
+is unknown, the first by status spelling is printed, with its issue count and first sorted id.
+An unavailable bd database exits 2 with
+`config: bd not runnable: <reason>: run bd init --prefix <prefix of the source ids> first`.
+The suggested prefix is the part before the last hyphen of the first sorted id when present,
+or `bd` when the id has no prefix. If the import command fails, migration exits 1 with
+`backlog migrate: bd import: <reason>`; bd may have committed part of the import, and the same
+command can be run again.
+
 ## 16. Formal models
 
 A critical or vital area (section 23) gets a formal model. A model is worth nothing when it is vacuous,
@@ -6244,7 +6322,7 @@ next:
 ```
 
 When the project has no `.beads` directory, an nd sign (section 18.8) produces
-`backlog: nd found; move its issues to bd (docs/brownfield.md, step 1)`, and without either
+`backlog: nd found, not migrated: run machinery backlog migrate --from nd`, and without either
 the line is `backlog: none found`. With a `.beads` directory, the bd line takes precedence:
 `backlog: bd not runnable` when `bd` fails, and `backlog: not read` with `--no-backlog` or
 `MACHINERY_NO_BACKLOG=1` (section 15.1). Only a `.beads` directory makes adoption set
@@ -6726,7 +6804,7 @@ file, and symbolic links in its path are not followed. The contents of the signs
 | nd | `.vault/.nd.yaml` | `.vault/.nd.yaml` |
 
 Without a readable bd export, the backlog detail in the reports and `stages/backlog.txt` starts
-with `backlog: nd found (<sign text>); move its issues to bd (docs/brownfield.md, step 1)` when
+with `backlog: nd found (<sign text>); not in bd: run machinery backlog migrate --from nd` when
 nd is detected. For the shared-vault sign it instead says
 `backlog: nd found (.vault/.nd-shared.yaml); its issues are kept outside the work tree`.
 In either case the section outcome is `not demonstrated: a backlog in nd is not read`.

@@ -1,0 +1,70 @@
+fixture backlog-export target
+cd target
+gitinit
+cd ..
+
+# 9. Even a preview requires an initialized database in the selected directory.
+exec mrun 2 -C target backlog migrate --from file --file issues.jsonl --source export
+stderr '^config: bd not runnable: no beads database found: run bd init --prefix sample first$'
+! stdout .
+! exists target/.beads
+
+# A future reader is refused before reading a source or running bd.
+exec mrun 2 -C target backlog migrate --from nd --apply
+stderr '^usage: --from nd is not available: use --from file with an export$'
+! stdout .
+! exists target/.beads
+
+cd target
+exec bd init --stealth --non-interactive -p sample
+
+# 5. The second row is refused even with a valid row before it.
+exec mrun 1 backlog migrate --from file --file no-id.jsonl --source export --apply
+stderr '^backlog migrate: no-id\.jsonl:2: no id: every issue keeps the id it had in export$'
+! stdout .
+exec bd list --all --json
+stdout '^\[\]$'
+
+# 6. Mapping one unknown status leaves the other, with its first id in sorted order.
+exec mrun 1 backlog migrate --from file --file unknown-status.jsonl --source export --status finished=closed --apply
+stderr '^backlog migrate: status "queued" of 2 issue\(s\) \(sample-01\) has no bd status: add --status queued=<bd status>$'
+! stdout .
+exec bd list --all --json
+stdout '^\[\]$'
+
+# 7. A dependency cannot refer to an issue absent from the export.
+exec mrun 1 backlog migrate --from file --file missing-target.jsonl --source export --apply
+stderr '^backlog migrate: sample-03 depends on sample-02: export every issue, closed ones too, or remove the edge$'
+! stdout .
+exec bd list --all --json
+stdout '^\[\]$'
+
+# 10. A duplicate reports both physical lines, counting a blank line in between.
+exec mrun 1 backlog migrate --from file --file duplicate-id.jsonl --source export --apply
+stderr '^backlog migrate: duplicate-id\.jsonl:3: duplicate id sample-01; first seen at duplicate-id\.jsonl:1$'
+! stdout .
+exec bd list --all --json
+stdout '^\[\]$'
+
+# 8. A local issue with a source id is a collision, including after new rows were planned.
+exec bd create --id sample-03 --title 'Local parcel' --silent
+exec bd list --all --json
+cp stdout before.json
+exec mrun 1 backlog migrate --from file --file issues.jsonl --source export --apply
+stderr '^backlog migrate: sample-03 is already an issue of bd that did not come from export$'
+! stdout .
+exec bd list --all --json
+cmp stdout before.json
+
+# Explicit status mappings are applied to the rows sent to bd.
+cd ..
+mkdir mapped
+cd mapped
+cp ../target/unknown-status.jsonl issues.jsonl
+gitinit
+exec bd init --stealth --non-interactive -p dest
+exec mrun 0 backlog migrate --from file --file issues.jsonl --status finished=closed --status queued=in_progress --apply
+stdout '^backlog migrate: 3 issue\(s\) from file: 3 to create, 0 to update, 0 unchanged; 0 dependency edge\(s\)\n  create sample-01  in_progress  Print the label\n  create sample-02  closed  Find a box\n  create sample-03  in_progress  Pack the parcel\nthe file backlog is unchanged: both trackers now hold these issues; retire one$'
+exec bd show sample-01 --json
+stdout '^    "status": "in_progress",$'
+stdout '^    "external_ref": "file:sample-01",$'

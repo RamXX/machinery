@@ -46,7 +46,7 @@ func runPlan(e *Env, args []string) int {
 	}
 	if p.Cfg.Backlog == nil {
 		if foreign, found := backlog.DetectForeign(p.Root); found {
-			return e.Fail(project.Errf("no backlog configured: %s found; %s, then set backlog.tool: bd in %s",
+			return e.Fail(project.Errf("no backlog configured: this project keeps a backlog in %s: %s, then set backlog.tool: bd in %s",
 				foreign.Name, backlog.NDMigrationHint, project.ConfigName))
 		}
 		_, err := backlog.New(p, "")
