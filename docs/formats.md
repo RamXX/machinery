@@ -659,6 +659,29 @@ binary (section 3.1).
 An unknown ref passed to `--base` prints
 `usage: unknown git ref <ref>; use a Git ref that names a commit for --base (docs/formats.md section 11.3)`.
 
+An unknown top-level command prints `usage: unknown command "<command>"; run machinery for the list`.
+For these machinery v1 commands, the line instead reads
+`usage: unknown command "<command>": a command of machinery v1; v2: <guidance>`.
+Each command in a row uses that row's exact guidance.
+
+| v1 command | Guidance |
+|---|---|
+| `attest` | `nothing replaces it: reviews and verdicts are recorded on stories (machinery review, machinery accept)` |
+| `baseline` | `machinery arch --write-baseline or machinery tests --write-baseline` |
+| `oracle` | `machinery gen writes the transition cases` |
+| `verify-checkers` | `machinery checkers run` |
+| `verify-formal` | `machinery formal check (docs/formats.md section 16.9)` |
+| `alloy`, `compose`, `doctor`, `embed`, `hook-state`, `install`, `ir-dump`, `pack`, `packet`, `preflight`, `project`, `recover`, `refine`, `scale`, `sweep`, `tla`, `tokens-equal`, `uninstall`, `update`, `verify-c4` | `nothing replaces it` |
+
+The v2 commands `lint`, `hook` and `version` are dispatched as usual. A `check` invocation
+with one positional argument and only v1 flags is treated as v1 syntax. The positional argument
+is the design directory. The optional flags are `--impl`, `--gate` and `--commit` with a value
+(separate or joined with `=`), and the switches `--complete`, `--explain`, `--landing`, `--verbose`
+and `--warnings-as-errors` (optionally with a boolean value joined with `=`).
+The line is
+`usage: machinery check takes no arguments: this is a v1 command line (a design directory, --impl, --gate); v2 reads machinery.yaml: run machinery check`.
+Both forms of v1 usage error print one line on stderr and exit 2 before loading a project.
+
 ### 3.4 The declaration of applicable checks
 
 `machinery checks` prints one line per stage: its name, whether it applies to this project
