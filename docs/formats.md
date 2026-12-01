@@ -5881,19 +5881,46 @@ tree. The reader translates the JSON array to the same bd import rows as the fil
 | `ID`, `Title`, `Status`, `Type`, `Priority`, `Labels` | `id`, `title`, `status`, `issue_type`, `priority`, `labels` |
 | `Assignee`, `CreatedBy`, `CreatedAt`, `UpdatedAt`, `CloseReason` | `assignee`, `created_by`, `created_at`, `updated_at`, `close_reason` |
 | `ClosedAt`, `DeferUntil` | `closed_at`, `defer_until` for RFC3339 timestamps. Other nonempty values go verbatim into notes under `## From nd: ClosedAt` or `## From nd: DeferUntil`, including the date-only value written by `nd defer --until`. |
+| `Body` | nd returns no section as a field of its own: the sections in the rows below that name no other nd field come from splitting the body, or the body is kept whole (see below). |
 | Description, Acceptance Criteria, Design, Notes | `description`, `acceptance_criteria`, `design`, `notes` |
-| Comments | `comments`, with `created_at`, `author` and `text` taken from each `### <RFC3339 timestamp> <author>` entry. Unattributed text and repeated entries that bd would deduplicate go verbatim under `## From nd: Comments` in notes. |
+| Comments | `comments`, with `created_at`, `author` and `text` taken from each `### <RFC3339 timestamp> <author>` entry outside fenced code. Unattributed text and repeated entries that bd would deduplicate go verbatim under `## From nd: Comments` in notes. |
 | `BlockedBy`, `Parent`, `Related` | `blocks`, `parent-child`, `related` edges from the issue to the named issue |
 | History, Links | Verbatim in notes under `## From nd: History` and `## From nd: Links` |
 | `Follows`, `LedTo`, `WasBlockedBy` | In notes under `## From nd: <field>`, one original id per line |
 | `Blocks` | Represented by the other issue's `BlockedBy` edge. Unmatched entries go under `## From nd: Blocks` in notes, one original id per line. |
 
-The reader uses nd's ordered body template. It takes the first Description heading and finds the
-subsequent structural headings from the end of the template, so repeated headings within the
-description remain part of the description. Only surrounding line breaks are removed from
-section text. Text before the template, or a body without a Description heading, goes in notes
-under `## From nd: Body`. `ContentHash`, `FilePath`, and the computed `AllBlockedBy` are nd
-bookkeeping and have no import fields.
+`ContentHash`, `FilePath`, and the computed `AllBlockedBy` are nd bookkeeping and have no import fields.
+
+**The body.** nd keeps the text of an issue as one Markdown string, `Body`, and returns no section
+by itself: `nd list --json` and `nd show --json` give the same string. nd writes it from a fixed
+template of seven headings, each a line `## <name>`, in this order: `Description`,
+`Acceptance Criteria`, `Design`, `Notes`, `History`, `Links`, `Comments`. It puts the text of a
+section after its heading verbatim and escapes nothing, so text written by a person can hold the
+same heading lines. The reader decides between two cases for each body.
+
+1. **Split.** A delimiter is a line equal to one of the seven headings that is outside fenced
+   code. A fence opens with a line of three or more backticks (with no backtick after them) or
+   tildes, after any leading white space, and closes with a line of the same character, at least as
+   long and followed by nothing, so a shorter fence inside a longer one is text. A fence still open
+   at the end of the body hides the rest. The body is split when its delimiters are exactly the
+   seven headings, each once, in nd's order, with only blank lines before the first. Each section
+   is the text between its delimiter and the next, without surrounding line breaks. Delimiter lines
+   are not copied anywhere; every other line goes to the field of the table above for its section.
+   A heading line inside a fence, or one that is not exactly `## <name>`, is text of its section.
+2. **Kept whole.** For every other body that has a nonblank line, two or more readings exist, for
+   example a user heading equal to a section heading outside a fence, a repeated or missing
+   section heading, text before the first heading, a body with no heading, or an open fence. The
+   reader does not choose one. The whole body, unchanged and with its own headings, is the bd
+   `description`; `acceptance_criteria`, `design`, `comments` and the nd sections in notes are
+   empty; and the label `migrated:unsplit` is added after `migrated:nd`. Notes from the fields
+   that nd returns separately (`Follows`, `LedTo`, `WasBlockedBy`, unmatched `Blocks`,
+   timestamps that bd rejects) still apply. A body with only blank lines gives no fields and no
+   label.
+
+Either way every nonblank line of the body reaches bd once and no text moves to another field. The
+dry run and the apply output name the issues kept whole, after the detail lines and before the final
+line, as `<n> issue(s) kept whole: <id>, <id>: their text could not be split into fields with certainty`,
+with ids sorted. The line is absent when every body was split.
 
 The edge count covers the edges read from the source. bd applies its own dependency constraints
 during import. The original nd link text remains in notes.
@@ -5914,7 +5941,8 @@ backlog migrate: <n> issue(s) from <source>: <n> to create, <n> to update, <n> u
   <create|update|unchanged> <id>  <status>  <title>
 ```
 
-Without `--apply`, the final line is `dry run: nothing written; add --apply`. With `--apply`,
+When an nd body is kept whole, the line `<n> issue(s) kept whole: <ids>: their text could not be split into fields with certainty`
+comes after the detail lines. Without `--apply`, the final line is `dry run: nothing written; add --apply`. With `--apply`,
 it is `the <source> backlog is unchanged: both trackers now hold these issues; retire one`.
 Both exit 0.
 

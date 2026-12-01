@@ -46,7 +46,7 @@ type importedIssue struct {
 // Migrate validates the whole export and compares it with the destination before
 // printing a preview or sending the changed rows to bd import.
 func Migrate(p *project.Project, m Migration, w io.Writer) error {
-	issues, err := m.read(p)
+	issues, whole, err := m.read(p)
 	if err != nil {
 		return err
 	}
@@ -101,6 +101,12 @@ func Migrate(p *project.Project, m Migration, w io.Writer) error {
 	for _, issue := range issues {
 		fmt.Fprintf(w, "  %s %s  %s  %s\n", issue.action, migrationOneLine(issue.ID), issue.Status, migrationOneLine(issue.Title))
 	}
+	if len(whole) != 0 {
+		for i, id := range whole {
+			whole[i] = migrationOneLine(id)
+		}
+		fmt.Fprintf(w, "%d issue(s) kept whole: %s: their text could not be split into fields with certainty\n", len(whole), strings.Join(whole, ", "))
+	}
 	if m.Apply {
 		fmt.Fprintf(w, "the %s backlog is unchanged: both trackers now hold these issues; retire one\n", m.Source)
 	} else {
@@ -109,13 +115,14 @@ func Migrate(p *project.Project, m Migration, w io.Writer) error {
 	return nil
 }
 
-func (m Migration) read(p *project.Project) ([]migrationIssue, error) {
+func (m Migration) read(p *project.Project) ([]migrationIssue, []string, error) {
 	if m.From == "nd" {
-		data, err := readND(p)
+		data, whole, err := readND(p)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
-		return m.readRows("nd", data)
+		issues, err := m.readRows("nd", data)
+		return issues, whole, err
 	}
 	root := p.Root
 	path := m.File
@@ -133,9 +140,10 @@ func (m Migration) read(p *project.Project) ([]migrationIssue, error) {
 		if errors.As(err, &pathErr) {
 			err = pathErr.Err
 		}
-		return nil, fmt.Errorf("%s: cannot read the export: %v", name, err)
+		return nil, nil, fmt.Errorf("%s: cannot read the export: %v", name, err)
 	}
-	return m.readRows(name, data)
+	issues, err := m.readRows(name, data)
+	return issues, nil, err
 }
 
 func (m Migration) readRows(name string, data []byte) ([]migrationIssue, error) {

@@ -1,0 +1,230 @@
+# nd keeps an issue in one Markdown body, so the reader splits it into bd fields only
+# when the body has nd's seven section headings exactly once, in order, outside fenced
+# code. Any other body is kept whole in the bd description (section 15.12).
+gitinit
+exec nd init --prefix b --author 'Fixture Author'
+exec nd config set sync.auto off
+# Acceptance criteria and design come first: nd cannot set them after a description
+# that repeats their headings.
+exec nd migrate --from-beads seed.jsonl
+exec nd update b-01 --body-file fence-backticks.md
+exec nd update b-02 --body-file fence-tildes.md
+exec nd update b-03 --body-file fence-nested.md
+exec nd update b-04 --body-file heading-outside.md
+exec nd update b-07 --body-file fence-open.md
+exec nd update b-01 --append-notes 'Real note.'
+exec nd dep add b-01 b-02
+exec sh add-comments.sh
+chmod 755 no-sections.sh
+env EDITOR=$WORK/no-sections.sh
+! exec nd edit b-06
+stderr 'heading "## Links" not found'
+exec bd init --stealth --non-interactive -p b
+
+exec nd list --all --json
+cp stdout source-before.json
+
+# The preview names the issues kept whole and writes nothing.
+exec mrun 0 backlog migrate --from nd
+stdout '\Abacklog migrate: 7 issue\(s\) from nd: 7 to create, 0 to update, 0 unchanged; 1 dependency edge\(s\)\n(  create b-0[1-7]  open  .*\n){7}3 issue\(s\) kept whole: b-04, b-06, b-07: their text could not be split into fields with certainty\ndry run: nothing written; add --apply\n\z'
+! stderr .
+exec bd list --all --json
+stdout '^\[\]$'
+
+exec mrun 0 backlog migrate --from nd --apply
+stdout '\Abacklog migrate: 7 issue\(s\) from nd: 7 to create, 0 to update, 0 unchanged; 1 dependency edge\(s\)\n(  create b-0[1-7]  open  .*\n){7}3 issue\(s\) kept whole: b-04, b-06, b-07: their text could not be split into fields with certainty\nthe nd backlog is unchanged: both trackers now hold these issues; retire one\n\z'
+! stderr .
+exec nd list --all --json
+cmp stdout source-before.json
+
+# T1: a fenced example holds the section headings. The description keeps the whole
+# fence, the acceptance criteria are the real ones, and nothing carries the label.
+exec bd show b-01 --json
+stdout '^    "description": "Intro line\.\\n\\n```markdown\\n## Description\\nExample\.\\n\\n## Acceptance Criteria\\n- fake criterion\\n\\n## Notes\\nfake note\\n```\\n\\nAfter the fence\.",$'
+stdout '^    "acceptance_criteria": "First real criterion\.\\nSecond real criterion\.",$'
+stdout '^    "design": "Real design\.",$'
+stdout '^    "notes": "Real note\.\\n\\n## From nd: History\\n- [0-9TZ:-]+ dep_added: blocked_by b-02\\n\\n## From nd: Links\\n- Blocked by: \[\[b-02\]\]",$'
+! stdout 'migrated:unsplit'
+exec bd comments b-01 --json
+stdout -count=1 '^    "text": "Real comment\.",$'
+stdout -count=1 '^    "text": "Quoted example:\\n\\n```\\n### 2020-01-01T00:00:00Z Fake Person\\nnot a comment\\n```",$'
+! stdout 'Fake Person",'
+stdout -count=2 '^    "author": "Fixture Author",$'
+
+# T2: a tilde fence, and a longer backtick fence holding a shorter one.
+exec bd show b-02 --json
+stdout '^    "description": "Intro line\.\\n\\n~~~markdown\\n## Acceptance Criteria\\n- fake criterion\\n\\n## Notes\\nfake note\\n~~~\\n\\nAfter the fence\.",$'
+stdout '^    "acceptance_criteria": "Tilde real criterion\.",$'
+! stdout 'migrated:unsplit'
+exec bd show b-03 --json
+stdout '^    "description": "Intro line\.\\n\\n````markdown\\nOuter\\n```\\n## Acceptance Criteria\\n- fake criterion\\n```\\n## Notes\\nfake note\\n````\\n\\nAfter the fence\.",$'
+stdout '^    "acceptance_criteria": "Long real criterion\.",$'
+! stdout 'migrated:unsplit'
+
+# T3: a heading equal to a section heading outside any fence gives two readings.
+# The whole body is the description, the fields stay empty, the label is added.
+exec bd show b-04 --json
+stdout '^    "description": "\\n## Description\\nIntro line\.\\n\\n## Acceptance Criteria\\n\\nUser heading outside a fence\.\\n\\n## Acceptance Criteria\\nOutside real criterion\.\\n\\n## Design\\n\\n\\n## Notes\\n\\n\\n## History\\n\\n\\n## Links\\n\\n\\n## Comments\\n",$'
+! stdout '"(acceptance_criteria|design|notes)"'
+stdout '^      "migrated:nd",$'
+stdout '^      "migrated:unsplit"$'
+# A fence that never closes hides the later headings: the same doubt.
+exec bd show b-07 --json
+stdout '^    "description": "\\n## Description\\nIntro line\.\\n\\n```markdown\\n## Notes\\nnever closed\\n\\n## Acceptance Criteria\\nOpen real criterion\.\\n'
+! stdout '"acceptance_criteria"'
+stdout '^      "migrated:unsplit"$'
+
+# T4: empty sections split into nothing; a body without sections is kept whole.
+exec bd show b-05 --json
+! stdout '"(description|acceptance_criteria|design|notes)"'
+! stdout 'migrated:unsplit'
+exec bd show b-06 --json
+stdout '^    "description": "\\nA body with no sections\.\\nSecond line\.\\n",$'
+! stdout '"(acceptance_criteria|design|notes)"'
+stdout '^      "migrated:unsplit"$'
+
+# T5: every non-blank line of every nd body reaches bd exactly once.
+exec sh roundtrip.sh b-01 b-02 b-03 b-04 b-05 b-06 b-07
+
+# The check fails when a line is dropped or duplicated.
+exec bd update b-01 --acceptance 'First real criterion.'
+! exec sh roundtrip.sh b-01
+stderr '^b-01: line 1 time\(s\) in the nd body, 0 in bd: Second real criterion\.$'
+exec bd update b-02 --design 'Tilde real criterion.'
+! exec sh roundtrip.sh b-02
+stderr '^b-02: line 1 time\(s\) in the nd body, 2 in bd: Tilde real criterion\.$'
+
+# Applying the same listing again changes nothing.
+exec mrun 0 backlog migrate --from nd --apply
+stdout '^backlog migrate: 7 issue\(s\) from nd: 0 to create, 0 to update, 7 unchanged; 1 dependency edge\(s\)$'
+
+-- seed.jsonl --
+{"id":"b-01","title":"Fence of backticks","status":"open","acceptance_criteria":"First real criterion.\nSecond real criterion.","design":"Real design."}
+{"id":"b-02","title":"Fence of tildes","status":"open","acceptance_criteria":"Tilde real criterion."}
+{"id":"b-03","title":"Longer fence","status":"open","acceptance_criteria":"Long real criterion."}
+{"id":"b-04","title":"Heading outside a fence","status":"open","acceptance_criteria":"Outside real criterion."}
+{"id":"b-05","title":"Empty sections","status":"open"}
+{"id":"b-06","title":"No sections","status":"open"}
+{"id":"b-07","title":"Open fence","status":"open","acceptance_criteria":"Open real criterion."}
+-- fence-backticks.md --
+Intro line.
+
+```markdown
+## Description
+Example.
+
+## Acceptance Criteria
+- fake criterion
+
+## Notes
+fake note
+```
+
+After the fence.
+-- fence-tildes.md --
+Intro line.
+
+~~~markdown
+## Acceptance Criteria
+- fake criterion
+
+## Notes
+fake note
+~~~
+
+After the fence.
+-- fence-nested.md --
+Intro line.
+
+````markdown
+Outer
+```
+## Acceptance Criteria
+- fake criterion
+```
+## Notes
+fake note
+````
+
+After the fence.
+-- heading-outside.md --
+Intro line.
+
+## Acceptance Criteria
+
+User heading outside a fence.
+-- fence-open.md --
+Intro line.
+
+```markdown
+## Notes
+never closed
+-- add-comments.sh --
+set -eu
+nd comments add b-01 'Real comment.'
+text=$(printf 'Quoted example:\n\n```\n### 2020-01-01T00:00:00Z Fake Person\nnot a comment\n```')
+nd comments add b-01 "$text"
+-- no-sections.sh --
+#!/bin/sh
+set -eu
+awk 'n < 2 { print } /^---$/ { n++ }' "$1" > "$1.new"
+printf '\nA body with no sections.\nSecond line.\n' >> "$1.new"
+mv "$1.new" "$1"
+-- roundtrip.sh --
+#!/bin/sh
+# roundtrip.sh <id>...: every non-blank line of an nd body must reach bd exactly once.
+# The nd body is read from the vault file. The bd side is the description, acceptance
+# criteria, design and notes (without the "## From nd:" block titles), the comments
+# (text lines and rebuilt "### <time> <author>" headers) and, for an issue that was
+# split, the seven section headings that became fields. A line that is dropped or
+# duplicated differs in count and fails.
+set -eu
+for id in "$@"; do
+	awk 'n >= 2 { sub(/\r$/, ""); if ($0 !~ /^[ \t]*$/) print } /^---$/ { n++ }' ".vault/issues/$id.md" > "want-$id.txt"
+	bd show "$id" --json > "show-$id.json"
+	bd comments "$id" --json > "comments-$id.json"
+	{
+		awk -f unescape.awk -v mode=fields "show-$id.json"
+		awk -f unescape.awk -v mode=comments "comments-$id.json"
+		if ! grep -q '"migrated:unsplit"' "show-$id.json"; then
+			printf '%s\n' '## Description' '## Acceptance Criteria' '## Design' '## Notes' '## History' '## Links' '## Comments'
+		fi
+	} | sed 's/\r$//' | awk '!/^[ \t]*$/ && !/^## From nd: /' > "got-$id.txt"
+	awk 'NR == FNR { want[$0]++; next } { got[$0]++ }
+		END { for (line in want) if (got[line] != want[line]) {
+			printf "%s: line %d time(s) in the nd body, %d in bd: %s\n", id, want[line], got[line], line > "/dev/stderr"; bad = 1 }
+		exit bad }' id="$id" "want-$id.txt" "got-$id.txt"
+done
+-- unescape.awk --
+# unescape.awk: prints the text fields of bd --json output as plain lines.
+# mode=fields: description, acceptance_criteria, design and notes of one issue.
+# mode=comments: for each comment its text, then its header as nd writes it.
+function unescape(s,   out, i, c, k, n) {
+	out = ""
+	for (i = 1; i <= length(s); i++) {
+		c = substr(s, i, 1)
+		if (c != "\\") { out = out c; continue }
+		c = substr(s, ++i, 1)
+		if (c == "n") out = out "\n"
+		else if (c == "t") out = out "\t"
+		else if (c == "r") out = out "\r"
+		else if (c == "u") {
+			n = 0
+			for (k = 1; k <= 4; k++) n = n * 16 + index("0123456789abcdef", tolower(substr(s, i + k, 1))) - 1
+			i += 4
+			out = out sprintf("%c", n)
+		} else out = out c
+	}
+	return out
+}
+function value(line,   s) {
+	s = line
+	sub(/^ *"[a-z_]+": "/, "", s)
+	sub(/",?$/, "", s)
+	return unescape(s)
+}
+mode == "fields" && /^    "(description|acceptance_criteria|design|notes)": "/ { print value($0) }
+mode == "comments" && /^    "author": "/ { author = value($0) }
+mode == "comments" && /^    "created_at": "/ { stamp = value($0) }
+mode == "comments" && /^    "text": "/ { text = value($0) }
+mode == "comments" && /^  }/ { print text; print "### " stamp " " author }

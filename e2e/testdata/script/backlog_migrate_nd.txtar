@@ -13,9 +13,9 @@ env EDITOR=$WORK/repeat-comment.sh
 exec nd edit sample-01
 exec bd init --stealth --non-interactive -p dest
 
-# The real nd body contains the authored and structural copies of the headings.
+# The real nd body holds nd's seven section headings once each, so it splits with certainty.
 exec nd list --all --json
-stdout '^    "Body": "\\n## Description\\nCheck the address\.\\n\\n## Description\\n\\nKeep the original address\.\\n\\n## Acceptance Criteria\\n\\nThis heading is part of the description\.(\\n)+## Acceptance Criteria\\nThe label is readable\.\\n\\n## Design\\n.*",$'
+stdout '^    "Body": "\\n## Description\\nCheck the address\.\\n\\nKeep the original address\.\\n\\n## Acceptance Criteria\\nThe label is readable\.\\n\\n## Design\\n.*",$'
 cp stdout source-before.json
 
 # 1. The preview counts both the blocker and the parent edge and leaves bd empty.
@@ -34,7 +34,8 @@ exec nd list --all --json
 cmp stdout source-before.json
 exec bd show sample-01 --json
 stdout '^    "id": "sample-01",$'
-stdout '^    "description": "Check the address\.\\n\\n## Description\\n\\nKeep the original address\.\\n\\n## Acceptance Criteria\\n\\nThis heading is part of the description\.",$'
+stdout '^    "description": "Check the address\.\\n\\nKeep the original address\.",$'
+! stdout 'migrated:unsplit'
 stdout '^    "acceptance_criteria": "The label is readable\.",$'
 stdout '^    "design": "Use one label\.",$'
 stdout '^    "notes": "Keep one copy\.\\n\\n## From nd: History\\n- [0-9TZ:-]+ dep_added: blocks sample-02\\n\\n## From nd: Links\\n- Blocks: \[\[sample-02\]\]\\n\\n## From nd: Comments\\n### [0-9TZ:-]+ Fixture Author\\nKeep the original label\.",$'
