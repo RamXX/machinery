@@ -12,6 +12,7 @@ import (
 	"unicode"
 
 	"github.com/RamXX/machinery/v2/internal/project"
+	"github.com/RamXX/machinery/v2/internal/testpolicy"
 )
 
 // Tag kinds.
@@ -82,17 +83,25 @@ func TestFiles(p *project.Project) ([]string, error) {
 }
 
 // Scan reads serves tags under trace.code inside scope and verifies tags under
-// both trace.tests and the e2e roots. The result is sorted by file, then line.
+// both trace.tests and the e2e roots in files without a test-double finding.
+// The result is sorted by file, then line.
 func Scan(p *project.Project, files []string) ([]Tag, error) {
-	found, _, err := ScanWithOutsideE2E(p, files)
-	return found, err
+	scan, err := ScanWithRejectedClaims(p, files)
+	return scan.Found, err
 }
 
-// ScanWithOutsideE2E also returns verifies tags outside the e2e roots so
-// stage trace can report them without counting them as claims.
-func ScanWithOutsideE2E(p *project.Project, files []string) ([]Tag, []Tag, error) {
+// ClaimScan includes the claims rejected by sections 8 and 9.4 so callers
+// can report them and identify receipts naming the same test-double files.
+type ClaimScan struct {
+	Found, OutsideE2E, WithTestDouble []Tag
+	TestDoubleFiles                   map[string]bool
+}
+
+// ScanWithRejectedClaims reads tags and classifies test claim eligibility.
+func ScanWithRejectedClaims(p *project.Project, files []string) (ClaimScan, error) {
+	var scan ClaimScan
 	if p.Cfg.Trace == nil {
-		return nil, nil, nil
+		return scan, nil
 	}
 	mk := p.Cfg.Trace.Markers
 	if mk == nil {
@@ -102,6 +111,8 @@ func ScanWithOutsideE2E(p *project.Project, files []string) ([]Tag, []Tag, error
 	seen := map[string]bool{}
 	roots := p.TestRoots()
 	inside := map[string]bool{}
+	patterns, markers := testpolicy.Policy(p)
+	scan.TestDoubleFiles = map[string]bool{}
 	for _, f := range files {
 		if seen[f] {
 			continue // matched by both trace.code and trace.tests: read once
@@ -114,19 +125,23 @@ func ScanWithOutsideE2E(p *project.Project, files []string) ([]Tag, []Tag, error
 		}
 		data, err := p.Read(f)
 		if err != nil {
-			return nil, nil, unreadable(f, err)
+			return ClaimScan{}, unreadable(f, err)
 		}
+		content := string(data)
 		if test {
 			root, err := roots.Match(f, func() ([]byte, error) { return data, nil })
 			if err != nil {
-				return nil, nil, unreadable(f, err)
+				return ClaimScan{}, unreadable(f, err)
 			}
 			inside[f] = root.Included()
+			if judged, _ := testpolicy.ClassifyFile(p, patterns, f, root); root.Included() && judged && len(testpolicy.DoubleMarkers(content, markers)) > 0 {
+				scan.TestDoubleFiles[f] = true
+			}
 		}
 		lists := map[string]bool{} // the marker lists that go on to the next line, by kind
 		scen := append(append([]string{}, mk.Scenarios...), mk.ScenariosExact...)
 		all := append(append(append([]string{}, mk.Serves...), mk.Verifies...), scen...)
-		for i, line := range strings.Split(string(data), "\n") {
+		for i, line := range strings.Split(content, "\n") {
 			_, marked := markerRest(line, all) // a line with a marker starts its own list
 			if code {
 				if ids := parse(line, "machinery:serves"); len(ids) > 0 {
@@ -176,16 +191,18 @@ func ScanWithOutsideE2E(p *project.Project, files []string) ([]Tag, []Tag, error
 		}
 		return res[i].Line < res[j].Line
 	})
-	found := res[:0]
-	var outside []Tag
+	scan.Found = res[:0]
 	for _, t := range res {
-		if t.Kind == Verifies && !inside[t.File] {
-			outside = append(outside, t)
-		} else {
-			found = append(found, t)
+		switch {
+		case t.Kind == Verifies && !inside[t.File]:
+			scan.OutsideE2E = append(scan.OutsideE2E, t)
+		case t.Kind == Verifies && scan.TestDoubleFiles[t.File]:
+			scan.WithTestDouble = append(scan.WithTestDouble, t)
+		default:
+			scan.Found = append(scan.Found, t)
 		}
 	}
-	return found, outside, nil
+	return scan, nil
 }
 
 // parse returns the id tokens after the keyword, stopping at the first token

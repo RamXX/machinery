@@ -571,8 +571,9 @@ func judgeRuns(p *project.Project, d *design.Design, cl *claims, cs *claimants, 
 // claimedOnly reports, once per id and test, every receipt whose test names
 // no test file that claims its id (section 10.2), and drops those among them
 // that could prove: a pass, unless it is a replay that fails its trace. A
-// fail is never dropped. A receipt for an id that is no obligation is kept:
-// Judge names it.
+// fail is kept unless its file has a test-double finding, which excludes
+// every verdict. A receipt for an id that is no obligation is kept: Judge
+// names it.
 func claimedOnly(p *project.Project, d *design.Design, recs []Receipt, add func(report.Severity, string, ...any)) ([]Receipt, *claims, error) {
 	if len(recs) == 0 {
 		return nil, nil, nil
@@ -587,9 +588,21 @@ func claimedOnly(p *project.Project, d *design.Design, recs []Receipt, add func(
 	}
 	var res []Receipt
 	seen := map[string]bool{}
+	ignored := map[string]map[string]bool{}
 	for _, r := range recs {
 		if d.Obligation(r.ID) != nil {
-			if why := cl.unclaimed(r); why != "" {
+			file, why := cl.resolve(r.Test)
+			if cl.testDoubleFiles[file] {
+				if ignored[file] == nil {
+					ignored[file] = map[string]bool{}
+				}
+				ignored[file][r.ID] = true
+				continue
+			}
+			if why == "" && !cl.ids[file][r.ID] {
+				why = fmt.Sprintf("add machinery:verifies %s to %s, or emit the receipt from the test that claims it", r.ID, file)
+			}
+			if why != "" {
 				if key := r.ID + "\x00" + r.Test; !seen[key] {
 					seen[key] = true
 					add(report.Error, "receipt: %s: %s does not claim it; %s", r.ID, r.Test, why)
@@ -602,6 +615,9 @@ func claimedOnly(p *project.Project, d *design.Design, recs []Receipt, add func(
 			}
 		}
 		res = append(res, r)
+	}
+	for _, file := range sortedKeys(ignored) {
+		add(report.Error, "receipt test-double: %s: ignored receipts for %d id(s); the file uses a test double: remove the double or emit the receipts from a test that runs against the real dependency (docs/formats.md section 9.4)", file, len(ignored[file]))
 	}
 	return res, cl, nil
 }

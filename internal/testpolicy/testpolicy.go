@@ -73,6 +73,18 @@ func ClassifyFile(p *project.Project, patterns []string, file string, root proje
 	return judged, !judged
 }
 
+// DoubleMarkers returns the configured test-double markers present in a
+// file. Callers apply this to test files under the e2e roots.
+func DoubleMarkers(text string, markers []string) []string {
+	var found []string
+	for _, marker := range markers {
+		if strings.Contains(text, marker) {
+			found = append(found, marker)
+		}
+	}
+	return found
+}
+
 // OutsideScopeLine describes test files that a wider scope would include.
 func OutsideScopeLine(n int) string {
 	return fmt.Sprintf("test files outside scope: %d; add their directories to scope so they are judged", n)
@@ -165,11 +177,9 @@ func Inspect(p *project.Project) (Inspection, error) {
 		if err != nil {
 			return Inspection{}, err
 		}
-		for _, m := range markers {
-			if strings.Contains(string(data), m) {
-				subject := fmt.Sprintf("%s: %s", f, m)
-				result.Violations = append(result.Violations, Violation{Rule: "test-double", Subject: subject, Message: "test-double: " + subject})
-			}
+		for _, m := range DoubleMarkers(string(data), markers) {
+			subject := fmt.Sprintf("%s: %s", f, m)
+			result.Violations = append(result.Violations, Violation{Rule: "test-double", Subject: subject, Message: "test-double: " + subject})
 		}
 	}
 	for glob, hit := range matched {

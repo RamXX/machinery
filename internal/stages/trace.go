@@ -92,12 +92,12 @@ func trace(ctx *Context) (*report.Stage, []NonAction, []string, []string) {
 		linkPaths = append(linkPaths, l.Path)
 		s.Errorf("trace: %s is a symbolic link; markers behind it are not read: replace it with the files, or leave it out of %s", l.Path, strings.Join(l.Lists, " and "))
 	}
-	found, outside, err := tags.ScanWithOutsideE2E(p, append(append([]string{}, code...), tests...))
+	scan, err := tags.ScanWithRejectedClaims(p, append(append([]string{}, code...), tests...))
 	if err != nil {
 		cannot("cannot read tags: %v", err)
 	}
 
-	layout, err := evidence.GoLayout(p, d, found) // the layout of the Go modules (section 10.3)
+	layout, err := evidence.GoLayout(p, d, scan.Found) // the layout of the Go modules (section 10.3)
 	if err != nil {
 		cannot("cannot list go.mod files: %v", err)
 	}
@@ -116,15 +116,16 @@ func trace(ctx *Context) (*report.Stage, []NonAction, []string, []string) {
 	// a proposed or retired id is an id of the design, which nothing may claim
 	ids := d.DeclaredIDs()
 	scenarios := d.ScenarioIDs()
-	claims := tags.ClaimsOf(d, found)
+	claims := tags.ClaimsOf(d, scan.Found)
 	nonAction, warned, nonActionTags := map[string]bool{}, map[string]bool{}, map[string]bool{}
 	var nonActions []NonAction
 	claimedHeld := map[string]bool{}
-	claimedOutside := map[[2]string]bool{}
+	claimedRejected := map[[2]string]bool{}
 	proofs := d.ProofIDs()
 	// Resolve excluded tags too so trace can name the ids they try to claim.
-	for i, t := range append(found, outside...) {
-		outsideE2E := i >= len(found)
+	for i, t := range append(append(scan.Found, scan.OutsideE2E...), scan.WithTestDouble...) {
+		rejected := i >= len(scan.Found)
+		withDouble := rejected && scan.TestDoubleFiles[t.File]
 		for _, tok := range t.IDs {
 			if !t.Scenario && strings.HasPrefix(tok, "pf:") {
 				// a proof obligation is matched against the proof obligations alone (section 8)
@@ -165,10 +166,14 @@ func trace(ctx *Context) (*report.Stage, []NonAction, []string, []string) {
 					}
 					continue
 				}
-				if outsideE2E {
-					if key := [2]string{t.File, id}; !claimedOutside[key] {
-						claimedOutside[key] = true
-						s.Errorf("outside-e2e: %s claims %s; a claim counts only from a file under the e2e roots (%s): move the test there or remove the tag (docs/formats.md section 9.4)", t.File, id, p.TestRoots().ConfigKeys())
+				if rejected {
+					if key := [2]string{t.File, id}; !claimedRejected[key] {
+						claimedRejected[key] = true
+						if withDouble {
+							s.Errorf("test-double: %s claims %s; the file uses a test double: remove the double or move the claim to a test that runs against the real dependency (docs/formats.md section 9.4)", t.File, id)
+						} else {
+							s.Errorf("outside-e2e: %s claims %s; a claim counts only from a file under the e2e roots (%s): move the test there or remove the tag (docs/formats.md section 9.4)", t.File, id, p.TestRoots().ConfigKeys())
+						}
 					}
 					continue
 				}

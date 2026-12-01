@@ -1927,7 +1927,8 @@ machinery:verifies tc:ORDE-*
   the first token that does not.
 - A token may end with `*` and then matches every id with that prefix (`tc:ORDE-*`).
 - `machinery:serves` is read from files matched by `trace.code`. `machinery:verifies` is read
-  from files matched by `trace.tests` and counts only under the e2e roots (section 9.4).
+  from files matched by `trace.tests` and counts only under the e2e roots in a file with no
+  `test-double` finding (section 9.4).
   A file matched by both lists is read once, so a finding in it is reported once.
 - Only regular files are read. A symbolic link, to a file or to a directory, is never followed to
   read: the markers behind it are not read by stage `trace`, by the claimants of section 10.3 or
@@ -1939,6 +1940,7 @@ Stage `trace` rules:
 |---|---|
 | `unknown-id` | Every tagged id exists in the design; every `*` prefix matches at least one id. |
 | `outside-e2e` | A test claim outside the e2e roots does not count. For each file and resolved id it could otherwise claim, including ids matched by a `*` prefix: `ERROR  outside-e2e: <file> claims <id>; a claim counts only from a file under the e2e roots (tests.e2e): move the test there or remove the tag (docs/formats.md section 9.4)`. |
+| `test-double` | A test claim in a file with a `test-double` finding does not count, even if the finding is baselined. For each file and resolved id it could otherwise claim, including ids matched by a `*` prefix: `ERROR  test-double: <file> claims <id>; the file uses a test double: remove the double or move the claim to a test that runs against the real dependency (docs/formats.md section 9.4)`. |
 | `unserved` | Every `act` id has at least one `machinery:serves`, or is listed in `owed.yaml`. Otherwise: `ERROR  unserved: <id>; tag the serving code with machinery:serves (docs/formats.md section 8)`. |
 | `unverified` | Every obligation of kind `inv`, `sc`, `tc`, `fm`, `cx` and `ck` has at least one `machinery:verifies`, or is listed in `owed.yaml`. Otherwise: `ERROR  unverified: <id>; tag a test with machinery:verifies (docs/formats.md section 8)`. `fv` ids are proven by the formal stage and are not claimed by tests. |
 | `proposed` | No tag or marker names a proposed id (section 4.1): `ERROR  proposed: <id> is claimed by <file>; commit it first`, once per id and file. |
@@ -2184,6 +2186,10 @@ A test claim outside the e2e roots is a finding of stage `trace` (section 8), ev
 file is baselined or allowed by `tests.unit`. It does not satisfy `unverified`, supply a claimant
 or earn an adapter receipt (section 10.3). The check applies to tags and markers, regardless of
 the file's name.
+
+A file with a `test-double` finding stays under its e2e root. Its claims are errors in stage
+`trace` and the file supplies no claimant, counted receipt or adapter receipt (sections 8, 10.2
+and 10.3). A baseline entry changes only the finding in stage `tests` to a warning.
 
 Default test-file patterns: `**/*_test.go`, `**/*.{test,spec}.{js,jsx,ts,tsx,mjs,cjs}`,
 `**/test_*.py`, `**/*_test.py`, `**/*_test.exs`, `**/*_test.rs`. Default markers (plain
@@ -2589,10 +2595,10 @@ was there.
 2. a base name that exactly one file matched by `trace.tests` has (`orders.sh`,
    `order_test.go::TestOrder`).
 
-That file must be under the e2e roots and statically claim the receipt's id by a
-`machinery:verifies` tag, a `verifies` marker or a `scenarios` marker, read and resolved exactly
-as stage `trace` reads them (sections 8 and 8.1), `*` patterns included. Nothing else is tried:
-the text of the test files is not searched for the test's name. Otherwise the finding is
+That file must be under the e2e roots, have no `test-double` finding, and statically claim the
+receipt's id by a `machinery:verifies` tag, a `verifies` marker or a `scenarios` marker, read and
+resolved exactly as stage `trace` reads them (sections 8 and 8.1), `*` patterns included. The
+text of the test files is not searched for the test's name. Otherwise the finding is
 `ERROR  receipt: <id>: <test> does not claim it; <what to do>`, once per id and test, where
 `<what to do>` is one of:
 
@@ -2609,6 +2615,12 @@ against the system is kept: a `fail` still fails its obligation, and a replay th
 trace is still reported, in `verify`, in the tier gates, in `proof` and in `status`, exactly as
 if the test claimed the id, and the ERROR above is printed as well. A receipt whose id is not an
 obligation gets the finding section 12 has for it instead.
+
+If the receipt's test resolves to a file with a `test-double` finding (section 9.4), none of its
+receipts for known obligations are used, whatever their verdict. In place of the per-id receipt
+finding above, `verify` prints one line per such file, sorted by path, counting distinct ids
+whose receipts were ignored:
+`ERROR  receipt test-double: <file>: ignored receipts for <n> id(s); the file uses a test double: remove the double or emit the receipts from a test that runs against the real dependency (docs/formats.md section 9.4)`.
 
 **What this defends against, and what it does not.** It defends against mistakes and casual
 edits:
@@ -3274,6 +3286,7 @@ adapter: partly run: <n> id(s): <n> of <n> claimants passed in this run
 adapter: claimed, verdict not counted: <n> id(s)
 adapter: needs a receipt with effects: <n> tc id(s)
 adapter: needs a receipt with a replay: <n> cx id(s)
+adapter: <file>: no receipts written; the file uses a test double (docs/formats.md section 9.4)
 adapter: <n> test function(s) with a verdict are in package(s) no file under trace.tests belongs to: <import path> (<n>), <import path> (<n>); <what to do>
 adapter: <import path>: <function>: defined in no candidate file; <advice>
 adapter: <import path>: <function>: defined only in <file>, which is not under trace.tests: its verdict counts nothing; list the file in trace.tests
@@ -3303,6 +3316,10 @@ The first four lines always print; the others only when they count or name somet
 order, the named ones sorted. With `--streams` the first line counts the streams too (below),
 and a run that read no stream has the line of "No stream at all" in its place (above). The
 `streams kept` line prints with `--keep-streams` (above).
+
+A Go file read by the adapter that would otherwise claim an id and has a `test-double`
+finding gets no adapter receipts. Its claims do not contribute to the summary counts of
+claims. The summary names each such file once, sorted by path.
 
 A verdict that finds no file under `trace.tests` is in one of three lines. When no file under
 `trace.tests` is a candidate of its package ("Whose verdict", above: in direct mode a package
@@ -3389,10 +3406,11 @@ claimant (below) holds for it.
 one of them once adapter evidence is used for it.
 
 *Who the claimants are.* The claimants of an id are derived from the claims of section 8 and
-from nothing else: every regular file under both `trace.tests` and the e2e roots that carries a
-tag or a marker for the id, read and resolved exactly as stage `trace` reads them (sections 8
-and 8.1), holds a claimant of the id, whatever its name or language. A symbolic link is
-no file here: it is not read, holds no claimant and is a finding of stage `trace` (section 8,
+from nothing else: every regular file under both `trace.tests` and the e2e roots with no
+`test-double` finding that carries a tag or a marker for the id, read and resolved exactly as
+stage `trace` reads them (sections 8 and 8.1), holds a claimant of the id, whatever its name or
+language. A symbolic link is no file here: it is not read, holds no claimant and is a finding of
+stage `trace` (section 8,
 "Symbolic links"), so a verdict of a test that the runner built through a link is a verdict in no
 file under `trace.tests`.
 
@@ -4007,9 +4025,9 @@ Per obligation:
 | `run missing` | A missing run that a complete run follows holds the id back: the runs used would prove it, and fewer runs after the latest missing run pass it than it needs (section 10.2). |
 | `unproven` | Anything else, an id every claimant of which is excused included. `skip` receipts never count. |
 
-A `pass` a run adapter wrote (`source: adapter`, section 10.3) is a `pass` receipt of this table
-only when the policy `evidence.adapter` lets it count for its id; its `fail` always is a `fail`
-receipt. An id proven by such passes alone is proven by adapter, at function or at file
+For adapter receipts used under section 10.2, a `pass` counts in this table only when the policy
+`evidence.adapter` lets it count for its id, and a `fail` counts regardless of that policy
+(section 10.3). An id proven by such passes alone is proven by adapter, at function or at file
 granularity, and is counted apart. With `evidence.adapter.claims: all`, an id for which such a
 pass is used is proven only when every claimant of it that is not excused is satisfied at the
 commit, by a verdict of the adapter or by a receipt its own test emitted, and is `partly run`
@@ -4025,6 +4043,8 @@ Findings:
   Nothing in the file is used.
 - `ERROR  receipt: <id>: <test> does not claim it; <what to do>` (section 10.2). A `pass` is not
   used; a `fail` still fails its obligation.
+- `ERROR  receipt test-double: <file>: ignored receipts for <n> id(s); ...` (section 10.2, with
+  the full text). None of those receipts are used.
 - `ERROR  malformed receipts file: <file>: line <n>: <what>`; a receipt without `id` or without
   `test` is one (`<id>: receipt without test: name the test file in test`), and so is a receipt
   whose `source` is not `adapter` (`<id>: source must be adapter or absent, got "<value>"`),

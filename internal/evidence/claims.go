@@ -13,10 +13,11 @@ import (
 // claims answers whether the test of a receipt names a test file that
 // statically claims the receipt's id (section 10.2).
 type claims struct {
-	set    bool                       // trace.tests is configured
-	files  map[string]bool            // the files matched by trace.tests
-	byBase map[string][]string        // base name -> those files
-	ids    map[string]map[string]bool // file -> the ids its tags and markers verify
+	set             bool                       // trace.tests is configured
+	files           map[string]bool            // the files matched by trace.tests
+	byBase          map[string][]string        // base name -> those files
+	ids             map[string]map[string]bool // file -> the ids its tags and markers verify
+	testDoubleFiles map[string]bool
 }
 
 // newClaims reads the verifies tags and markers of the test files exactly as
@@ -32,12 +33,13 @@ func newClaims(p *project.Project, d *design.Design) (*claims, error) {
 		c.files[f] = true
 		c.byBase[path.Base(f)] = append(c.byBase[path.Base(f)], f)
 	}
-	found, err := tags.Scan(p, files)
+	scan, err := tags.ScanWithRejectedClaims(p, files)
 	if err != nil {
 		return nil, err
 	}
+	c.testDoubleFiles = scan.TestDoubleFiles
 	ids, scenarios := d.DeclaredIDs(), d.ScenarioIDs()
-	for _, t := range found {
+	for _, t := range scan.Found {
 		if t.Kind != tags.Verifies {
 			continue
 		}
@@ -53,26 +55,13 @@ func newClaims(p *project.Project, d *design.Design) (*claims, error) {
 	return c, nil
 }
 
-// unclaimed returns "" when the test of the receipt names a test file that
-// claims its id, and otherwise what is wrong and what to do about it.
-func (c *claims) unclaimed(r Receipt) string {
-	if !c.set {
-		return "trace.tests is not set: list the test files there in machinery.yaml"
-	}
-	file, why := c.resolve(r.Test)
-	if why != "" {
-		return why
-	}
-	if !c.ids[file][r.ID] {
-		return fmt.Sprintf("add machinery:verifies %s to %s, or emit the receipt from the test that claims it", r.ID, file)
-	}
-	return ""
-}
-
 // resolve returns the test file the test of a receipt names, or why it names
 // none. The test is <file> or <file>::<name>; the file is a project-relative
 // path, or a base name that exactly one test file has (section 10.2).
 func (c *claims) resolve(test string) (file, why string) {
+	if !c.set {
+		return "", "trace.tests is not set: list the test files there in machinery.yaml"
+	}
 	name, _, _ := strings.Cut(test, "::")
 	if c.files[name] {
 		return name, ""

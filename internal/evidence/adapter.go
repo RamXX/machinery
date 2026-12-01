@@ -60,6 +60,8 @@ type GoTest struct {
 	units    []claimUnit
 	effects  map[string]bool // claimed tc ids
 	replay   map[string]bool // claimed cx ids
+
+	testDoubles []string // files with claims rejected for a test double
 	// unjudged holds claims above functions the adapter does not judge.
 	unjudged map[claimUnit]bool
 	// claimants are those of every id under trace.tests, for the rule of
@@ -200,16 +202,25 @@ func NewGoTest(p *project.Project, d *design.Design, argv []string, streams bool
 	if streams {
 		a.sources = entries
 	}
-	found, err := tags.Scan(p, goFiles)
+	scan, err := tags.ScanWithRejectedClaims(p, goFiles)
 	if err != nil {
 		return nil, err
 	}
-	a.units, a.unjudged, a.effects, a.replay = readClaims(d, a.files, found)
+	a.units, a.unjudged, a.effects, a.replay = readClaims(d, a.files, scan.Found)
+	if len(scan.WithTestDouble) > 0 {
+		doubleFiles := map[string]bool{}
+		for _, claimFiles := range tags.ClaimsOf(d, scan.WithTestDouble).Tests {
+			for _, file := range claimFiles {
+				doubleFiles[file] = true
+			}
+		}
+		a.testDoubles = sortedKeys(doubleFiles)
+	}
 	if a.claimants, err = readClaimants(p, d); err != nil {
 		return nil, err
 	}
 	if !streams {
-		if err := a.checkLayout(ClaimingGoTests(d, found)); err != nil {
+		if err := a.checkLayout(ClaimingGoTests(d, scan.Found)); err != nil {
 			return nil, err
 		}
 	}
@@ -1339,6 +1350,9 @@ func (a *GoTest) Receipts() [][]byte {
 	add(notCounted, "adapter: claimed, verdict not counted: %d id(s)")
 	add(len(a.effects), "adapter: needs a receipt with effects: %d tc id(s)")
 	add(len(a.replay), "adapter: needs a receipt with a replay: %d cx id(s)")
+	for _, file := range a.testDoubles {
+		a.summary = append(a.summary, fmt.Sprintf("adapter: %s: no receipts written; the file uses a test double (docs/formats.md section 9.4)", file))
+	}
 	if len(lostIn) > 0 { // every package named, with its count
 		todo := "a package's verdicts go to the files under trace.tests in its own directory, and a package built from copies is run through --streams with an entry in evidence.adapter.sources"
 		if a.fromDir {

@@ -1,0 +1,110 @@
+# A tests baseline preserves the warning without giving the file an end-to-end claim.
+fixture shop
+fixture shop-gotests
+cp adoption.yaml design/adoption.yaml
+cp baseline.yaml design/tests-baseline.yaml
+cp e2e/suite/email_test.go email-original.go.in
+exec cat email-original.go.in marker.txt
+cp stdout e2e/suite/email_test.go
+cp unclaimed.go.in e2e/suite/unclaimed_test.go
+exec machinery gen
+gitinit
+
+exec mrun 0 check --stage tests
+stdout -count=1 '^  warn   baselined: test-double: e2e/suite/email_test\.go: gomock$'
+stdout -count=1 '^  warn   baselined: test-double: e2e/suite/unclaimed_test\.go: gomock$'
+stdout '^passed$'
+exec mrun 1 check --stage trace
+stdout -count=1 '^  ERROR  test-double: e2e/suite/email_test\.go claims inv:customer-email-unique; the file uses a test double: remove the double or move the claim to a test that runs against the real dependency \(docs/formats\.md section 9\.4\)$'
+stdout -count=1 '^  ERROR  unverified: inv:customer-email-unique; tag a test with machinery:verifies \(docs/formats\.md section 8\)$'
+! stdout '^  ERROR  outside-e2e: e2e/suite/email_test\.go claims .*$'
+! stdout '^.*e2e/suite/unclaimed_test\.go.*$'
+cp stdout trace-baselined.out
+cp baseline-without-email.yaml design/tests-baseline.yaml
+exec mrun 1 check --stage tests
+stdout -count=1 '^  ERROR  test-double: e2e/suite/email_test\.go: gomock$'
+exec mrun 1 check --stage trace
+cmp stdout trace-baselined.out
+cp baseline.yaml design/tests-baseline.yaml
+rm trace-baselined.out
+cp design/owed.yaml owed-original.yaml
+exec cat owed-original.yaml owed-email.txt
+cp stdout design/owed.yaml
+exec mrun 1 check --stage trace
+stdout -count=1 '^  ERROR  test-double: e2e/suite/email_test\.go claims inv:customer-email-unique; the file uses a test double: remove the double or move the claim to a test that runs against the real dependency \(docs/formats\.md section 9\.4\)$'
+! stdout '^  ERROR  unverified: inv:customer-email-unique; tag a test with machinery:verifies \(docs/formats\.md section 8\)$'
+cp owed-original.yaml design/owed.yaml
+rm owed-original.yaml
+
+# The Go test passes, but no adapter receipt is written for it.
+exec mrun 0 run --adapter go-test-json -- go test -count=1 -run '^TestEmailUnique$' ./e2e/suite
+stderr '^machinery run: adapter go-test-json: 1 package\(s\), 1 test function\(s\) with a verdict: 1 passed, 0 failed, 0 skipped$'
+stderr '^machinery run: adapter: receipts written: 0 pass, 0 fail, 0 skip$'
+stderr -count=1 '^machinery run: adapter: e2e/suite/email_test\.go: no receipts written; the file uses a test double \(docs/formats\.md section 9\.4\)$'
+! stderr '^.*e2e/suite/unclaimed_test\.go.*$'
+exec sh show-receipts.sh
+! stdout '^\{"v":1,"type":"receipt",.*\}$'
+
+# Both test spellings resolve to one file, and the count is of distinct ids.
+exec mrun 0 run -- sh emit.sh rejected.jsonl
+exec mrun 1 verify
+stdout -count=1 '^  ERROR  receipt test-double: e2e/suite/email_test\.go: ignored receipts for 2 id\(s\); the file uses a test double: remove the double or emit the receipts from a test that runs against the real dependency \(docs/formats\.md section 9\.4\)$'
+stdout -count=1 '^  ERROR  unproven: inv:customer-email-unique$'
+! stdout '^  ERROR  failed: inv:customer-email-unique \(.*\)$'
+! stdout '^.*e2e/suite/unclaimed_test\.go.*$'
+
+# Removing the double makes the entry stale. Once it is dropped and the
+# tests run again at the new commit, the claim and the self-emitted pass count.
+cp email-original.go.in e2e/suite/email_test.go
+exec mrun 1 check --stage tests
+stdout '^  ERROR  stale baseline entry: test-double e2e/suite/email_test\.go: gomock$'
+cp baseline-without-email.yaml design/tests-baseline.yaml
+gitcommit 'Remove the double from the claiming test'
+exec mrun 0 check --stage trace
+stdout '^passed$'
+exec mrun 0 run -- sh e2e/orders.sh
+exec mrun 0 run --adapter go-test-json -- go test -count=1 -skip '^TestEmailUnique$' ./e2e/suite
+exec mrun 0 run -- sh emit.sh pass.jsonl
+exec mrun 0 verify
+stdout '^passed$'
+! stdout '^  ERROR  (receipt test-double: .*|unproven: inv:customer-email-unique)$'
+exec mrun 0 proof --ids inv:customer-email-unique
+stdout '^  inv:customer-email-unique -> e2e/suite/email_test\.go::TestEmailUnique -> pass: email is unique$'
+
+-- adoption.yaml --
+version: 1
+tests:
+  e2e: ["e2e/**"]
+  baseline: design/tests-baseline.yaml
+-- baseline.yaml --
+version: 1
+baseline:
+  - {rule: test-double, subject: "e2e/suite/email_test.go: gomock"}
+  - {rule: test-double, subject: "e2e/suite/unclaimed_test.go: gomock"}
+-- baseline-without-email.yaml --
+version: 1
+baseline:
+  - {rule: test-double, subject: "e2e/suite/unclaimed_test.go: gomock"}
+-- marker.txt --
+// gomock
+-- owed-email.txt --
+  - id: inv:customer-email-unique
+    reason: "the end-to-end test still needs the real dependency"
+-- unclaimed.go.in --
+package suite
+
+// gomock
+-- show-receipts.sh --
+#!/bin/sh
+set -eu
+cat .machinery/receipts/*.jsonl
+-- emit.sh --
+#!/bin/sh
+set -eu
+cat "$1" >> "$MACHINERY_RECEIPTS"
+-- rejected.jsonl --
+{"v":1,"type":"receipt","id":"inv:customer-email-unique","outcome":"pass","test":"e2e/suite/email_test.go::TestEmailUnique","observed":"email is unique"}
+{"v":1,"type":"receipt","id":"inv:customer-email-unique","outcome":"fail","test":"email_test.go","observed":"email is duplicated"}
+{"v":1,"type":"receipt","id":"fm:payment-provider-down","outcome":"pass","test":"email_test.go","observed":"provider outage"}
+-- pass.jsonl --
+{"v":1,"type":"receipt","id":"inv:customer-email-unique","outcome":"pass","test":"e2e/suite/email_test.go::TestEmailUnique","observed":"email is unique"}
