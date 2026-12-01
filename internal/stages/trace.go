@@ -168,7 +168,7 @@ func trace(ctx *Context) (*report.Stage, []NonAction, []string, []string) {
 				if outsideE2E {
 					if key := [2]string{t.File, id}; !claimedOutside[key] {
 						claimedOutside[key] = true
-						s.Errorf("outside-e2e: %s claims %s; a claim counts only from a file under the e2e roots (tests.e2e): move the test there or remove the tag (docs/formats.md section 9.4)", t.File, id)
+						s.Errorf("outside-e2e: %s claims %s; a claim counts only from a file under the e2e roots (%s): move the test there or remove the tag (docs/formats.md section 9.4)", t.File, id, p.TestRoots().ConfigKeys())
 					}
 					continue
 				}

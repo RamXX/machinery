@@ -58,12 +58,16 @@ func (r *Result) TierLine() string {
 // FactLines are the lines of the report that describe the project: scope,
 // languages, code and test files, design sources.
 func (r *Result) FactLines() []string {
+	roots := fmt.Sprintf("%d under e2e roots", r.Counts.E2E)
+	if r.Counts.HasMarkedRoots {
+		roots += fmt.Sprintf(" (%d by path, %d by marker)", r.Counts.E2E-r.Counts.MarkerRootFiles, r.Counts.MarkerRootFiles)
+	}
 	return []string{
 		"scope: " + strings.Join(r.Scope, ", "),
 		"languages: " + list(r.Languages, "none found"),
 		fmt.Sprintf("code files: %d in scope", r.Counts.Code),
-		fmt.Sprintf("test files: %d under e2e roots, %d elsewhere (unit tests), %d with test doubles",
-			r.Counts.E2E, r.Counts.Unit, r.Counts.Doubles),
+		fmt.Sprintf("test files: %s, %d elsewhere (unit tests), %d with test doubles",
+			roots, r.Counts.Unit, r.Counts.Doubles),
 		fmt.Sprintf("design: %d model(s), %d machine(s), %d contract(s)", r.Models, r.Machines, r.Contracts),
 	}
 }

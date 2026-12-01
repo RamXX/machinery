@@ -1,0 +1,11 @@
+kind: DomainModel
+version: v1
+title: Sample
+description: A file stores text.
+entities:
+  Sample:
+    definition: A file used to store text.
+    attributes:
+      - {name: text, type: string}
+    invariants:
+      - {id: round-trip, statement: "Reading a `Sample` returns the text written to it."}

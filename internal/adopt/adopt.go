@@ -372,7 +372,7 @@ func subjectFile(v baseline.Violation) string {
 
 // merge is step 2 for one baseline file: existing entries are kept, and
 // violations are added only for paths the old configuration did not cover.
-func (w *worker) merge(rel string, viol []baseline.Violation, oldCovers func(*project.Project, string) bool) error {
+func (w *worker) merge(rel string, viol []baseline.Violation, oldCovers func(*project.Project, string) (bool, error)) error {
 	entries, problems := baseline.Load(w.p, rel)
 	if len(problems) > 0 {
 		return fmt.Errorf("%s", strings.Join(problems, "; "))
@@ -389,8 +389,14 @@ func (w *worker) merge(rel string, viol []baseline.Violation, oldCovers func(*pr
 		if listed[baseline.Entry{Rule: v.Rule, Subject: v.Subject}] {
 			continue
 		}
-		if exists && w.oldP != nil && oldCovers(w.oldP, subjectFile(v)) {
-			continue
+		if exists && w.oldP != nil {
+			covered, err := oldCovers(w.oldP, subjectFile(v))
+			if err != nil {
+				return err
+			}
+			if covered {
+				continue
+			}
 		}
 		merged = append(merged, v)
 		added++

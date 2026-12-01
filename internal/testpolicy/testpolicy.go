@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"sync"
 
 	"github.com/RamXX/machinery/v2/internal/baseline"
 	"github.com/RamXX/machinery/v2/internal/design"
@@ -19,10 +20,12 @@ type Violation = baseline.Violation
 type Inspection struct {
 	TestFiles        int // test files in scope or under an e2e root
 	E2EFiles         int // files under the e2e roots
+	MarkerRootFiles  int // files under an e2e root by marker alone
 	Markers          int // test-double markers looked for
 	AllowedUnitFiles int
 	Violations       []Violation
 	UnusedUnitPaths  []string
+	MarkedRootUsed   []bool // in configuration order
 	UnitRefused      bool
 }
 
@@ -80,11 +83,12 @@ func Inspect(p *project.Project) (Inspection, error) {
 		return Inspection{}, err
 	}
 	adopted := projectAdopted(p)
-	unitErrorSuffix := "; tests are end to end: move it under an e2e root (tests.e2e) or delete it (docs/formats.md section 9.4)"
+	rootRemedy := "under an e2e root (" + roots.ConfigKeys() + ")"
+	unitErrorSuffix := "; tests are end to end: move it " + rootRemedy + " or delete it (docs/formats.md section 9.4)"
 	if adopted {
-		unitErrorSuffix = "; move it under an e2e root (tests.e2e) or under a path of tests.unit (docs/formats.md section 9.4)"
+		unitErrorSuffix = "; move it " + rootRemedy + " or under a path of tests.unit (docs/formats.md section 9.4)"
 	}
-	result := Inspection{Markers: len(markers)}
+	result := Inspection{Markers: len(markers), MarkedRootUsed: make([]bool, len(roots.Marked))}
 	var globs []string
 	if t := p.Cfg.Tests; t != nil && t.Unit != nil {
 		if adopted {
@@ -98,11 +102,22 @@ func Inspect(p *project.Project) (Inspection, error) {
 		matched[glob] = false
 	}
 	for _, f := range all {
-		underRoot := project.Match(roots, f)
+		read := sync.OnceValues(func() ([]byte, error) { return p.Read(f) })
+		root, err := roots.Match(f, read)
+		if err != nil {
+			return Inspection{}, err
+		}
+		for _, i := range root.MarkedEntries {
+			result.MarkedRootUsed[i] = true
+		}
+		underRoot := root.Included()
 		if underRoot {
 			result.E2EFiles++
+			if !root.ByPath {
+				result.MarkerRootFiles++
+			}
 		}
-		if !project.Match(patterns, f) || !(underRoot || p.InScope(f)) {
+		if len(root.MarkedEntries) == 0 && !(project.Match(patterns, f) && (underRoot || p.InScope(f))) {
 			continue
 		}
 		result.TestFiles++
@@ -123,7 +138,7 @@ func Inspect(p *project.Project) (Inspection, error) {
 			}
 			continue
 		}
-		data, err := p.Read(f)
+		data, err := read()
 		if err != nil {
 			return Inspection{}, err
 		}

@@ -35,7 +35,8 @@ Three rules shape everything below:
   predicts before reading the proof), critical (plus a formal model), vital (plus the exact
   properties its code must keep, a core shaped so that a later version can prove them, and the
   assumptions that core makes, each with its evidence).
-- **Evidence comes from the real system.** End-to-end tests use the real system (section 9.4).
+- **Evidence comes from the real system.** End-to-end tests use real dependencies and no test
+  doubles (section 9.4).
   An adopted project can keep unit tests in declared paths. Test quality is measured by probing
   (section 20).
 - **A blocking check protects a named product behavior.** Every finding names a design id or a
@@ -125,6 +126,9 @@ trace:                          # optional
     scenarios_exact: ["Objective:"]   # claim only when the text is a scenario name, silent otherwise
 tests:                          # optional: the test policy (section 9.4)
   e2e: ["e2e/**"]               # where tests live; default: trace.tests
+  e2e_marked:                   # optional: file paths whose contents identify end-to-end tests
+    - paths: ["tests/**/*_test.py"]
+      contains: ["pytest.mark.e2e"]
   files: []                     # optional: replaces the default test-file patterns
   doubles: []                   # optional: replaces the default test-double markers
   unit:                         # optional: where an adopted project keeps unit tests
@@ -1922,9 +1926,8 @@ machinery:verifies tc:ORDE-*
   the first token that does not.
 - A token may end with `*` and then matches every id with that prefix (`tc:ORDE-*`).
 - `machinery:serves` is read from files matched by `trace.code`. `machinery:verifies` is read
-  from files matched by `trace.tests` and counts only under the e2e roots (`tests.e2e`, or
-  `trace.tests` by default, including when there is no `tests` block). A file both match is
-  read once, so a finding in it is reported once.
+  from files matched by `trace.tests` and counts only under the e2e roots (section 9.4).
+  A file matched by both lists is read once, so a finding in it is reported once.
 - Only regular files are read. A symbolic link, to a file or to a directory, is never followed to
   read: the markers behind it are not read by stage `trace`, by the claimants of section 10.3 or
   by any other command ("Symbolic links", below).
@@ -2125,15 +2128,39 @@ external and ignored. Function size is checked for Go only.
 
 ### 9.4 Stage `tests`: end-to-end roots and unit test policy
 
-Evidence is only as good as the system it was taken from. The stage enforces rules on test
-files, where a test file is a file inside `scope` or under the e2e roots that matches a test-file
-pattern:
+An end-to-end test exercises the system with real dependencies and no test doubles. It may
+exercise the application's action layer in process. **Outer-layer limit.** A test can only
+evidence a property enforced solely by an outer layer, such as routing, sessions or
+authorization middleware, if it exercises that layer. The project claims those ids from tests
+that pass through the layer. machinery cannot tell which layer a test exercises.
+
+A regular file is under an e2e root if its project-relative path matches a glob in
+`tests.e2e` (default `trace.tests`, even without a `tests` block), or if it matches a
+`paths` glob of a `tests.e2e_marked` entry and contains at least one of that entry's
+`contains` texts. These are literal, case-sensitive substrings anywhere in the file.
+Membership applies to the whole file. Each entry must match a file by both path and text,
+even when that file also matches a path root or another entry. `tests.e2e_marked` belongs in
+`machinery.yaml` and `machinery config` prints it in the effective configuration.
+
+Each entry requires at least one glob in `paths` and one text in `contains`. Number entries
+from 1. Missing or empty lists are config errors: `config: tests.e2e_marked: entry <n>: paths is required`
+and `config: tests.e2e_marked: entry <n>: contains is required: the text that marks a file as end to end`.
+The path rules of section 2 apply with key `tests.e2e_marked: entry <n>: paths`. An empty or
+malformed glob gives `config: tests.e2e_marked: entry <n>: paths: "<glob>" must be a glob`.
+An empty text gives `config: tests.e2e_marked: entry <n>: contains: text <n> must not be empty`.
+
+The stage enforces rules on test files. A file is a test file if a marked entry matches it or
+if it matches a test-file pattern and is inside `scope` or under an e2e root.
 
 | Rule | Check |
 |---|---|
-| `unit-test` | A test file outside the e2e roots (`tests.e2e`) is a unit test. If the project's `tests.unit.paths` allows it, it has no finding. An unbaselined violation in an adopted project prints `ERROR  unit-test: <file>; move it under an e2e root (tests.e2e) or under a path of tests.unit (docs/formats.md section 9.4)`. In a project that was not adopted (section 14), it prints `ERROR  unit-test: <file>; tests are end to end: move it under an e2e root (tests.e2e) or delete it (docs/formats.md section 9.4)`. |
+| `unit-test` | A test file outside the e2e roots is a unit test. If the project's `tests.unit.paths` allows it, it has no finding. An unbaselined violation in an adopted project prints `ERROR  unit-test: <file>; move it under an e2e root (tests.e2e) or under a path of tests.unit (docs/formats.md section 9.4)`. In a project that was not adopted (section 14), it prints `ERROR  unit-test: <file>; tests are end to end: move it under an e2e root (tests.e2e) or delete it (docs/formats.md section 9.4)`. |
 | `test-double` | A test file under the e2e roots must not contain a test-double marker: `ERROR  test-double: <file>: <marker>`. |
+| `tests.e2e_marked` | An entry that matches no file by both path and text gives `ERROR  tests.e2e_marked: entry <n> marks no file; remove it`. |
 | `tests.unit` | In an adopted project, each declared glob must match a unit test file: `ERROR  tests.unit: "<glob>" matches no unit test file; remove the glob (docs/formats.md section 9.4)`. In a project that was not adopted (section 14) the setting takes no effect: `ERROR  tests.unit: this setting is for a project brought in by machinery adopt; a project started with machinery keeps no unit tests: remove tests.unit and write the test end to end under an e2e root`. |
+
+With at least one `tests.e2e_marked` entry, the `unit-test` and `outside-e2e` remedies show
+`(tests.e2e or tests.e2e_marked)` in place of `(tests.e2e)`.
 
 `tests.unit` belongs in `machinery.yaml` only. It requires at least one project-relative glob
 in `paths` (`config: tests.unit.paths is required: list the globs where unit tests are allowed`)
@@ -2170,12 +2197,15 @@ baseline:
   - {rule: test-double, subject: "e2e/api_test.go: gomock"}
 ```
 
-`checked:` counts test files, files under e2e roots and markers looked for. When `tests.unit`
+`checked:` counts test files, files under e2e roots and test-double markers looked for. With at
+least one `tests.e2e_marked` entry, it prints
+`checked: <n> test files, <n> files under e2e roots (<n> by path, <n> by marker), <n> markers`.
+A file that matches both kinds is counted by path. When `tests.unit`
 is set it ends with `, <n> allowed unit test files`, counting each allowed file once. The stage is
 not applicable when neither `tests:` nor `trace.tests` is configured. A project with nothing under
-its e2e roots and no test file at all is `not demonstrated: nothing to check`. End-to-end tests in a
-form the patterns do not know (a shell script, say) count as files under the e2e roots; name them
-with `tests.files` to have them scanned for test doubles.
+its e2e roots and no test file at all is `not demonstrated: nothing to check`. A path root also
+counts files whose names the test-file patterns do not know. Name those tests with
+`tests.files` or mark them with `tests.e2e_marked` to have them scanned for test doubles.
 
 ## 10. Runs and receipts
 
@@ -2620,8 +2650,8 @@ Two things differ. machinery reads the event stream of `go test -json` from the 
 standard output, and after the command has exited it writes receipts itself, before the end
 line. A test that appends receipts of its own to `MACHINERY_RECEIPTS` during such a run keeps
 doing so, and both kinds are in the file.
-The adapter writes receipts only for claims under the e2e roots (sections 8 and 9.4). A
-test that emits a receipt supplies the `test` name (section 10.2).
+The adapter writes receipts only for claims under the e2e roots, by path or marker
+(sections 8 and 9.4). A test that emits a receipt supplies the `test` name (section 10.2).
 
 **What the adapter defends against, and what it does not.** Adapter evidence is exactly as
 trustworthy as the project's test code and the command that ran it, the same as a receipt a test
@@ -3908,6 +3938,9 @@ tree: a scope glob, a stage or a policy counts the same in
 either file, and moving one from one file to the other changes nothing. The paths of the
 obligations, the owed list, the risk file and the baselines at the base come from that
 configuration.
+
+For `unit-not-inherited` and the allowed unit tests of `e2e-widened`, marked-root membership
+at the base uses the contents of the files committed at that ref.
 
 When the project is adopted now and was not adopted at `<ref>` (section 14, using the files
 committed at `<ref>` for the base), the ratchet skips `proven-to-owed` and `served-to-owed` and
@@ -6321,6 +6354,10 @@ next:
   <one line per suggested step>
 ```
 
+With at least one `tests.e2e_marked` entry, the test-file line reads
+`test files: <n> under e2e roots (<n> by path, <n> by marker), <n> elsewhere (unit tests), <n> with test doubles`.
+A test file that matches both kinds of root is counted by path.
+
 When the project has no `.beads` directory, an nd sign (section 18.8) produces
 `backlog: nd found, not migrated: run machinery backlog migrate --from nd`, and without either
 the line is `backlog: none found`. With a `.beads` directory, the bd line takes precedence:
@@ -6672,7 +6709,7 @@ each section is saved under `<out>/stages/`.
 
 | Section | What runs | Saved as |
 |---|---|---|
-| `inventory` | The facts of the adopt report (section 17.2) for the snapshot: scope, languages, code files, test files (under e2e roots, elsewhere, with test doubles), design sources. `checked:` counts the files. | `inventory.txt` |
+| `inventory` | The facts of the adopt report (section 17.2) for the snapshot: scope, languages, code files, test files (under e2e roots, elsewhere, with test doubles), design sources. The test-file line includes the path and marker breakdown of section 17.2 when marked roots are configured. `checked:` counts the files. | `inventory.txt` |
 | `design` | The stages of `machinery lint` (section 3.1), and one ERROR of the section's own per problem of the owed file (section 11.1). When at least one machine was read, `checked:` adds the machines bound to the model and those unbound (section 6.4): `checked: 8 stages, 1 bound machines, 1 unbound machines`. The line `ids: <n> proposed, <n> owed, <n> proven, <n> retired` counts the ids by status (section 14). When the risk file has a vital area, `proofs awaiting: <n>` follows, then `vital: <id> proven (by test and model; proof awaited)` for every id a property is over that is not owed, and `assumed, unproven: <area> <name>: <statement>` for every assumption whose evidence is owed (section 23.2). Then the candidates of section 23.3, always: `vital candidates: <n>, dismissed: <n>`, and one line `  <id>  <reason>` per candidate. | `<stage>.txt` each |
 | `tiers` | The tier declaration and the candidates of section 23.5. Lines: `tiers: <n> area(s) in <risk file>`, `tiers: <risk file> states that no area is tiered: <reason>` or `tiers: none declared`; then `tier candidates: <n>` and one line `  <id>  <evidence>` per candidate. Before them, `tier vocabulary: <word>, <word>, ... (<n> words)`, the vocabulary of section 23.5 in its order. `checked:` counts the candidates and the areas, and when the risk file lists an area and a candidate is in none, `<n> in no area` after them: `checked: 8 tier candidates, 1 areas, 8 in no area`, the warn line of stage `risk` (section 23) following among the findings. With `design.risk` set the section passes (an ERROR of the risk file is stage `risk`'s, in the section `design`): a candidate in no area is the project's recorded choice to leave it routine, and the count and the warn line keep it in view. Without it, the section is not demonstrated when there is a candidate, with the warn line and the reason of stage `formal` (section 16.9), and `not applicable: no tier declared and no tier candidate` when there is none. | `tiers.txt` |
 | `generation` | `machinery gen` (section 7). When gen refuses, not demonstrated: `gen refused: <stages> have errors`. | `generation.txt` |

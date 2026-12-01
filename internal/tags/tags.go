@@ -100,6 +100,8 @@ func ScanWithOutsideE2E(p *project.Project, files []string) ([]Tag, []Tag, error
 	}
 	var res []Tag
 	seen := map[string]bool{}
+	roots := p.TestRoots()
+	inside := map[string]bool{}
 	for _, f := range files {
 		if seen[f] {
 			continue // matched by both trace.code and trace.tests: read once
@@ -113,6 +115,13 @@ func ScanWithOutsideE2E(p *project.Project, files []string) ([]Tag, []Tag, error
 		data, err := p.Read(f)
 		if err != nil {
 			return nil, nil, unreadable(f, err)
+		}
+		if test {
+			root, err := roots.Match(f, func() ([]byte, error) { return data, nil })
+			if err != nil {
+				return nil, nil, unreadable(f, err)
+			}
+			inside[f] = root.Included()
 		}
 		lists := map[string]bool{} // the marker lists that go on to the next line, by kind
 		scen := append(append([]string{}, mk.Scenarios...), mk.ScenariosExact...)
@@ -167,11 +176,10 @@ func ScanWithOutsideE2E(p *project.Project, files []string) ([]Tag, []Tag, error
 		}
 		return res[i].Line < res[j].Line
 	})
-	roots := p.TestRoots()
 	found := res[:0]
 	var outside []Tag
 	for _, t := range res {
-		if t.Kind == Verifies && !project.Match(roots, t.File) {
+		if t.Kind == Verifies && !inside[t.File] {
 			outside = append(outside, t)
 		} else {
 			found = append(found, t)

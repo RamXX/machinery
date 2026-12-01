@@ -372,11 +372,12 @@ type Markers struct {
 }
 
 type Tests struct {
-	E2E      []string   `yaml:"e2e,omitempty"`
-	Files    []string   `yaml:"files,omitempty"`
-	Doubles  []string   `yaml:"doubles,omitempty"`
-	Unit     *UnitTests `yaml:"unit,omitempty"`
-	Baseline string     `yaml:"baseline,omitempty"`
+	E2E       []string         `yaml:"e2e,omitempty"`
+	E2EMarked []MarkedTestRoot `yaml:"e2e_marked,omitempty"`
+	Files     []string         `yaml:"files,omitempty"`
+	Doubles   []string         `yaml:"doubles,omitempty"`
+	Unit      *UnitTests       `yaml:"unit,omitempty"`
+	Baseline  string           `yaml:"baseline,omitempty"`
 }
 
 // UnitTests declares where an adopted project keeps unit tests (section 9.4).
@@ -1204,6 +1205,9 @@ func (c *Config) validate() error {
 	}
 	if c.Tests != nil {
 		steps = append(steps, check("tests.e2e", c.Tests.E2E...), check("tests.baseline", c.Tests.Baseline))
+		for i, entry := range c.Tests.E2EMarked {
+			steps = append(steps, entry.validate(i+1))
+		}
 		if c.Tests.Unit != nil {
 			steps = append(steps, c.Tests.Unit.validate())
 		}
@@ -1679,17 +1683,6 @@ func ToolsDir(configured, root string) string {
 		return env
 	}
 	return filepath.Join(root, ".machinery", "tools")
-}
-
-// TestRoots returns the e2e roots (tests.e2e, else trace.tests).
-func (p *Project) TestRoots() []string {
-	if p.Cfg.Tests != nil && len(p.Cfg.Tests.E2E) > 0 {
-		return p.Cfg.Tests.E2E
-	}
-	if p.Cfg.Trace != nil {
-		return p.Cfg.Trace.Tests
-	}
-	return nil
 }
 
 // Marshal renders a config as YAML.

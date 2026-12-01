@@ -40,9 +40,9 @@ func ratchetUnit(s *report.Stage, p, base *project.Project, ref string) {
 }
 
 func ratchetE2E(s *report.Stage, p, base *project.Project, ref string, baseTests []baseline.Entry, baseAdopted bool) {
-	seen := set(base.TestRoots())
+	seen := set(base.TestRoots().Paths)
 	var added []string
-	for _, glob := range p.TestRoots() {
+	for _, glob := range p.TestRoots().Paths {
 		if !seen[glob] {
 			added = append(added, glob)
 			seen[glob] = true
@@ -70,9 +70,11 @@ func ratchetE2E(s *report.Stage, p, base *project.Project, ref string, baseTests
 	}
 	files := slices.Sorted(maps.Keys(unitFiles))
 	for _, glob := range added {
+		root := project.TestRoots{Paths: []string{glob}}
 		first, count := "", 0
 		for _, file := range files {
-			if project.Match([]string{glob}, file) {
+			match, _ := root.Match(file, nil) // a path-only root never reads the file
+			if match.Included() {
 				if count == 0 {
 					first = file
 				}
@@ -101,7 +103,7 @@ func unitTestsAt(base *project.Project, ref string, paths []string) ([]string, e
 	var matches []string
 filesAtBase:
 	for _, file := range files {
-		if !project.Match(paths, file) || !project.Match(patterns, file) || !base.InScope(file) || project.Match(roots, file) {
+		if !project.Match(paths, file) || !project.Match(patterns, file) || !base.InScope(file) {
 			continue
 		}
 		for dir := path.Dir(file); dir != "."; dir = path.Dir(dir) {
@@ -109,7 +111,22 @@ filesAtBase:
 				continue filesAtBase
 			}
 		}
-		matches = append(matches, file)
+		root, err := roots.Match(file, func() ([]byte, error) {
+			data, ok, err := gitx.Show(base.Root, ref, file)
+			if err != nil {
+				return nil, fmt.Errorf("%s: %w", file, err)
+			}
+			if !ok {
+				return nil, fmt.Errorf("%s: missing from the committed tree", file)
+			}
+			return data, nil
+		})
+		if err != nil {
+			return nil, err
+		}
+		if !root.Included() {
+			matches = append(matches, file)
+		}
 	}
 	return matches, nil
 }

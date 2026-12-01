@@ -1,0 +1,17 @@
+fixture lanes-by-tag project
+cd project
+rm tests/a_test.py tests/b_test.py tests/c_test.py
+fixture lanes-by-tag-go
+exec sed -e 's/_test\.py/_test.go/' -e 's/pytest\.mark\.e2e/lane: e2e/' machinery.yaml
+cp stdout machinery.yaml
+gitinit
+
+# Both functions ran. Only the marked file earns a receipt and supplies a
+# claimant that verify needs to see pass.
+exec mrun 0 run --adapter go-test-json -- go test ./tests
+stdout '^--- PASS: TestMarked \([0-9.]+s\)$'
+stdout '^--- PASS: TestUnmarked \([0-9.]+s\)$'
+stderr '^machinery run: adapter: receipts written: 1 pass, 0 fail, 0 skip$'
+exec mrun 0 verify
+stdout '^checked: 1 obligations, 1 proven, 1 by adapter at function granularity, 0 partial, 0 owed, 1 receipts$'
+stdout '^passed$'

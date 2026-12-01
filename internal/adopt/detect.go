@@ -4,6 +4,7 @@ import (
 	"path"
 	"sort"
 	"strings"
+	"sync"
 
 	"github.com/RamXX/machinery/v2/internal/project"
 	"github.com/RamXX/machinery/v2/internal/testpolicy"
@@ -130,22 +131,32 @@ func languages(p *project.Project, files []string) []string {
 // counts is what the report says about code and tests in scope.
 type counts struct {
 	Code, E2E, Unit, Doubles int
+	MarkerRootFiles          int
+	HasMarkedRoots           bool
 }
 
 // count reads the code and test files the policy would look at.
 func count(p *project.Project, files []string) (counts, error) {
 	patterns, markers := testpolicy.Policy(p)
 	roots := p.TestRoots()
-	var c counts
+	c := counts{HasMarkedRoots: len(roots.Marked) > 0}
 	for _, f := range files {
-		underRoot := project.Match(roots, f)
-		if project.Match(patterns, f) && (underRoot || p.InScope(f)) {
+		read := sync.OnceValues(func() ([]byte, error) { return p.Read(f) })
+		root, err := roots.Match(f, read)
+		if err != nil {
+			return c, err
+		}
+		underRoot := root.Included()
+		if len(root.MarkedEntries) > 0 || (project.Match(patterns, f) && (underRoot || p.InScope(f))) {
 			if underRoot {
 				c.E2E++
+				if !root.ByPath {
+					c.MarkerRootFiles++
+				}
 			} else {
 				c.Unit++
 			}
-			data, err := p.Read(f)
+			data, err := read()
 			if err != nil {
 				return c, err
 			}

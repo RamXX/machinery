@@ -1,0 +1,100 @@
+fixture lanes-by-tag project
+cd project
+gitinit
+
+# 1. Membership is per file, and marked tests are checked for doubles.
+exec mrun 1 tests
+stdout '^checked: 3 test files, 2 files under e2e roots \(0 by path, 2 by marker\), 12 markers$'
+stdout '^  ERROR  unit-test: tests/b_test\.py; tests are end to end: move it under an e2e root \(tests\.e2e or tests\.e2e_marked\) or delete it \(docs/formats\.md section 9\.4\)$'
+stdout '^  ERROR  test-double: tests/c_test\.py: MagicMock$'
+stdout '^failed: 2 finding\(s\)$'
+
+# 2. Moving the same claim from the marked lane to its unmarked neighbor loses it.
+exec mrun 0 trace
+stdout '^passed$'
+exec sed '/@pytest\.mark\.e2e/d' tests/a_test.py
+cp stdout tests/b_test.py
+exec sed '/^# machinery:verifies/d' tests/a_test.py
+cp stdout tests/a_test.py
+exec mrun 1 trace
+stdout '^  ERROR  outside-e2e: tests/b_test\.py claims inv:round-trip; a claim counts only from a file under the e2e roots \(tests\.e2e or tests\.e2e_marked\): move the test there or remove the tag \(docs/formats\.md section 9\.4\)$'
+stdout '^  ERROR  unverified: inv:round-trip; tag a test with machinery:verifies \(docs/formats\.md section 8\)$'
+
+# 3. Both lists are required.
+cp machinery.yaml $WORK/valid.yaml
+exec sed 's/^    - paths: .*/    - {contains: ["pytest.mark.e2e"]}/; /^      contains:/d' $WORK/valid.yaml
+cp stdout machinery.yaml
+exec mrun 2 config
+stderr '^config: tests\.e2e_marked: entry 1: paths is required$'
+exec sed '/^      contains:/d' $WORK/valid.yaml
+cp stdout machinery.yaml
+exec mrun 2 config
+stderr '^config: tests\.e2e_marked: entry 1: contains is required: the text that marks a file as end to end$'
+exec sed 's|tests/\*\*/\*_test\.py|../tests/**|' $WORK/valid.yaml
+cp stdout machinery.yaml
+exec mrun 2 config
+stderr '^config: tests\.e2e_marked: entry 1: paths: "\.\./tests/\*\*" must stay inside the project root$'
+exec sed 's|tests/\*\*/\*_test\.py|tests/\[|' $WORK/valid.yaml
+cp stdout machinery.yaml
+exec mrun 2 config
+stderr '^config: tests\.e2e_marked: entry 1: paths: "tests/\[" must be a glob$'
+exec sed 's/"pytest\.mark\.e2e"/""/' $WORK/valid.yaml
+cp stdout machinery.yaml
+exec mrun 2 config
+stderr '^config: tests\.e2e_marked: entry 1: contains: text 1 must not be empty$'
+
+# 4. A path match without a text match does not use the entry.
+exec sed 's/pytest\.mark\.e2e/pytest.mark.absent/' $WORK/valid.yaml
+cp stdout machinery.yaml
+exec mrun 1 tests
+stdout '^  ERROR  tests\.e2e_marked: entry 1 marks no file; remove it$'
+
+# 5. The effective configuration prints the marked roots.
+cp $WORK/valid.yaml machinery.yaml
+exec mrun 0 config
+stdout '^  e2e_marked:$'
+stdout '^    - paths:$'
+stdout '^        - tests/\*\*/\*_test\.py$'
+stdout '^      contains:$'
+stdout '^        - pytest\.mark\.e2e$'
+
+# 6. Assess uses the same roots for the files committed at HEAD.
+exec mrun 0 assess --out $WORK/assessment
+grep '^test files: 2 under e2e roots \(0 by path, 2 by marker\), 1 elsewhere \(unit tests\), 1 with test doubles$' $WORK/assessment/stages/inventory.txt
+
+# Path wins the count when two entries also mark that file. Any listed text works.
+exec sed 's|"e2e/\*\*"|"tests/a_test.py"|; s|"pytest.mark.e2e"|"no marker", "pytest.mark.e2e"|' $WORK/valid.yaml
+cp stdout $WORK/mixed.yaml
+exec printf '%s\n' '    - paths: ["tests/a_test.py"]' '      contains: ["pytest.mark.e2e"]'
+cp stdout $WORK/extra.yaml
+exec cat $WORK/mixed.yaml $WORK/extra.yaml
+cp stdout machinery.yaml
+exec mrun 1 tests
+stdout '^checked: 3 test files, 2 files under e2e roots \(1 by path, 1 by marker\), 12 markers$'
+stdout '^failed: 2 finding\(s\)$'
+
+# Marking a file brings it into the check even outside scope and tests.files.
+mv tests/c_test.py tests/c.py
+exec sed -e 's|^scope:.*|scope: ["tests/*_test.py"]|' -e '/^    - paths:/s|\*_test\.py|*.py|' $WORK/valid.yaml
+cp stdout machinery.yaml
+exec mrun 1 tests
+stdout '^checked: 3 test files, 2 files under e2e roots \(0 by path, 2 by marker\), 12 markers$'
+stdout '^  ERROR  test-double: tests/c\.py: MagicMock$'
+
+# The 2.3.0 ratchet rules classify base files using the base's text.
+cd $WORK
+fixture lanes-by-tag base
+cd base
+exec printf '%s\n' '  baseline: design/tests-baseline.yaml' '  unit:' '    paths: ["tests/a_test.py"]' '    reason: The project allows this lane.'
+cp stdout $WORK/unit.yaml
+exec cat machinery.yaml $WORK/unit.yaml
+cp stdout machinery.yaml
+gitinit
+exec sed '/@pytest\.mark\.e2e/d' tests/a_test.py
+cp stdout tests/a_test.py
+exec sed 's|"e2e/\*\*"|"e2e/**", "tests/a_test.py"|' machinery.yaml
+cp stdout machinery.yaml
+exec mrun 1 check --stage ratchet --base HEAD
+stdout '^  ERROR  ratchet: unit tests allowed in a project that had none at HEAD; a project without unit tests keeps none: write the test end to end under an e2e root and remove tests\.unit$'
+stdout '^  warn   ratchet: e2e roots widened since HEAD: "tests/a_test\.py"$'
+stdout '^failed: 1 finding\(s\)$'

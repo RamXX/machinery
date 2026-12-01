@@ -1,0 +1,12 @@
+version: 2
+scope: ["tests/**"]
+design:
+  models: [design/sample.modelith.yaml]
+  rendering: off
+trace:
+  tests: ["tests/**"]
+tests:
+  e2e: ["e2e/**"]
+  e2e_marked:
+    - paths: ["tests/**/*_test.py"]
+      contains: ["pytest.mark.e2e"]

@@ -22,8 +22,12 @@ func (w *worker) baselines() error {
 		if err != nil {
 			return err
 		}
-		inTests := func(old *project.Project, f string) bool {
-			return old.InScope(f) || project.Match(old.TestRoots(), f)
+		inTests := func(old *project.Project, f string) (bool, error) {
+			if old.InScope(f) {
+				return true, nil
+			}
+			root, err := old.TestRoots().Match(f, func() ([]byte, error) { return old.Read(f) })
+			return root.Included(), err
 		}
 		if err := w.merge(testpolicy.BaselinePath(p), inspection.Violations, inTests); err != nil {
 			return err
@@ -38,7 +42,7 @@ func (w *worker) baselines() error {
 		if err != nil {
 			return err
 		}
-		inScope := func(old *project.Project, f string) bool { return old.InScope(f) }
+		inScope := func(old *project.Project, f string) (bool, error) { return old.InScope(f), nil }
 		if err := w.merge(arch.BaselinePath(p), vs, inScope); err != nil {
 			return err
 		}
