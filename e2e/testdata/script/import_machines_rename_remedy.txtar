@@ -1,0 +1,39 @@
+# The native machine reports how to read a dialect key without changing the source.
+mkdir design/machines
+cp Item.machine.json design/machines/Item.machine.json
+gitinit
+
+exec mrun 1 check --stage machines
+stdout '^  ERROR  design/machines/Item\.machine\.json: unsupported root key ''_legacy_note'' \(supported: _aliases, _aspect, _comment, _delays, _entries, _external_events, _failure_events, _guards, _lifecycle_of, _not_failures, _oracle_tag, _refusal_events, _role, _serves, context, description, id, initial, meta, states, version\); read the machines through import\.machines with rename \(docs/formats\.md section 5\.2\.1\)$'
+stdout '^failed: 1 finding\(s\)$'
+
+# A dry run gives the same remedy for the sole blocker.
+exec mrun 1 adopt
+stdout '^blocked: machinery gen refuses while 1 finding\(s\) stand; no owed entry is written until they are fixed\n  machines: design/machines/Item\.machine\.json: unsupported root key ''_legacy_note'' \(supported: _aliases, _aspect, _comment, _delays, _entries, _external_events, _failure_events, _guards, _lifecycle_of, _not_failures, _oracle_tag, _refusal_events, _role, _serves, context, description, id, initial, meta, states, version\); read the machines through import\.machines with rename \(docs/formats\.md section 5\.2\.1\)\n\z'
+exec git status --porcelain
+! stdout .
+
+# With import.machines.rename.root the same bytes pass.
+cp imported.yaml machinery.yaml
+exec mrun 0 check --stage machines
+stdout '^== machines ==\nchecked: 1 machines, 1 states, 0 transitions\npassed$'
+cmp design/machines/Item.machine.json Item.machine.json
+
+-- machinery.yaml --
+version: 2
+design:
+  machines: design/machines
+-- imported.yaml --
+version: 2
+import:
+  machines:
+    files: [design/machines/*.machine.json]
+    rename:
+      root: {_legacy_note: _comment}
+-- Item.machine.json --
+{
+  "id": "Item",
+  "initial": "Closed",
+  "_legacy_note": "Kept by the older dialect.",
+  "states": {"Closed": {"type": "final"}}
+}

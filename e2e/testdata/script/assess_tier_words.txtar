@@ -1,0 +1,39 @@
+# Section 23.5 matches a stem at the start of a word, including a whole word Key.
+mkdir proj/design/model
+cp machinery.yaml proj/machinery.yaml
+cp words.modelith.yaml proj/design/model/words.modelith.yaml
+cd proj
+gitinit
+cd $WORK
+
+exec mrun 0 -C proj check --stage model
+stdout '^passed$'
+exec mrun 0 -C proj assess --out out
+grep '^tier candidates: 3$' out/stages/tiers.txt
+grep '^  act:Item\.auditTrail  action auditTrail matches "audit"$' out/stages/tiers.txt
+grep '^  act:Item\.rotateKey  action rotateKey matches "key"$' out/stages/tiers.txt
+grep '^  act:Item\.updateKeyResults  action updateKeyResults matches "key"$' out/stages/tiers.txt
+! grep '^  act:Item\.(feedMonkey|payTurkey|broadcast)  .+$' out/stages/tiers.txt
+
+-- machinery.yaml --
+version: 2
+design:
+  models: [design/model/words.modelith.yaml]
+  rendering: off
+-- words.modelith.yaml --
+kind: DomainModel
+version: v1
+title: Words
+description: An item with actions that exercise name matching.
+glossary:
+  Operator: A person who operates an item.
+entities:
+  Item:
+    definition: A thing an operator manages.
+    actions:
+      - {name: auditTrail, actor: Operator}
+      - {name: rotateKey, actor: Operator}
+      - {name: updateKeyResults, actor: Operator}
+      - {name: feedMonkey, actor: Operator}
+      - {name: payTurkey, actor: Operator}
+      - {name: broadcast, actor: Operator}

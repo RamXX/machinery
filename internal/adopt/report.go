@@ -5,6 +5,7 @@ import (
 	"io"
 	"strings"
 
+	"github.com/RamXX/machinery/v2/internal/ir"
 	"github.com/RamXX/machinery/v2/internal/report"
 	"github.com/RamXX/machinery/v2/internal/tiers"
 )
@@ -105,20 +106,22 @@ func (r *Result) Print(w io.Writer) {
 	}
 }
 
-// BlockedLines is what the report says when generation is refused (section
-// 17.2): exactly the findings that block, and that no waiver covers them.
+// BlockedLines lists what blocks generation (section 17.2), with a no-waiver
+// note when an error has no machine rename remedy.
 func (r *Result) BlockedLines() []string {
 	if len(r.Blocked) == 0 {
 		return nil
 	}
 	var body []string
-	errs, n := 0, 0
+	fixFirst, n := false, 0
 	for _, s := range r.Blocked {
 		listed := false
 		for _, f := range s.Sorted() {
 			if f.Sev == report.Error {
 				body = append(body, fmt.Sprintf("  %s: %s", s.Name, f.Msg))
-				errs++
+				if s.Name != "machines" || !strings.HasSuffix(f.Msg, ir.MachineRenameRemedy) {
+					fixFirst = true
+				}
 				n++
 				listed = true
 			}
@@ -133,7 +136,7 @@ func (r *Result) BlockedLines() []string {
 		}
 	}
 	lines := append([]string{fmt.Sprintf("blocked: machinery gen refuses while %d finding(s) stand; no owed entry is written until they are fixed", n)}, body...)
-	if errs > 0 {
+	if fixFirst {
 		lines = append(lines, "fix in the project first: no waiver covers a finding of stage model, machines or failure-modes; only cross-reference rules are waived (section 6.7)")
 	}
 	return lines

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"unicode"
 
 	"github.com/RamXX/machinery/v2/internal/design"
 	"github.com/RamXX/machinery/v2/internal/vital"
@@ -120,7 +121,13 @@ func Candidates(d *design.Design) []Candidate {
 // match returns the first word of the vocabulary that a word of the name
 // starts with, or "".
 func match(name string) string {
-	words := vital.Words(name)
+	// Tier names treat digits as separators, even before lower-case letters.
+	words := vital.Words(strings.Map(func(r rune) rune {
+		if unicode.IsDigit(r) {
+			return ' '
+		}
+		return r
+	}, name))
 	for _, w := range Vocabulary {
 		for _, x := range words {
 			if strings.HasPrefix(x, w) {

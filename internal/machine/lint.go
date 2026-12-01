@@ -54,8 +54,8 @@ func (m *Machine) Lint() (errs []string, counts Counts) {
 	}
 	for _, k := range ro.Keys() {
 		if !rootKeys[k] {
-			errs = append(errs, fmt.Sprintf("%s: unsupported root key %s (supported: %s)",
-				base, ir.Repr(k), strings.Join(sortedSet(rootKeys), ", ")))
+			errs = append(errs, fmt.Sprintf("%s: unsupported root key %s (supported: %s)%s",
+				base, ir.Repr(k), strings.Join(sortedSet(rootKeys), ", "), ir.MachineRenameRemedy))
 		}
 	}
 	statesVal := ro.Get2("states")
@@ -106,7 +106,7 @@ func (m *Machine) Lint() (errs []string, counts Counts) {
 		}
 		for _, k := range o.Keys() {
 			if !stateKeys[k] {
-				errs = append(errs, fmt.Sprintf("%s: unsupported key %s in state %s", base, ir.Repr(k), p))
+				errs = append(errs, fmt.Sprintf("%s: unsupported key %s in state %s%s", base, ir.Repr(k), p, ir.MachineRenameRemedy))
 			}
 		}
 		// a null or mistyped container is malformed input, not "no transitions"

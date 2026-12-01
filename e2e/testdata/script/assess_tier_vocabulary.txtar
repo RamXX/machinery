@@ -46,7 +46,7 @@ invariants:
   - {id: roles-assigned, statement: "One invariant per word of the vocabulary."}
   - {id: secrets-hidden, statement: "One invariant per word of the vocabulary."}
   - {id: signatures-valid, statement: "One invariant per word of the vocabulary."}
-  - {id: tenants-apart, statement: "One invariant per word of the vocabulary."}
+  - {id: store2tenants-apart, statement: "One invariant per word of the vocabulary."}
   - {id: visible-to-owner, statement: "One invariant per word of the vocabulary."}
   - {id: shipped-once, statement: "An item ships once; its audit and its payment are kept elsewhere."}
 -- want-tiers.txt --
@@ -68,7 +68,7 @@ tier candidates: 17
   inv:roles-assigned  invariant roles-assigned matches "role"
   inv:secrets-hidden  invariant secrets-hidden matches "secret"
   inv:signatures-valid  invariant signatures-valid matches "signature"
-  inv:tenants-apart  invariant tenants-apart matches "tenant"
+  inv:store2tenants-apart  invariant store2tenants-apart matches "tenant"
   inv:visible-to-owner  invariant visible-to-owner matches "visib"
 == tiers ==
 checked: 17 tier candidates, 0 areas

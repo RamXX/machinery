@@ -7,6 +7,9 @@ import (
 	"strings"
 )
 
+// MachineRenameRemedy ends unsupported-key findings for levels that imports can rename.
+const MachineRenameRemedy = "; read the machines through import.machines with rename (docs/formats.md section 5.2.1)"
+
 // StateEntry is a walked state: (path, simpleName, node).
 type StateEntry struct {
 	Path string
@@ -188,8 +191,8 @@ func normTransition(t *Value, problems *[]string, where string) []normBranch {
 			for _, k := range o.Keys() {
 				if !transitionKeys[k] {
 					if problems != nil {
-						*problems = append(*problems, fmt.Sprintf("unsupported key %s in transition%s (a typo here silently becomes an internal self-transition)",
-							goRepr(StringValue(k)), whereSuffix(where)))
+						*problems = append(*problems, fmt.Sprintf("unsupported key %s in transition%s (a typo here silently becomes an internal self-transition)%s",
+							goRepr(StringValue(k)), whereSuffix(where), MachineRenameRemedy))
 					}
 				}
 			}

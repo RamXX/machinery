@@ -1312,6 +1312,11 @@ distinct `entity:<Name>` and `act:<Entity>.<action>` ids; whether they exist is 
 section 6.4). Two machines whose id tags
 collide (section 7.2), or that share a machine `id`, are an ERROR.
 
+An unsupported key at the root, in a state, or in a transition branch ends its ERROR line
+with `; read the machines through import.machines with rename (docs/formats.md section 5.2.1)`.
+Use the `rename` map for the level of the key. An unsupported key inside an invoke or action
+object follows the subset rules of `docs/machine-format.md`.
+
 What the tool prints from an annotation is one line. An action of `_aliases`, an action or a
 reason of `_refusal_events` and a reason of `_not_failures` that holds a line break or another
 control character is
@@ -6287,9 +6292,10 @@ it works with an existing `machinery.yaml` that has one: `design:` counts the fi
    ```
 
    one line per ERROR of the stages `model`, `machines` and `failure-modes`, in that order and
-   sorted within a stage, and one per stage that is not demonstrated; the last line prints when
-   an ERROR was listed. No adoption waiver is offered for these: a waiver covers only a
-   cross-reference rule (section 6.7). A
+   sorted within a stage, and one per stage that is not demonstrated. An unsupported machine
+   key covered by `import.machines.rename` carries the same remedy as stage `machines` (section
+   6.2). The last line prints when an ERROR without that remedy was listed. No adoption waiver
+   is offered for these: a waiver covers only a cross-reference rule (section 6.7). A
    finding about the form of an imported failure catalog (a row in no table, a duplicate id, a
    table without its column, an empty cell, an id that does not lower-case to a valid one,
    section 5.4.1) is fixed in the catalog itself.
@@ -7564,9 +7570,15 @@ The vocabulary is fixed, the same for every project, and kept in one place in th
 `access`, `audit`, `authentic`, `authoriz`, `balance`, `encrypt`, `erasure`, `key`, `ledger`,
 `payment`, `permission`, `retention`, `role`, `secret`, `signature`, `tenant`, `visib`.
 
-A name matches a word as in section 23.3: one of its words, lower-cased, starts with it. So
-`authoriz` matches `authorizeRefund` and `AuthorizationGrant`, and `role` matches `assignRole`
-and not `parole`. The evidence names the first word of the vocabulary, in the order above, that
+A name matches a vocabulary stem when one of its words, lower-cased, starts with that stem.
+Every non-letter, including digits, dots, dashes and underscores, separates words. Split also
+between a lower-case letter and a following upper-case letter, and before the last upper-case
+letter in a run when a lower-case letter follows (`HTTPServer` splits into `http` and `server`).
+For example, `audit2key.results-log_name` splits into `audit`, `key`, `results`, `log` and `name`.
+`authoriz` matches `authorize` and `authorization`. A whole word `Key` matches `key`, as in
+`rotateKey`, `KeyResults` and `updateKeyResults`. Interior letters do not match: `key` in `monkey`
+or `turkey`, and `role` in `parole`, are outside the rule. `broadcast` has no matching stem.
+The evidence names the first word of the vocabulary, in the order above, that
 matches, and for `caller` the first caller, in sorted order, that is not `system/<name>`. Each
 candidate prints once, with the evidence of the first rule that matched it, sorted by id in byte
 order:

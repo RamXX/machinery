@@ -81,6 +81,7 @@ grep '^scope: internal/\*\*$' out/stages/inventory.txt
 grep '^  design/gen/obligations.json$' out/stages/generation.txt
 grep '^tiers: design/risk.yaml states that no area is tiered: the desk lends books' out/stages/tiers.txt
 grep '^tier candidates: 4$' out/stages/tiers.txt
+grep '^  fm:risk-1  failure mode of kind abuse\n  tc:LOAN472B-034f6e  transition requires Librarian\n  tc:LOAN472B-2e002a  transition requires Librarian\n  tc:LOAN472B-f20066  transition requires Librarian$' out/stages/tiers.txt
 exists out/stages/trace.txt out/stages/tests.txt out/stages/arch.txt out/stages/formal.txt out/stages/history.txt out/stages/decisions.txt out/stages/backlog.txt
 
 # the snapshot is a repository of its own with the config and what gen wrote

@@ -71,6 +71,7 @@ exec machinery -C shop assess --out out4
 stdout '^tiers: not applicable: no tier declared and no tier candidate$'
 grep '^tiers: none declared$' out4/stages/tiers.txt
 grep '^tier candidates: 0$' out4/stages/tiers.txt
+! grep '^  (act|inv|fm|tc):.+$' out4/stages/tiers.txt
 grep '"candidates": \[\],' out4/report.json
 
 -- want-undeclared.txt --
