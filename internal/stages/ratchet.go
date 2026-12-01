@@ -179,6 +179,7 @@ func Ratchet(ctx *Context) *report.Stage {
 
 	// baseline-grew
 	entries := ratchetBaselines(s, p, bp, ref, widened, adoptedSince)
+	ratchetUnit(s, p, bp, ref)
 
 	// spec-weakened
 	entries += ratchetSpecs(s, p, bp, ref)

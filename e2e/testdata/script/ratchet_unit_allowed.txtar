@@ -1,0 +1,146 @@
+# The base is adopted and has baselined unit tests, with no unit paths yet.
+fixture brownfield depot
+cd depot
+cp ../depot.yaml machinery.yaml
+gitinit
+exec mrun 0 adopt --paths 'internal/**' --write --no-backlog
+gitcommit 'adopt the project'
+exec git branch base
+grep '^  - \{rule: unit-test, subject: "internal/billing/invoice_test\.go"\}$' design/tests-baseline.yaml
+
+# Allow the inherited billing tests and keep shipping in the baseline.
+exec sh -c 'cat ../billing-unit.yaml >> machinery.yaml'
+exec mrun 0 tests --write-baseline
+stdout '^tests: wrote 1 baseline entries to design/tests-baseline\.yaml$'
+exec mrun 0 check --stage ratchet --base base
+stdout '^  warn   ratchet: unit tests allowed since base: "internal/billing/\*\*" \(unit coverage is a project gate\)$'
+stdout '^passed$'
+
+# A new file in the allowed path does not grow the baseline.
+cp ../tax_test.go.in internal/billing/tax_test.go
+exec mrun 0 tests --write-baseline
+stdout '^tests: wrote 1 baseline entries to design/tests-baseline\.yaml$'
+exec mrun 0 check --stage ratchet --base base
+! stdout '^  ERROR  ratchet: baseline grew: .+$'
+stdout '^passed$'
+gitcommit 'allow billing unit tests and add tax coverage'
+exec git branch base2
+
+# Adding shipping reports exactly one path, even with billing still listed.
+exec sed 's|"internal/billing/\*\*"|"internal/billing/**", "internal/shipping/**"|' machinery.yaml
+cp stdout machinery.yaml
+exec mrun 0 tests --write-baseline
+stdout '^tests: wrote 0 baseline entries to design/tests-baseline\.yaml$'
+exec mrun 0 check --stage ratchet --base base2
+stdout -count=1 '^  warn   ratchet: unit tests allowed since base2: "[^"]+" \([^)]+\)$'
+stdout '^  warn   ratchet: unit tests allowed since base2: "internal/shipping/\*\*" \(unit coverage is a project gate\)$'
+stdout '^passed$'
+
+# Reword the reason, then remove the only allowed path with the whole setting.
+exec git show base2:machinery.yaml
+cp stdout machinery.yaml
+exec git show base2:design/tests-baseline.yaml
+cp stdout design/tests-baseline.yaml
+exec sed 's/unit coverage is a project gate/unit tests are required by the project/' machinery.yaml
+cp stdout machinery.yaml
+exec mrun 0 check --stage ratchet --base base2
+! stdout '^  warn   ratchet: unit tests allowed since base2: .+$'
+stdout '^passed$'
+cp ../depot.yaml machinery.yaml
+exec mrun 0 check --stage ratchet --base base2
+! stdout '^  warn   ratchet: unit tests allowed since base2: .+$'
+stdout '^passed$'
+
+# An inherited test elsewhere cannot support an allowance confined to a new path.
+mkdir internal/tax
+cp ../calc_test.go.in internal/tax/calc_test.go
+exec sed 's|internal/billing|internal/tax|' ../billing-unit.yaml
+cp stdout ../tax-unit.yaml
+exec sh -c 'cat ../tax-unit.yaml >> machinery.yaml'
+exec mrun 1 check --stage ratchet --base base2
+stdout '^  ERROR  ratchet: unit tests allowed in a project that had none at base2; a project without unit tests keeps none: write the test end to end under an e2e root and remove tests\.unit$'
+! stdout '^  warn   ratchet: unit tests allowed since base2: .+$'
+stdout '^failed: 1 finding\(s\)$'
+cd ..
+
+# A project with no inherited unit tests cannot introduce the allowance in one change.
+fixture shop shop
+cd shop
+gitinit
+exec git branch base
+cp machinery.yaml ../shop.yaml
+exec sh -c 'cat ../shop-baseline.yaml ../shop-unit.yaml >> machinery.yaml'
+cp ../calc_test.go.in internal/domain/calc_test.go
+exec mrun 0 tests --write-baseline
+stdout '^tests: wrote 0 baseline entries to design/tests-baseline\.yaml$'
+exec mrun 1 check --stage ratchet --base base
+stdout '^  ERROR  ratchet: unit tests allowed in a project that had none at base; a project without unit tests keeps none: write the test end to end under an e2e root and remove tests\.unit$'
+stdout '^  warn   ratchet: adopted since base: the owed list and the baselines were first recorded by adoption and are not compared$'
+! stdout '^  warn   ratchet: unit tests allowed since base: .+$'
+stdout '^failed: 1 finding\(s\)$'
+
+# Committing the baseline first still leaves the base without unit tests.
+rm internal/domain/calc_test.go
+cp ../shop.yaml machinery.yaml
+exec sh -c 'cat ../shop-baseline.yaml >> machinery.yaml'
+gitcommit 'record an empty tests baseline'
+exec git branch -f base
+exec sh -c 'cat ../shop-unit.yaml >> machinery.yaml'
+cp ../calc_test.go.in internal/domain/calc_test.go
+gitcommit 'add unit test paths and a new test'
+exec mrun 1 check --stage ratchet --base base
+stdout '^  ERROR  ratchet: unit tests allowed in a project that had none at base; a project without unit tests keeps none: write the test end to end under an e2e root and remove tests\.unit$'
+! stdout '^  warn   ratchet: unit tests allowed since base: .+$'
+! stdout '^  warn   ratchet: adopted since base: .+$'
+stdout '^failed: 1 finding\(s\)$'
+
+# A test under a base e2e root does not count as an inherited unit test.
+rm internal/domain/calc_test.go
+cp ../shop.yaml machinery.yaml
+exec sh -c 'cat ../shop-baseline.yaml >> machinery.yaml'
+cp ../calc_test.go.in e2e/calc_test.go
+gitcommit 'add an end-to-end test file at the base'
+exec git branch -f base
+exec sh -c 'cat ../reclassified-e2e.yaml >> machinery.yaml'
+exec mrun 1 check --stage ratchet --base base
+stdout '^  ERROR  ratchet: unit tests allowed in a project that had none at base; a project without unit tests keeps none: write the test end to end under an e2e root and remove tests\.unit$'
+! stdout '^  warn   ratchet: unit tests allowed since base: .+$'
+stdout '^failed: 1 finding\(s\)$'
+
+-- depot.yaml --
+version: 2
+scope: ["internal/**"]
+tests:
+  e2e: ["e2e/**"]
+-- billing-unit.yaml --
+  unit:
+    paths: ["internal/billing/**"]
+    reason: "unit coverage is a project gate"
+-- tax_test.go.in --
+package billing
+
+import "testing"
+
+func TestTaxOnOneCent(t *testing.T) {
+	if got := Tax(1); got != 0 {
+		t.Fatalf("Tax(1) = %d, want 0", got)
+	}
+}
+-- calc_test.go.in --
+package domain
+
+import "testing"
+
+func TestCalc(t *testing.T) {}
+-- shop-baseline.yaml --
+tests:
+  baseline: design/tests-baseline.yaml
+-- shop-unit.yaml --
+  unit:
+    paths: ["internal/domain/**"]
+    reason: "unit coverage is a project gate"
+-- reclassified-e2e.yaml --
+  e2e: ["systest/**"]
+  unit:
+    paths: ["e2e/**"]
+    reason: "unit coverage is a project gate"

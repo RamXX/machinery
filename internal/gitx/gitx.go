@@ -1133,6 +1133,23 @@ type treeEntry struct {
 	mode, typ, oid, name string
 }
 
+// RegularFilesAt lists the project-relative paths of regular files at ref.
+func RegularFilesAt(root, ref string) ([]string, error) {
+	entries, err := treeAt(root, ref)
+	if err != nil {
+		return nil, err
+	}
+	var paths []string
+	for _, e := range entries {
+		if e.regular() {
+			paths = append(paths, e.name)
+		}
+	}
+	return paths, nil
+}
+
+func (e treeEntry) regular() bool { return e.mode == "100644" || e.mode == "100755" }
+
 // Archive writes the tree of HEAD below root into dest: git ls-tree -r for
 // the entries and git cat-file --batch for their contents, with no worktree,
 // no checkout and no attributes, so every file is written as it is
@@ -1150,34 +1167,45 @@ func Archive(root, dest string) (files int, outside []string, err error) {
 // dest, with the same git plumbing as Archive.
 func ArchiveRegularFiles(root, ref, dest string, match func(string) bool) error {
 	_, _, err := archive(root, ref, dest, func(e treeEntry) bool {
-		return (e.mode == "100644" || e.mode == "100755") && match(e.name)
+		return e.regular() && match(e.name)
 	})
 	return err
 }
 
-func archive(root, ref, dest string, include func(treeEntry) bool) (files int, outside []string, err error) {
+func treeAt(root, ref string) ([]treeEntry, error) {
 	if err := revs(ref); err != nil {
-		return 0, nil, err
+		return nil, err
 	}
 	out, err := run(root, "ls-tree", "-r", "-z", ref)
 	if err != nil {
-		return 0, nil, err
+		return nil, err
 	}
 	var entries []treeEntry
-	var want strings.Builder
 	for _, e := range fields(out) {
 		meta, name, ok := strings.Cut(e, "\t")
 		f := strings.Fields(meta)
 		if !ok || len(f) != 3 {
-			return 0, nil, fmt.Errorf("git ls-tree: an entry machinery cannot read: %q", e)
+			return nil, fmt.Errorf("git ls-tree: an entry machinery cannot read: %q", e)
 		}
-		entry := treeEntry{mode: f[0], typ: f[1], oid: f[2], name: name}
+		entries = append(entries, treeEntry{mode: f[0], typ: f[1], oid: f[2], name: name})
+	}
+	return entries, nil
+}
+
+func archive(root, ref, dest string, include func(treeEntry) bool) (files int, outside []string, err error) {
+	tree, err := treeAt(root, ref)
+	if err != nil {
+		return 0, nil, err
+	}
+	entries := tree[:0]
+	var want strings.Builder
+	for _, entry := range tree {
 		if include != nil && !include(entry) {
 			continue
 		}
 		entries = append(entries, entry)
-		if f[1] == "blob" {
-			want.WriteString(f[2] + "\n")
+		if entry.typ == "blob" {
+			want.WriteString(entry.oid + "\n")
 		}
 	}
 	pr, pw := io.Pipe()

@@ -13,11 +13,14 @@ Notable changes to machinery, newest first. v1, the 0.x releases, keeps its hist
   use in a project that was not adopted, or stale entries for newly allowed files. Run
   `machinery tests --write-baseline` to drop the stale entries. The `tests` help and `checks`
   descriptions now mention the policy for adopted projects.
+- Stage `ratchet` reports new `tests.unit.paths` globs and fails if the current paths match no
+  unit test file committed at the base ref.
 
 ### Changes
 
 - Count only claims under the e2e roots in trace and evidence, including Go adapter receipts.
 - Let adopted projects declare the paths where they keep unit tests.
+- Report new unit test paths in the ratchet and require an inherited unit test.
 
 ## [2.2.0] - 2026-11-30
 
