@@ -30,7 +30,7 @@ exec git switch -c unit-test passing
 cp ../test_source.py internal/test_source.py
 gitcommit 'add a unit test'
 exec sh ../gate.sh ../depot-adopt.txt 1 passing
-stdout '^  ERROR  unit-test: internal/test_source\.py$'
+stdout '^  ERROR  unit-test: internal/test_source\.py; move it under an e2e root \(tests\.e2e\) or under a path of tests\.unit \(docs/formats\.md section 9\.4\)$'
 
 # Claim 7 (A): reject the same new unit test when it is baselined.
 exec git switch -c baseline-growth passing
@@ -38,7 +38,7 @@ cp ../test_source.py internal/test_source.py
 exec mrun 0 tests --write-baseline
 gitcommit 'baseline a new unit test'
 exec sh ../gate.sh ../depot-adopt.txt 1 passing
-stdout '^  ERROR  ratchet: baseline grew: unit-test internal/test_source\.py; remove the new baseline entry \(docs/formats\.md section 11\.3\)$'
+stdout '^  ERROR  ratchet: baseline grew: unit-test internal/test_source\.py; remove the new baseline entry: the baseline holds the tests the project had at adoption; a new unit test goes under a path of tests\.unit, or end to end under an e2e root \(docs/formats\.md section 11\.3\)$'
 cd ..
 
 # Shape B: remove the tier declaration, the debt file and the notice risk link.
@@ -81,7 +81,7 @@ exec git switch -c unit-test passing
 cp ../test_source.py internal/test_source.py
 gitcommit 'add a unit test'
 exec sh ../gate.sh ../library-adopt.txt 1 passing
-stdout '^  ERROR  unit-test: internal/test_source\.py$'
+stdout '^  ERROR  unit-test: internal/test_source\.py; move it under an e2e root \(tests\.e2e\) or under a path of tests\.unit \(docs/formats\.md section 9\.4\)$'
 
 # Claim 7 (B): reject the same new unit test when it is baselined.
 exec git switch -c baseline-growth passing
@@ -89,7 +89,7 @@ cp ../test_source.py internal/test_source.py
 exec mrun 0 tests --write-baseline
 gitcommit 'baseline a new unit test'
 exec sh ../gate.sh ../library-adopt.txt 1 passing
-stdout '^  ERROR  ratchet: baseline grew: unit-test internal/test_source\.py; remove the new baseline entry \(docs/formats\.md section 11\.3\)$'
+stdout '^  ERROR  ratchet: baseline grew: unit-test internal/test_source\.py; remove the new baseline entry: the baseline holds the tests the project had at adoption; a new unit test goes under a path of tests\.unit, or end to end under an e2e root \(docs/formats\.md section 11\.3\)$'
 
 # Claim 8: refuse a dependency without a failure mode, then accept its waiver with a warning.
 exec git switch -c dependency passing

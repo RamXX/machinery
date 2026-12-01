@@ -38,14 +38,14 @@ cp .home/test.go internal/shipping/late_test.go
 exec machinery tests --write-baseline
 gitcommit 'baseline a new test'
 exec mrun 1 check --stage ratchet --base main
-stdout '^  ERROR  ratchet: baseline grew: unit-test internal/shipping/late_test\.go; remove the new baseline entry \(docs/formats\.md section 11\.3\)$'
+stdout '^  ERROR  ratchet: baseline grew: unit-test internal/shipping/late_test\.go; remove the new baseline entry: the baseline holds the tests the project had at adoption; a new unit test goes under a path of tests\.unit, or end to end under an e2e root \(docs/formats\.md section 11\.3\)$'
 
 # One more new test is rejected against an already adopted base, with no adoption warning.
 cp .home/test.go internal/shipping/later_test.go
 exec machinery tests --write-baseline
 gitcommit 'baseline another new test'
 exec mrun 1 check --stage ratchet --base HEAD^
-stdout '^  ERROR  ratchet: baseline grew: unit-test internal/shipping/later_test\.go; remove the new baseline entry \(docs/formats\.md section 11\.3\)$'
+stdout '^  ERROR  ratchet: baseline grew: unit-test internal/shipping/later_test\.go; remove the new baseline entry: the baseline holds the tests the project had at adoption; a new unit test goes under a path of tests\.unit, or end to end under an e2e root \(docs/formats\.md section 11\.3\)$'
 ! stdout 'adopted since'
 
 -- .home/team.yaml --

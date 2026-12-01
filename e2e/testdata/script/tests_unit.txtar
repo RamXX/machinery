@@ -5,9 +5,9 @@ cp calc_test.go.in internal/domain/calc_test.go
 cp calc.spec.ts.in internal/api/calc.spec.ts
 cp test_calc.py.in internal/test_calc.py
 exec mrun 1 tests
-stdout 'ERROR  unit-test: internal/api/calc.spec.ts'
-stdout 'ERROR  unit-test: internal/domain/calc_test.go'
-stdout 'ERROR  unit-test: internal/test_calc.py'
+stdout '^  ERROR  unit-test: internal/api/calc\.spec\.ts; tests are end to end: move it under an e2e root \(tests\.e2e\) or delete it \(docs/formats\.md section 9\.4\)$'
+stdout '^  ERROR  unit-test: internal/domain/calc_test\.go; tests are end to end: move it under an e2e root \(tests\.e2e\) or delete it \(docs/formats\.md section 9\.4\)$'
+stdout '^  ERROR  unit-test: internal/test_calc\.py; tests are end to end: move it under an e2e root \(tests\.e2e\) or delete it \(docs/formats\.md section 9\.4\)$'
 ! stdout 'unit-test: e2e/'
 stdout 'failed: 3 finding\(s\)'
 stdout '^checked: 4 test files, 2 files under e2e roots, 12 markers$'

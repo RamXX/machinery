@@ -35,7 +35,7 @@ exec git branch base
 cp ../test_order.py internal/test_order.py
 exec mrun 0 tests --write-baseline
 exec mrun 1 check --stage ratchet --base base
-stdout '^  ERROR  ratchet: baseline grew: unit-test internal/test_order\.py; remove the new baseline entry \(docs/formats\.md section 11\.3\)$'
+stdout '^  ERROR  ratchet: baseline grew: unit-test internal/test_order\.py; remove the new baseline entry: the baseline holds the tests the project had at adoption; a new unit test goes under a path of tests\.unit, or end to end under an e2e root \(docs/formats\.md section 11\.3\)$'
 cp ../empty-baseline.yaml design/tests-baseline.yaml
 exec mrun 0 check --stage ratchet --base base
 stdout '^passed$'

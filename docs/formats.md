@@ -2097,7 +2097,7 @@ pattern:
 
 | Rule | Check |
 |---|---|
-| `unit-test` | A test file outside the e2e roots (`tests.e2e`) is a unit test. If the project's `tests.unit.paths` allows it, it has no finding. Otherwise: `ERROR  unit-test: <file>`. |
+| `unit-test` | A test file outside the e2e roots (`tests.e2e`) is a unit test. If the project's `tests.unit.paths` allows it, it has no finding. An unbaselined violation in an adopted project prints `ERROR  unit-test: <file>; move it under an e2e root (tests.e2e) or under a path of tests.unit (docs/formats.md section 9.4)`. In a project that was not adopted (section 14), it prints `ERROR  unit-test: <file>; tests are end to end: move it under an e2e root (tests.e2e) or delete it (docs/formats.md section 9.4)`. |
 | `test-double` | A test file under the e2e roots must not contain a test-double marker: `ERROR  test-double: <file>: <marker>`. |
 | `tests.unit` | In an adopted project, each declared glob must match a unit test file: `ERROR  tests.unit: "<glob>" matches no unit test file; remove the glob (docs/formats.md section 9.4)`. In a project that was not adopted (section 14) the setting takes no effect: `ERROR  tests.unit: this setting is for a project brought in by machinery adopt; a project started with machinery keeps no unit tests: remove tests.unit and write the test end to end under an e2e root`. |
 
@@ -2124,7 +2124,8 @@ replace the defaults.
 
 An existing project lists what it already has in the baseline, with the same rules as the
 architecture baseline: a listed violation prints as `warn   baselined: <message>`, a stale entry
-is an ERROR, the file only shrinks, and `machinery tests --write-baseline` writes it. An entry
+is an ERROR, the file only shrinks, and `machinery tests --write-baseline` writes it. A listed unit
+test prints `warn   baselined: unit-test: <file>`. An entry
 for a unit test now allowed by `tests.unit.paths` is stale. Rewriting the baseline drops that
 entry and keeps the `tests.baseline` setting.
 
@@ -3816,7 +3817,7 @@ that was established at the base may quietly stop being established:
 | `demoted` | An `act` or obligation id of the base (owed or proven there) is proposed now (section 4.1): `ERROR  ratchet: demoted to proposed: <id>; proposed is for candidates, not a way out of an obligation`. |
 | `retired` | An `act` or obligation id that was proven at the base (not owed there) is retired now: `warn   ratchet: retired: <id> (<reason>)`. Retiring an id that was owed at the base prints nothing; the entry is the record. |
 | `tier-lowered` | An id has a lower tier than at the base: `ERROR  ratchet: tier lowered: <id> <old> -> <new>`, unless the risk file records the lowering under `lowered:` (section 23), which prints as `warn` with the recorded reason. |
-| `baseline-grew` | The file configured by `constraints.baseline` or `tests.baseline` has an entry the base did not have: `ERROR  ratchet: baseline grew: <rule> <subject>; remove the new baseline entry (docs/formats.md section 11.3)`, unless the entry's file is newly in scope (it matches a scope glob the base did not have and was outside the base's scope). |
+| `baseline-grew` | The file configured by `constraints.baseline` or `tests.baseline` has an entry the base did not have, unless the entry's file is newly in scope (it matches a scope glob the base did not have and was outside the base's scope). For `unit-test` the finding is `ERROR  ratchet: baseline grew: unit-test <subject>; remove the new baseline entry: the baseline holds the tests the project had at adoption; a new unit test goes under a path of tests.unit, or end to end under an e2e root (docs/formats.md section 11.3)`. For other rules it is `ERROR  ratchet: baseline grew: <rule> <subject>; remove the new baseline entry (docs/formats.md section 11.3)`. |
 | `unit-allowed` | Each distinct `tests.unit.paths` glob the base did not list, compared as written, prints `warn   ratchet: unit tests allowed since <ref>: "<glob>" (<reason>)`. Dropping globs or changing only the reason prints nothing. |
 | `unit-not-inherited` | With `tests.unit` set, at least one unit test file committed at `<ref>` must match the current `tests.unit.paths`. The base's scope, test-file patterns and e2e roots classify its files as in section 9.4. If no unit test file matches, `ERROR  ratchet: unit tests allowed in a project that had none at <ref>; a project without unit tests keeps none: write the test end to end under an e2e root and remove tests.unit` replaces all `unit-allowed` warnings. This applies even when the project records its first baseline in the change. |
 | `spec-weakened` | A formal baseline acceptance (section 16.6) that the base did not have prints as `warn   ratchet: weakened since <ref>: <spec>: <change> (<reason>)`. |

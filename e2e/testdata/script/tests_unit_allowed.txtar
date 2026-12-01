@@ -103,7 +103,7 @@ cp ../calc_test.go.in internal/domain/calc_test.go
 exec mrun 1 check --stage tests
 stdout '^checked: 1 test files, 1 files under e2e roots, 12 markers, 0 allowed unit test files$'
 stdout '^  ERROR  tests\.unit: this setting is for a project brought in by machinery adopt; a project started with machinery keeps no unit tests: remove tests\.unit and write the test end to end under an e2e root$'
-stdout '^  ERROR  unit-test: internal/domain/calc_test\.go$'
+stdout '^  ERROR  unit-test: internal/domain/calc_test\.go; tests are end to end: move it under an e2e root \(tests\.e2e\) or delete it \(docs/formats\.md section 9\.4\)$'
 stdout '^failed: 2 finding\(s\)$'
 
 # An adoption reason in the owed list is also an adoption signal, even without a baseline.

@@ -38,7 +38,7 @@ exec machinery hook pre-tool
 cp unit_test.go proj/internal/domain/order_test.go
 stdin commit.json
 exec machinery hook pre-tool
-stdout '^\{"hookSpecificOutput":\{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"machinery: git commit refused: machinery check --base main found 1 finding\(s\)\\ntests: ERROR  unit-test: internal/domain/order_test.go"\}\}$'
+stdout '^\{"hookSpecificOutput":\{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"machinery: git commit refused: machinery check --base main found 1 finding\(s\)\\ntests: ERROR  unit-test: internal/domain/order_test\.go; tests are end to end: move it under an e2e root \(tests\.e2e\) or delete it \(docs/formats\.md section 9\.4\)"\}\}$'
 stdin commit-wrapped.json
 exec machinery hook pre-tool
 stdout 'git commit refused'
@@ -66,7 +66,7 @@ exec sh -c 'rm proj/internal/domain/x*_test.go'
 exec sh -c 'printf "hooks:\n  commit: warn\n" >> proj/machinery.yaml'
 stdin commit.json
 exec machinery hook pre-tool
-stdout '^\{"hookSpecificOutput":\{"hookEventName":"PreToolUse","additionalContext":"machinery: git commit goes ahead \(hooks.commit: warn\): machinery check --base main found 1 finding\(s\)\\ntests: ERROR  unit-test: internal/domain/order_test.go"\}\}$'
+stdout '^\{"hookSpecificOutput":\{"hookEventName":"PreToolUse","additionalContext":"machinery: git commit goes ahead \(hooks.commit: warn\): machinery check --base main found 1 finding\(s\)\\ntests: ERROR  unit-test: internal/domain/order_test\.go; tests are end to end: move it under an e2e root \(tests\.e2e\) or delete it \(docs/formats\.md section 9\.4\)"\}\}$'
 ! stdout 'permissionDecision'
 
 # off: nothing

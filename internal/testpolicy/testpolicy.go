@@ -79,8 +79,20 @@ func Inspect(p *project.Project) (Inspection, error) {
 	if err != nil {
 		return Inspection{}, err
 	}
-	globs, refused := allowedUnitPaths(p)
-	result := Inspection{Markers: len(markers), UnitRefused: refused}
+	adopted := projectAdopted(p)
+	unitErrorSuffix := "; tests are end to end: move it under an e2e root (tests.e2e) or delete it (docs/formats.md section 9.4)"
+	if adopted {
+		unitErrorSuffix = "; move it under an e2e root (tests.e2e) or under a path of tests.unit (docs/formats.md section 9.4)"
+	}
+	result := Inspection{Markers: len(markers)}
+	var globs []string
+	if t := p.Cfg.Tests; t != nil && t.Unit != nil {
+		if adopted {
+			globs = t.Unit.Paths
+		} else {
+			result.UnitRefused = true
+		}
+	}
 	matched := make(map[string]bool, len(globs))
 	for _, glob := range globs {
 		matched[glob] = false
@@ -105,7 +117,9 @@ func Inspect(p *project.Project) (Inspection, error) {
 			if allowed {
 				result.AllowedUnitFiles++
 			} else {
-				result.Violations = append(result.Violations, Violation{Rule: "unit-test", Subject: f, Message: "unit-test: " + f})
+				result.Violations = append(result.Violations, Violation{
+					Rule: "unit-test", Subject: f, Message: "unit-test: " + f, ErrorSuffix: unitErrorSuffix,
+				})
 			}
 			continue
 		}
@@ -135,20 +149,12 @@ func Inspect(p *project.Project) (Inspection, error) {
 	return result, nil
 }
 
-// allowedUnitPaths returns the effective allowance and whether the setting was refused.
-func allowedUnitPaths(p *project.Project) (paths []string, refused bool) {
-	t := p.Cfg.Tests
-	if t == nil || t.Unit == nil {
-		return nil, false
-	}
+func projectAdopted(p *project.Project) bool {
 	var d design.Design
-	if t.Baseline == "" {
+	if BaselinePath(p) == "" {
 		d.Owed, _ = design.LoadOwed(p)
 	}
-	if !design.ProjectAdopted(p, &d) {
-		return nil, true
-	}
-	return t.Unit.Paths, false
+	return design.ProjectAdopted(p, &d)
 }
 
 // WriteBaseline records the violations in the configured baseline file.

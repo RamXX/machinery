@@ -27,16 +27,16 @@ exec machinery hook stop
 cp unit_test.go proj/internal/domain/order_test.go
 stdin stop.json
 exec machinery hook stop
-stdout '^\{"systemMessage":"machinery: machinery check found 1 finding\(s\) in the files changed this session\\ntests: ERROR  unit-test: internal/domain/order_test.go"\}$'
+stdout '^\{"systemMessage":"machinery: machinery check found 1 finding\(s\) in the files changed this session\\ntests: ERROR  unit-test: internal/domain/order_test\.go; tests are end to end: move it under an e2e root \(tests\.e2e\) or delete it \(docs/formats\.md section 9\.4\)"\}$'
 
 # block: the turn goes on with the findings, but only once per stop chain
 exec sh -c 'printf "hooks:\n  stop: block\n" >> proj/machinery.yaml'
 stdin stop.json
 exec machinery hook stop
-stdout '^\{"decision":"block","reason":"machinery: machinery check found 1 finding\(s\) in the files changed this session\\ntests: ERROR  unit-test: internal/domain/order_test.go"\}$'
+stdout '^\{"decision":"block","reason":"machinery: machinery check found 1 finding\(s\) in the files changed this session\\ntests: ERROR  unit-test: internal/domain/order_test\.go; tests are end to end: move it under an e2e root \(tests\.e2e\) or delete it \(docs/formats\.md section 9\.4\)"\}$'
 stdin stop-active.json
 exec machinery hook stop
-stdout '^\{"systemMessage":"machinery: machinery check found 1 finding\(s\) in the files changed this session\\ntests: ERROR  unit-test: internal/domain/order_test.go"\}$'
+stdout '^\{"systemMessage":"machinery: machinery check found 1 finding\(s\) in the files changed this session\\ntests: ERROR  unit-test: internal/domain/order_test\.go; tests are end to end: move it under an e2e root \(tests\.e2e\) or delete it \(docs/formats\.md section 9\.4\)"\}$'
 ! stdout 'decision'
 
 # a clean tree whose HEAD moved since the start still counts

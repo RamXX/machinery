@@ -15,12 +15,15 @@ Notable changes to machinery, newest first. v1, the 0.x releases, keeps its hist
   descriptions now mention the policy for adopted projects.
 - Stage `ratchet` reports new `tests.unit.paths` globs and fails if the current paths match no
   unit test file committed at the base ref.
+- Update exact-line matches for `ERROR  unit-test:` and `ERROR  ratchet: baseline grew: unit-test`
+  to include the remedies in sections 9.4 and 11.3 of `docs/formats.md`.
 
 ### Changes
 
 - Count only claims under the e2e roots in trace and evidence, including Go adapter receipts.
 - Let adopted projects declare the paths where they keep unit tests.
 - Report new unit test paths in the ratchet and require an inherited unit test.
+- Add remedies to unit test errors and ratchet errors for new unit test baseline entries.
 
 ## [2.2.0] - 2026-11-30
 

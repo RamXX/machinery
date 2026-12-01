@@ -434,7 +434,11 @@ func ratchetBaselines(s *report.Stage, p, bp *project.Project, ref string, widen
 			} else if project.Match(widened, file) && !project.Match(bp.Cfg.Scope, file) {
 				continue
 			}
-			s.Errorf("ratchet: baseline grew: %s %s; remove the new baseline entry (docs/formats.md section 11.3)", e.Rule, e.Subject)
+			remedy := "remove the new baseline entry"
+			if e.Rule == "unit-test" {
+				remedy += ": the baseline holds the tests the project had at adoption; a new unit test goes under a path of tests.unit, or end to end under an e2e root"
+			}
+			s.Errorf("ratchet: baseline grew: %s %s; %s (docs/formats.md section 11.3)", e.Rule, e.Subject, remedy)
 		}
 	}
 	return n

@@ -16,7 +16,7 @@ stdout '^passed$'
 cp bad.go.in internal/domain/bad.go
 exec machinery arch --write-baseline
 exec mrun 1 check --stage ratchet --base base
-stdout 'ERROR  ratchet: baseline grew: layer internal/domain/bad.go -> internal/api; remove the new baseline entry \(docs/formats\.md section 11\.3\)'
+stdout '^  ERROR  ratchet: baseline grew: layer internal/domain/bad\.go -> internal/api; remove the new baseline entry \(docs/formats\.md section 11\.3\)$'
 stdout 'checked: 16 obligations, 2 scope globs, 0 tiered ids, 1 baseline entries'
 stdout 'failed: 1 finding\(s\)'
 
@@ -24,14 +24,14 @@ stdout 'failed: 1 finding\(s\)'
 cp calc_test.go.in internal/domain/calc_test.go
 exec machinery tests --write-baseline
 exec mrun 1 check --stage ratchet --base base
-stdout 'ERROR  ratchet: baseline grew: unit-test internal/domain/calc_test.go; remove the new baseline entry \(docs/formats\.md section 11\.3\)'
+stdout '^  ERROR  ratchet: baseline grew: unit-test internal/domain/calc_test\.go; remove the new baseline entry: the baseline holds the tests the project had at adoption; a new unit test goes under a path of tests\.unit, or end to end under an e2e root \(docs/formats\.md section 11\.3\)$'
 stdout 'failed: 2 finding\(s\)'
 
 # a wider scope elsewhere does not let the baseline grow for files that were in scope already
 cp machinery_wide.yaml machinery.yaml
 exec mrun 1 check --stage ratchet --base base
-stdout 'ERROR  ratchet: baseline grew: layer internal/domain/bad.go -> internal/api; remove the new baseline entry \(docs/formats\.md section 11\.3\)'
-stdout 'ERROR  ratchet: baseline grew: unit-test internal/domain/calc_test.go; remove the new baseline entry \(docs/formats\.md section 11\.3\)'
+stdout '^  ERROR  ratchet: baseline grew: layer internal/domain/bad\.go -> internal/api; remove the new baseline entry \(docs/formats\.md section 11\.3\)$'
+stdout '^  ERROR  ratchet: baseline grew: unit-test internal/domain/calc_test\.go; remove the new baseline entry: the baseline holds the tests the project had at adoption; a new unit test goes under a path of tests\.unit, or end to end under an e2e root \(docs/formats\.md section 11\.3\)$'
 
 # a file that is newly in scope may enter the baseline in the same change
 rm internal/domain/bad.go internal/domain/calc_test.go

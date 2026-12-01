@@ -16,11 +16,13 @@ import (
 )
 
 // Violation is one finding of a static stage. Rule and Subject identify it in
-// a baseline file; Message is what the stage prints.
+// a baseline file; Message is what the stage prints, with ErrorSuffix added
+// for violations outside the baseline.
 type Violation struct {
-	Rule    string
-	Subject string
-	Message string
+	Rule        string
+	Subject     string
+	Message     string
+	ErrorSuffix string
 }
 
 // Entry is one line of a baseline file.
@@ -119,7 +121,7 @@ func Apply(s *report.Stage, entries []Entry, vs []Violation) {
 			s.Warnf("baselined: %s", v.Message)
 			continue
 		}
-		s.Errorf("%s", v.Message)
+		s.Errorf("%s%s", v.Message, v.ErrorSuffix)
 	}
 	for _, e := range entries {
 		if !hit[e] {
