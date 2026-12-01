@@ -146,15 +146,17 @@ func (pl *plan) step1(existing bool, o Options, src Sources, backlogFound bool) 
 
 	if !testsExisted {
 		v.Tests = &project.Tests{}
-		if !traceExisted {
-			pl.list(&v.Tests.E2E, &add.Tests.E2E, e2e, "tests.e2e")
-		}
-	} else if len(o.E2E) > 0 {
+	}
+	paths := (*[]string)(&v.Tests.E2E)
+	switch {
+	case !testsExisted && !traceExisted:
+		pl.list(paths, &add.Tests.E2E, e2e, "tests.e2e")
+	case testsExisted && len(o.E2E) > 0:
 		switch {
-		case len(v.Tests.E2E) > 0:
-			pl.list(&v.Tests.E2E, &add.Tests.E2E, covered(v.Tests.E2E, o.E2E), "tests.e2e")
+		case len(*paths) > 0:
+			pl.list(paths, &add.Tests.E2E, covered(*paths, o.E2E), "tests.e2e")
 		case v.Trace == nil || len(v.Trace.Tests) == 0:
-			pl.list(&v.Tests.E2E, &add.Tests.E2E, o.E2E, "tests.e2e")
+			pl.list(paths, &add.Tests.E2E, o.E2E, "tests.e2e")
 		}
 	}
 	if v.Tests.Baseline == "" {
@@ -231,7 +233,11 @@ func render(version int, a *project.Adoption) ([]byte, error) {
 		seq(m, "tests", a.Trace.Tests, true)
 	})
 	block("tests", func(m *yaml.Node) {
-		seq(m, "e2e", a.Tests.E2E, true)
+		if a.Tests.E2E != nil && len(a.Tests.E2E) == 0 {
+			put(m, "e2e", &yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq"})
+		} else {
+			seq(m, "e2e", a.Tests.E2E, true)
+		}
 		str(m, "baseline", a.Tests.Baseline)
 	})
 	block("constraints", func(m *yaml.Node) { str(m, "baseline", a.Constraints.Baseline) })

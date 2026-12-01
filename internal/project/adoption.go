@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 
 	"gopkg.in/yaml.v3"
 )
@@ -113,7 +114,11 @@ func (a *Adoption) Add(b *Adoption, aName, bName string) error {
 	a.Contracts = append(a.Contracts, b.Contracts...)
 	a.Trace.Code = append(a.Trace.Code, b.Trace.Code...)
 	a.Trace.Tests = append(a.Trace.Tests, b.Trace.Tests...)
-	a.Tests.E2E = append(a.Tests.E2E, b.Tests.E2E...)
+	if a.Tests.E2E == nil {
+		a.Tests.E2E = slices.Clone(b.Tests.E2E)
+	} else {
+		a.Tests.E2E = append(a.Tests.E2E, b.Tests.E2E...)
+	}
 	a.Waivers = append(a.Waivers, b.Waivers...)
 	for _, s := range []struct {
 		key      string
@@ -170,7 +175,7 @@ func (c *Config) merge(b *Adoption) error {
 		}
 		c.Trace.Code, c.Trace.Tests = a.Trace.Code, a.Trace.Tests
 	}
-	if len(a.Tests.E2E) > 0 || a.Tests.Baseline != "" {
+	if a.Tests.E2E != nil || a.Tests.Baseline != "" {
 		if c.Tests == nil {
 			c.Tests = &Tests{}
 		}

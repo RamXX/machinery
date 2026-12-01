@@ -125,7 +125,7 @@ trace:                          # optional
     scenarios: ["Scenario:"]
     scenarios_exact: ["Objective:"]   # claim only when the text is a scenario name, silent otherwise
 tests:                          # optional: the test policy (section 9.4)
-  e2e: ["e2e/**"]               # where tests live; default: trace.tests
+  e2e: ["e2e/**"]               # path roots; defaults to trace.tests when omitted, [] disables path roots
   e2e_marked:                   # optional: file paths whose contents identify end-to-end tests
     - paths: ["tests/**/*_test.py"]
       contains: ["pytest.mark.e2e"]
@@ -403,6 +403,9 @@ Rules:
   (`trace.markers.verifies: a marker must not be empty`), and so is a marker listed in both
   `scenarios` and `scenarios_exact`
   (`trace.markers.scenarios_exact: "<marker>" is also in trace.markers.scenarios; a marker has one mode`).
+- `tests.e2e: []` configures zero path roots. It requires at least one `tests.e2e_marked`
+  entry (section 9.4). Otherwise the config error is
+  `config: tests.e2e: no end-to-end root is configured; list path globs in tests.e2e, add an entry to tests.e2e_marked, or omit tests.e2e to use trace.tests`.
 - `constraints.cores` needs `max_file_lines` and `max_func_lines`, each a positive number
   (`constraints.cores.max_file_lines is required and must be positive`), and an empty entry of
   `deny_imports` is a config error (`constraints.cores.deny_imports: an entry must not be empty`).
@@ -2138,12 +2141,15 @@ authorization middleware, if it exercises that layer. The project claims those i
 that pass through the layer. machinery cannot tell which layer a test exercises.
 
 A regular file is under an e2e root if its project-relative path matches a glob in
-`tests.e2e` (default `trace.tests`, even without a `tests` block), or if it matches a
-`paths` glob of a `tests.e2e_marked` entry and contains at least one of that entry's
-`contains` texts. These are literal, case-sensitive substrings anywhere in the file.
+`tests.e2e`, or if it matches a `paths` glob of a `tests.e2e_marked` entry and contains
+at least one of that entry's `contains` texts. These are literal, case-sensitive substrings
+anywhere in the file.
 Membership applies to the whole file. Each entry must match a file by both path and text,
 even when that file also matches a path root or another entry. `tests.e2e_marked` belongs in
 `machinery.yaml` and `machinery config` prints it in the effective configuration.
+When `tests.e2e` is omitted, the path roots default to `trace.tests`, even without a
+`tests` block. An explicit `tests.e2e: []` sets zero path roots, so a file must match a
+marked entry. `machinery config` prints that empty list as `e2e: []` under `tests`.
 
 Each entry requires at least one glob in `paths` and one text in `contains`. Number entries
 from 1. Missing or empty lists are config errors: `config: tests.e2e_marked: entry <n>: paths is required`
@@ -3968,7 +3974,7 @@ configuration.
 **End-to-end roots (`e2e-widened`).** Compare distinct path globs and marked glob and text
 pairs as written. A marked entry contributes every pair of one of its `paths` and one of its
 `contains` texts. Effective path globs come from `tests.e2e`, or `trace.tests` when `tests.e2e`
-is empty or omitted. Removing a glob or pair produces no finding.
+is omitted. Removing a glob or pair produces no finding.
 
 - An added path glob gives `warn   ratchet: e2e roots widened since <ref>: "<glob>"`.
 - An added marked pair gives `warn   ratchet: e2e roots widened since <ref>: "<glob>" containing "<text>"`.

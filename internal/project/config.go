@@ -372,7 +372,7 @@ type Markers struct {
 }
 
 type Tests struct {
-	E2E       []string         `yaml:"e2e,omitempty"`
+	E2E       testPathGlobs    `yaml:"e2e,omitempty"`
 	E2EMarked []MarkedTestRoot `yaml:"e2e_marked,omitempty"`
 	Files     []string         `yaml:"files,omitempty"`
 	Doubles   []string         `yaml:"doubles,omitempty"`
@@ -1204,6 +1204,9 @@ func (c *Config) validate() error {
 		}
 	}
 	if c.Tests != nil {
+		if c.Tests.E2E != nil && len(c.Tests.E2E) == 0 && len(c.Tests.E2EMarked) == 0 {
+			steps = append(steps, Errf("tests.e2e: no end-to-end root is configured; list path globs in tests.e2e, add an entry to tests.e2e_marked, or omit tests.e2e to use trace.tests"))
+		}
 		steps = append(steps, check("tests.e2e", c.Tests.E2E...), check("tests.baseline", c.Tests.Baseline))
 		for i, entry := range c.Tests.E2EMarked {
 			steps = append(steps, entry.validate(i+1))
@@ -1592,7 +1595,7 @@ func (c *Config) applyDefaults() {
 	if c.Trace != nil && len(c.Trace.Code) == 0 {
 		c.Trace.Code = append([]string(nil), c.Scope...)
 	}
-	if c.Tests != nil && len(c.Tests.E2E) == 0 && c.Trace != nil {
+	if c.Tests != nil && c.Tests.E2E == nil && c.Trace != nil {
 		c.Tests.E2E = append([]string(nil), c.Trace.Tests...)
 	}
 	if c.Constraints != nil && c.Constraints.Size != nil && len(c.Constraints.Size.Paths) == 0 && c.Trace != nil {

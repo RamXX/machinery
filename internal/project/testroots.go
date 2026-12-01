@@ -6,6 +6,12 @@ import (
 	"strings"
 )
 
+// testPathGlobs preserves the difference between omitted and empty path roots.
+type testPathGlobs []string
+
+// IsZero lets YAML omit only an unset list.
+func (g testPathGlobs) IsZero() bool { return g == nil }
+
 // MarkedTestRoot admits a file by both path and literal text (section 9.4).
 type MarkedTestRoot struct {
 	Paths    []string `yaml:"paths"`
@@ -42,13 +48,13 @@ type TestRoots struct {
 	Marked []MarkedTestRoot
 }
 
-// TestRoots returns the path roots (falling back to trace.tests) and marked roots.
+// TestRoots returns the path and marked roots. Omitted path roots use trace.tests.
 func (p *Project) TestRoots() TestRoots {
 	var roots TestRoots
 	if t := p.Cfg.Tests; t != nil {
 		roots.Paths, roots.Marked = t.E2E, t.E2EMarked
 	}
-	if len(roots.Paths) == 0 && p.Cfg.Trace != nil {
+	if roots.Paths == nil && p.Cfg.Trace != nil {
 		roots.Paths = p.Cfg.Trace.Tests
 	}
 	return roots

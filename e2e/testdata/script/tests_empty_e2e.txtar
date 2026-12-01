@@ -1,0 +1,122 @@
+fixture lanes-by-tag
+rm tests/c_test.py
+cp unmarked.py tests/b_test.py
+exec sed 's/^  e2e: .*/  e2e: []/' machinery.yaml
+cp stdout explicit.yaml
+cp explicit.yaml machinery.yaml
+
+# An explicit empty list leaves only the file with the marker in the e2e roots.
+exec mrun 1 tests
+stdout '^  ERROR  unit-test: tests/b_test\.py; tests are end to end: move it under an e2e root \(tests\.e2e or tests\.e2e_marked\) or delete it \(docs/formats\.md section 9\.4\)$'
+stdout '^checked: 2 test files, 1 files under e2e roots \(0 by path, 1 by marker\), 12 markers$'
+stdout '^failed: 1 finding\(s\)$'
+
+exec mrun 1 check --stage trace
+stdout '^== trace ==$'
+stdout '^  ERROR  outside-e2e: tests/b_test\.py claims inv:round-trip; a claim counts only from a file under the e2e roots \(tests\.e2e or tests\.e2e_marked\): move the test there or remove the tag \(docs/formats\.md section 9\.4\)$'
+stdout '^failed: 1 finding\(s\)$'
+
+# The effective configuration keeps the empty path list.
+exec mrun 0 config
+stdout '^tests:\n  e2e: \[\]$'
+
+# Neither an omitted nor an empty marker list provides an end-to-end root.
+exec sed '/^  e2e_marked:/,$d' explicit.yaml
+cp stdout machinery.yaml
+exec mrun 2 tests
+stderr '^config: tests\.e2e: no end-to-end root is configured; list path globs in tests\.e2e, add an entry to tests\.e2e_marked, or omit tests\.e2e to use trace\.tests$'
+exec sed '/^    - paths:/,$d; s/^  e2e_marked:$/  e2e_marked: []/' explicit.yaml
+cp stdout machinery.yaml
+exec mrun 2 config
+stderr '^config: tests\.e2e: no end-to-end root is configured; list path globs in tests\.e2e, add an entry to tests\.e2e_marked, or omit tests\.e2e to use trace\.tests$'
+
+# The same empty list is preserved when supplied by design/adoption.yaml.
+exec sed '/^  e2e:/d' explicit.yaml
+cp stdout omitted.yaml
+cp omitted.yaml machinery.yaml
+cp adoption.yaml.in design/adoption.yaml
+exec mrun 0 config
+stdout '^tests:\n  e2e: \[\]$'
+exec mrun 1 tests
+stdout '^checked: 2 test files, 1 files under e2e roots \(0 by path, 1 by marker\), 12 markers$'
+rm design/adoption.yaml
+
+# An omitted path list keeps the trace.tests default and the base output.
+exec sed 's/2 files under e2e roots,/2 files under e2e roots (2 by path, 0 by marker),/' tests.want
+cp stdout omitted-tests.want
+exec sed 's/2 files under e2e roots,/2 files under e2e roots (2 by path, 0 by marker),/' check.want
+cp stdout omitted-check.want
+gitinit
+exec mrun 0 gen
+gitcommit 'Generate obligations'
+exec mrun 0 tests
+cmp stdout omitted-tests.want
+cmp stderr empty.want
+exec mrun 0 check
+cmp stdout omitted-check.want
+cmp stderr empty.want
+
+# Omitting the tests block also keeps the default and the base output.
+exec sed '/^tests:/,$d' machinery.yaml
+cp stdout machinery.yaml
+gitcommit 'Omit the tests block'
+exec mrun 0 tests
+cmp stdout tests.want
+cmp stderr empty.want
+exec mrun 0 check
+cmp stdout check.want
+cmp stderr empty.want
+
+-- unmarked.py --
+# machinery:verifies inv:round-trip
+def test_b():
+    assert "sample".upper() == "SAMPLE"
+-- adoption.yaml.in --
+version: 1
+tests:
+  e2e: []
+-- empty.want --
+-- tests.want --
+== tests ==
+checked: 2 test files, 2 files under e2e roots, 12 markers
+passed
+machinery tests: 1 passed, 0 failed, 0 not demonstrated, 0 not applicable
+-- check.want --
+== model ==
+checked: 1 models, 1 entities, 0 actions, 1 invariants, 0 scenarios
+  warn   design/sample.modelith.yaml: /entities/Sample: no scenario exercises entity "Sample"
+passed
+== machines ==
+not applicable: no design.machines configured
+== failure-modes ==
+not applicable: no design.failure_modes configured
+== risk ==
+not applicable: no design.risk configured
+== xref-model-machine ==
+not applicable: no design.machines configured
+== xref-contract ==
+not applicable: no contracts configured
+== xref-failure ==
+not applicable: no design.failure_modes configured
+== xstate ==
+not applicable: tools.xstate is not enabled
+== gen-drift ==
+checked: 1 generated files
+passed
+== formal ==
+not applicable: no formal model and no critical area
+== checkers ==
+not applicable: no checkers and no design.facts configured
+== arch ==
+not applicable: no constraints configured
+== tests ==
+checked: 2 test files, 2 files under e2e roots, 12 markers
+passed
+== trace ==
+checked: 2 code files, 2 test files, 0 act ids, 1 obligations
+passed
+== contract ==
+not applicable: no wave is frozen
+== intake ==
+not applicable: no backlog configured
+machinery check: 4 passed, 0 failed, 0 not demonstrated, 12 not applicable
