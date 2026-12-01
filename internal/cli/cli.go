@@ -110,8 +110,10 @@ func Execute(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "usage: machinery %s needs a subcommand: %s\n", args[0], strings.Join(subs, ", "))
 		return 2
 	}
-	fmt.Fprintf(stderr, "usage: unknown command %q; run machinery for the list\n", args[0])
-	return 2
+	if guidance := v1CommandGuidance(args[0]); guidance != "" {
+		return e.Usage("unknown command %q: a command of machinery v1; v2: %s", args[0], guidance)
+	}
+	return e.Usage("unknown command %q; run machinery for the list", args[0])
 }
 
 // Flags returns a flag set that reports errors on stderr without exiting.

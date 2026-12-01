@@ -13,6 +13,9 @@ func init() {
 		return runStageCommand(e, "lint", args, stages.LintStages, false)
 	}})
 	Register(&Command{Name: "check", Summary: "Every static stage; with --base also the ratchet.", Run: func(e *Env, args []string) int {
+		if isV1Check(args) {
+			return e.Usage("machinery check takes no arguments: this is a v1 command line (a design directory, --impl, --gate); v2 reads machinery.yaml: run machinery check")
+		}
 		return runStageCommand(e, "check", args, stages.CheckStages, true)
 	}})
 }

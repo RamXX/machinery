@@ -6,6 +6,7 @@ import (
 	"github.com/RamXX/machinery/v2/internal/backlog"
 	"github.com/RamXX/machinery/v2/internal/design"
 	"github.com/RamXX/machinery/v2/internal/pm"
+	"github.com/RamXX/machinery/v2/internal/project"
 )
 
 func init() {
@@ -44,6 +45,10 @@ func runPlan(e *Env, args []string) int {
 		return 2
 	}
 	if p.Cfg.Backlog == nil {
+		if foreign, found := backlog.DetectForeign(p.Root); found {
+			return e.Fail(project.Errf("no backlog configured: %s found; %s, then set backlog.tool: bd in %s",
+				foreign.Name, backlog.NDMigrationHint, project.ConfigName))
+		}
 		_, err := backlog.New(p, "")
 		return e.Fail(err)
 	}

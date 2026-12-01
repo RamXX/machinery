@@ -230,7 +230,8 @@ func (r *rehearsal) rehearse(o Options, root, out, snap string) error {
 	}
 	r.gates, r.gateFiles = gates, files
 	before := waiverCounts(snap)
-	res, err := adopt.Run(adopt.Options{Root: snap, Paths: o.Paths, E2E: o.E2E, Write: true, Gen: o.Gen, NoBacklog: true, Commit: r.head})
+	res, err := adopt.Run(adopt.Options{Root: snap, Paths: o.Paths, E2E: o.E2E, Write: true, Gen: o.Gen,
+		NoBacklog: true, ForeignBacklogRoot: root, Commit: r.head})
 	if err != nil {
 		return err
 	}

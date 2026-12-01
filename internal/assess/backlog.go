@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/RamXX/machinery/v2/internal/backlog"
 	"github.com/RamXX/machinery/v2/internal/gitx"
 )
 
@@ -79,10 +80,21 @@ func (a *assessment) backlog(s *section) {
 	}
 	gateLines := GateLines(gates, gateFiles)
 	gateFacts := map[string]any{"files": gateFiles, "lines": GateFacts(gates)}
+	foreign, found := backlog.DetectForeign(a.root)
 	data, err := os.ReadFile(filepath.Join(a.root, filepath.FromSlash(exportFile)))
 	if err != nil {
-		s.own.NotApplicable("none found (no " + exportFile + ")")
-		s.lines = append([]string{"backlog: none found", branchLine}, gateLines...)
+		line := "backlog: none found"
+		if found {
+			hint := backlog.NDMigrationHint
+			if foreign.Shared {
+				hint = "its issues are kept outside the work tree"
+			}
+			line = fmt.Sprintf("backlog: %s found (%s); %s", foreign.Name, foreign.Sign, hint)
+			s.own.NotDemonstrated(fmt.Sprintf("a backlog in %s is not read", foreign.Name))
+		} else {
+			s.own.NotApplicable("none found (no " + exportFile + ")")
+		}
+		s.lines = append([]string{line, branchLine}, gateLines...)
 		s.facts = map[string]any{"export": "", "branches": branches, "gates": gateFacts}
 		return
 	}
@@ -156,6 +168,9 @@ func (a *assessment) backlog(s *section) {
 	s.lines = append(s.lines, fmt.Sprintf("open issues naming an obligation id: %d of %d", naming, open),
 		fmt.Sprintf("open issues without acceptance criteria: %d of %d", noCriteria, open), branchLine)
 	s.lines = append(s.lines, gateLines...)
+	if found {
+		s.lines = append(s.lines, fmt.Sprintf("also found: %s (%s)", foreign.Name, foreign.Sign))
+	}
 	s.own.Count(issues, "issues").Count(open, "open").Count(naming, "naming an obligation")
 	s.facts = map[string]any{"export": exportFile, "issues": issues, "by_status": byStatus, "by_type": byType,
 		"in_progress": progress, "open": open, "open_naming_obligations": naming, "open_without_acceptance": noCriteria,

@@ -54,6 +54,14 @@ tracker and its database cannot run those checks, so the evidence they make is o
 there. The rehearsal lists the same lines. A check called through a script of its own, or kept
 in a makefile below the root, is not read.
 
+If machinery finds an nd backlog, move its issues to `bd` before using machinery's backlog
+commands. If the issues are already in `bd`, use that backlog. Detection uses local file names
+and an issue file count. For server trackers that leave no local files, see the integrations in
+the [bd migration guide][bd-migration]. The guide also describes converting an export to JSONL
+and importing it into `bd`.
+
+[bd-migration]: https://github.com/gastownhall/beads/blob/main/docs/reference/faq.md#migration
+
 ## 2. Say where your design already lives
 
 A design you keep in formats of your own is read as it is, never converted and never written:

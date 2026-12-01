@@ -1,0 +1,46 @@
+# verify-formal names the current formal check
+exec mrun 2 verify-formal design
+stderr '\Ausage: unknown command "verify-formal": a command of machinery v1; v2: machinery formal check \(docs/formats\.md section 16\.9\)\n\z'
+! stdout .
+
+# check rejects the old positional directory and flags before loading a project
+exec mrun 2 check design --impl . --gate g2
+stderr '\Ausage: machinery check takes no arguments: this is a v1 command line \(a design directory, --impl, --gate\); v2 reads machinery\.yaml: run machinery check\n\z'
+! stdout .
+
+# attest points to the story workflow
+exec mrun 2 attest
+stderr '\Ausage: unknown command "attest": a command of machinery v1; v2: nothing replaces it: reviews and verdicts are recorded on stories \(machinery review, machinery accept\)\n\z'
+! stdout .
+
+# oracle points to generation of transition cases
+exec mrun 2 oracle design/machines
+stderr '\Ausage: unknown command "oracle": a command of machinery v1; v2: machinery gen writes the transition cases\n\z'
+! stdout .
+
+# a genuinely unknown command keeps the existing usage line
+exec mrun 2 frobnicate
+stderr '\Ausage: unknown command "frobnicate"; run machinery for the list\n\z'
+! stdout .
+
+# other guidance rows, including a hidden v1 command with no replacement
+exec mrun 2 baseline
+stderr '\Ausage: unknown command "baseline": a command of machinery v1; v2: machinery arch --write-baseline or machinery tests --write-baseline\n\z'
+exec mrun 2 verify-checkers
+stderr '\Ausage: unknown command "verify-checkers": a command of machinery v1; v2: machinery checkers run\n\z'
+exec mrun 2 ir-dump
+stderr '\Ausage: unknown command "ir-dump": a command of machinery v1; v2: nothing replaces it\n\z'
+
+# v1 check accepted flags before the directory, and accepted the directory alone
+exec mrun 2 check --impl=. --gate g2 design
+stderr '\Ausage: machinery check takes no arguments: this is a v1 command line \(a design directory, --impl, --gate\); v2 reads machinery\.yaml: run machinery check\n\z'
+exec mrun 2 check design
+stderr '\Ausage: machinery check takes no arguments: this is a v1 command line \(a design directory, --impl, --gate\); v2 reads machinery\.yaml: run machinery check\n\z'
+
+# current commands keep their own validation
+exec mrun 2 check --stage --gate
+stderr '\Ausage: unknown stage "--gate" for machinery check\n\z'
+exec mrun 2 check design extra
+stderr '\Ausage: machinery check takes no arguments\n\z'
+exec mrun 2 formal
+stderr '\Ausage: machinery formal needs a subcommand: formal baseline, formal check, formal gen, formal new, formal sync, formal tools\n\z'

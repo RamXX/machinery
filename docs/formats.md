@@ -659,6 +659,29 @@ binary (section 3.1).
 An unknown ref passed to `--base` prints
 `usage: unknown git ref <ref>; use a Git ref that names a commit for --base (docs/formats.md section 11.3)`.
 
+An unknown top-level command prints `usage: unknown command "<command>"; run machinery for the list`.
+For these machinery v1 commands, the line instead reads
+`usage: unknown command "<command>": a command of machinery v1; v2: <guidance>`.
+Each command in a row uses that row's exact guidance.
+
+| v1 command | Guidance |
+|---|---|
+| `attest` | `nothing replaces it: reviews and verdicts are recorded on stories (machinery review, machinery accept)` |
+| `baseline` | `machinery arch --write-baseline or machinery tests --write-baseline` |
+| `oracle` | `machinery gen writes the transition cases` |
+| `verify-checkers` | `machinery checkers run` |
+| `verify-formal` | `machinery formal check (docs/formats.md section 16.9)` |
+| `alloy`, `compose`, `doctor`, `embed`, `hook-state`, `install`, `ir-dump`, `pack`, `packet`, `preflight`, `project`, `recover`, `refine`, `scale`, `sweep`, `tla`, `tokens-equal`, `uninstall`, `update`, `verify-c4` | `nothing replaces it` |
+
+The v2 commands `lint`, `hook` and `version` are dispatched as usual. A `check` invocation
+with one positional argument and only v1 flags is treated as v1 syntax. The positional argument
+is the design directory. The optional flags are `--impl`, `--gate` and `--commit` with a value
+(separate or joined with `=`), and the switches `--complete`, `--explain`, `--landing`, `--verbose`
+and `--warnings-as-errors` (optionally with a boolean value joined with `=`).
+The line is
+`usage: machinery check takes no arguments: this is a v1 command line (a design directory, --impl, --gate); v2 reads machinery.yaml: run machinery check`.
+Both forms of v1 usage error print one line on stderr and exit 2 before loading a project.
+
 ### 3.4 The declaration of applicable checks
 
 `machinery checks` prints one line per stage: its name, whether it applies to this project
@@ -4532,8 +4555,9 @@ and `verify` without `--story` never run it.
 acceptance lines, section 14) and `check` (stage `intake`, section 15.7) run it only for the lines they derive from
 the backlog, and with the flag `--no-backlog`, or with the environment variable
 `MACHINERY_NO_BACKLOG` set to `1`, they do not run it at all: adopt's backlog line is
-`backlog: not read` when a `.beads` directory exists (`backlog: none found` otherwise), status
-prints `backlog: not read` in place of its backlog lines when `backlog.tool` is set, and stage
+`backlog: not read` when a `.beads` directory exists (otherwise it reports any nd signs as in
+section 17.2), status prints `backlog: not read` in place of its backlog lines when
+`backlog.tool` is set, and stage
 `intake` is `not applicable: backlog: not read`. A `bd` that is missing or fails is never an
 error for these commands: adopt's line is `backlog: bd not runnable`, status prints in place of its
 backlog lines the one line `closed stories: not judged: bd not runnable` or
@@ -4733,6 +4757,9 @@ for a single story). The counts cover every story in the plan, including groups 
 finds in the backlog.
 `machinery plan --summary` prints only these count lines and does not read or write the backlog.
 `--summary` cannot be combined with `--apply`, `--json` or `--link`.
+With no `backlog.tool` set, all forms of `plan` exit 2. When the project has an nd sign
+(section 18.8), stderr says `config: no backlog configured: nd found; move its issues to bd (docs/brownfield.md, step 1), then set backlog.tool: bd in machinery.yaml`.
+Otherwise it says `config: no backlog configured: set backlog.tool: bd in machinery.yaml`.
 
 **A story the project supplied.** An entry planned at adoption carries the story of the
 project's own mark, and plan never replaces it. Such an id is in no group: the plan has no
@@ -6190,9 +6217,9 @@ the file would join the new configuration unseen (section 2.1).
 
 ### 17.2 `machinery adopt`
 
-For a project that already has code, tests, a way of working and a backlog. Adoption must not
-need a rewrite, a freeze or a migration of the backlog. It starts from the code and the backlog as
-they are, covers only what it is pointed at, and is widened over time.
+For a project that already has code, tests, a way of working and a backlog. Adoption starts
+from the code and the project as they are, covers only what it is pointed at, and is widened
+over time. A project can adopt with its existing tracker. Backlog commands require bd.
 
 ```
 machinery adopt [--paths <glob>]... [--e2e <glob>]... [--write] [--no-backlog]
@@ -6216,10 +6243,14 @@ next:
   <one line per suggested step>
 ```
 
-`backlog:` is `none found` when the project has no `.beads` directory, `bd not runnable` when `bd`
-fails, and `not read` with `--no-backlog` or `MACHINERY_NO_BACKLOG=1` (section 15.1). Files under the gen
-directory are generated, never design sources: adopt does not find models, machines or contracts
-there. An `import` section is configured by hand (section 2); adopt detects nothing for it, but
+When the project has no `.beads` directory, an nd sign (section 18.8) produces
+`backlog: nd found; move its issues to bd (docs/brownfield.md, step 1)`, and without either
+the line is `backlog: none found`. With a `.beads` directory, the bd line takes precedence:
+`backlog: bd not runnable` when `bd` fails, and `backlog: not read` with `--no-backlog` or
+`MACHINERY_NO_BACKLOG=1` (section 15.1). Only a `.beads` directory makes adoption set
+`backlog.tool: bd`. Files under the gen directory are generated, never design sources: adopt
+does not find models, machines or contracts there. An `import` section is configured by hand
+(section 2); adopt detects nothing for it, but
 it works with an existing `machinery.yaml` that has one: `design:` counts the files
 `import.machines.files` matches as machines, and adopt never adds `design.machines` beside
 `import.machines`. With `--write`:
@@ -6406,7 +6437,8 @@ machinery adopt --rehearse [--config <file>] [--out <dir>] [--paths <glob>]... [
   commits the result (hooks and signing off), runs the stages of `machinery check`, and builds
   the story text of `machinery plan`, which it writes to `<out>/plan.md` and never applies.
 - It never runs the backlog tool: adopt reports the backlog as `backlog: bd, not read in a
-  rehearsal` when a `.beads` directory exists, and stage `intake` is
+  rehearsal` when a `.beads` directory exists in the snapshot. Otherwise it detects nd signs
+  in the project work tree and uses the nd or `none found` line of section 17.2. Stage `intake` is
   `not applicable: a rehearsal never reads the backlog`.
 - Nothing is written in the project. The output of adopt and of check is saved as
   `<out>/stages/adopt.txt` and `<out>/stages/check.txt`.
@@ -6424,7 +6456,7 @@ timestamp or an absolute path:
 
 | Part | What |
 |---|---|
-| `backlog` | The backlog line of the adopt report (section 17.2): `backlog: none found`, or `backlog: bd, not read in a rehearsal`; then the lines of the gates that need the backlog, read from the snapshot as section 18.8 reads them, each gate after `  - `. |
+| `backlog` | The backlog line above, after `- ` in `rehearsal.md`; then the lines of the gates that need the backlog, read from the snapshot as section 18.8 reads them, each gate after `  - `. |
 | `files` | The files adopt wrote in the snapshot, each with its size in bytes: `design/adoption.yaml` among them when the snapshot has a `machinery.yaml` and adoption adds to the configuration, and never that `machinery.yaml`. |
 | `waivers` | The waivers adopt added to the configuration, by rule, with counts. |
 | `baselines` | The tests and architecture baselines, each with its number of entries. |
@@ -6546,8 +6578,8 @@ a `..` segment stops the snapshot (exit 1).
 What assess reads of the project itself: `git` commands that write nothing, run with optional
 locks off so the index is not refreshed (`ls-tree`, `cat-file`, `rev-parse`, `rev-list`,
 `diff-tree`, `symbolic-ref`, `for-each-ref` and `status`, section 10.1), the config file,
-`design/adoption.yaml` and the tracker export (section 18.8). When the work tree differs from
-`HEAD` the report says `dirty: <n> changed, <n> untracked file(s) are not
+`design/adoption.yaml`, the tracker export and the file signs of a backlog (section 18.8).
+When the work tree differs from `HEAD` the report says `dirty: <n> changed, <n> untracked file(s) are not
 assessed`: changed counts the tracked files that differ, untracked the files git neither tracks
 nor ignores. They are not in the snapshot.
 
@@ -6681,8 +6713,27 @@ the issues in progress (status `in_progress`), id and title; how many open issue
 but `closed`, `deferred` and `tombstone`) name an obligation id of the design (the full id, or
 for an imported failure mode the project's own id, in any case); and the local branches other
 than the current one (`git for-each-ref refs/heads`). A line that is not a JSON object is
-`ERROR  .beads/issues.jsonl:<n>: not a JSON object`. Without the file the section is
-`not applicable: none found (no .beads/issues.jsonl)`, and the branches line still prints.
+`ERROR  .beads/issues.jsonl:<n>: not a JSON object`.
+
+Other trackers are detected by file signs in the project work tree, including ignored and
+untracked files. The first matching sign in this table is reported. A sign must be a regular
+file, and symbolic links in its path are not followed. The contents of the signs are not read.
+
+| Tracker | Sign | Text in parentheses |
+|---|---|---|
+| nd | At least one `.vault/issues/*.md` file directly in that directory | `.vault/issues: <n> issue file(s)` |
+| nd | `.vault/.nd-shared.yaml` | `.vault/.nd-shared.yaml` |
+| nd | `.vault/.nd.yaml` | `.vault/.nd.yaml` |
+
+Without a readable bd export, the backlog detail in the reports and `stages/backlog.txt` starts
+with `backlog: nd found (<sign text>); move its issues to bd (docs/brownfield.md, step 1)` when
+nd is detected. For the shared-vault sign it instead says
+`backlog: nd found (.vault/.nd-shared.yaml); its issues are kept outside the work tree`.
+In either case the section outcome is `not demonstrated: a backlog in nd is not read`.
+With neither a readable export nor an nd sign, the detail starts with `backlog: none found`
+and the outcome is `not applicable: none found (no .beads/issues.jsonl)`. The branches line
+still prints in all cases. When a readable bd export and an nd sign both exist, the bd section
+keeps its outcome and lines and appends `also found: nd (<sign text>)`.
 
 Two more lines say what of the project's own work and gates needs the tracker. After the line of
 the open issues that name an obligation id, `open issues without acceptance criteria: <n> of <m>`
