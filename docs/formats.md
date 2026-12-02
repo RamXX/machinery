@@ -168,6 +168,9 @@ evidence:                       # optional
       - tests: ["e2e/cluster/*_test.go"]           # required: globs of files under trace.tests
         functions: ["TestFailover*"]               # optional: patterns of test function names; every function of the files when absent
         reason: "needs three nodes; runs in the nightly job"   # required: one line; entries may also be kept in design/excused.yaml (section 2.2)
+  junit:                        # optional: the adapter junit-xml (section 10.6)
+    declares:                   # optional: a glob of test files mapped to a line pattern that counts the tests a file declares; added to the defaults (below)
+      "e2e/*.sh": "^test_"
 commands:
   e2e: ["go", "test", "./e2e/...", "-count=1"]   # optional: the project's end-to-end command
 backlog:                        # optional: the backlog bridge (section 15)
@@ -385,6 +388,26 @@ Rules:
   `evidence.settle must be an integer of at least 1, got <value>: it counts the passing runs after a fail that outweigh it; leave the key out for a fail that stands`,
   `<value>` as written for a number or a boolean, a string in double quotes, `null` for no value,
   `null` or `~`, and a list or a mapping in YAML flow form (`[1]`, `{a: 1}`).
+- `evidence.junit.declares` maps a glob of test files to a pattern that counts the tests a file
+  declares: the lines of the file the pattern matches (section 10.6). A report that lists fewer
+  test cases of a file than it declares is a partial run, and the adapter `junit-xml` writes no
+  `pass` for the file. Each key is a glob inside the project, under the path rules of
+  `evidence.exempt` with the key `evidence.junit.declares`
+  (`evidence.junit.declares: "<value>" is not a valid glob`), and each value is a regular
+  expression in the syntax of Go's `regexp` package, matched against each line of the file without
+  its line break, and not empty
+  (`evidence.junit.declares: "<glob>": "<pattern>" is not a valid pattern`). The entries written are
+  added to the defaults, which are one for each default test-file pattern of section 9.4 except
+  Go (a Go file is judged by `--adapter go-test-json`); an entry with the glob of a default takes its
+  place. The defaults are these whatever `tests.files` says:
+  - `**/*.{test,spec}.{js,jsx,ts,tsx,mjs,cjs}`: `^\s*(it|test)(\.(only|skip|concurrent|each))?\s*\(`
+  - `**/test_*.py` and `**/*_test.py`: `^\s*(async\s+)?def test_`
+  - `**/*_test.exs`: `^\s*test\s+"`
+  - `**/*_test.rs`: `^\s*#\[(\w+::)*test\b`
+
+  A file that no entry matches has no declared count, and a file is held to the greatest count of
+  the entries that match it (section 10.6). `machinery config` prints the entries written, not the
+  defaults.
 - `plan.wire_max_files` is a count; `0` or unset is the default, 20, and a negative one is a
   config error (`plan.wire_max_files must not be negative`).
 - `review.backlog` and `review.design` are `required` or `off`
@@ -3856,7 +3879,17 @@ the report holds a test case that belongs to it, or a testsuite with an error th
   element and whose `file` attribute, or else its `name`, names a file under `trace.tests` fails that
   file, whether or not a test case of it is in the report;
 - `skip` when none failed and a test case of it holds a `skipped` element;
-- `pass` when at least one test case belongs to it and none failed or skipped.
+- `pass` when at least one test case belongs to it, none failed or skipped, and the floor below holds.
+
+**The floor against a partial run.** A report may list only some of the tests of a file (a runner told
+to run one test, or one that stopped early), and every one of them may pass. A `pass` is written for
+a file only when the report lists at least as many test cases of it as the file declares. The
+declared count is the number of lines of the file, read from the work tree after the command has
+exited, that the pattern of an entry of `evidence.junit.declares` (section 2) matches; a file is held
+to the greatest count among the entries whose glob matches it. A parametrized test lists more test
+cases than it declares, which meets the floor. A claimant file that no entry matches gets no `pass`,
+and neither does one whose entries count 0 declared tests: a floor of zero would pass on absence.
+A `fail` and a `skip` are not held back by the floor.
 
 A test case listed twice is two test cases: a pass and a fail make the file fail. A `fail` or a
 `skip` is written whatever the exit of the command was and whatever else the run holds. No file
@@ -3927,6 +3960,9 @@ adapter: and <n> more that did not pass and name no file under trace.tests: no p
 adapter: <file>: fail: <n> of its <m> test case(s) failed
 adapter: <file>: fail: a testsuite that names the file has an error
 adapter: <file>: skip: <n> of its <m> test case(s) skipped
+adapter: <file>: <n> of <m> declared tests reported; no receipt: run the whole file
+adapter: <file>: no entry of evidence.junit.declares matches it; add one, or have the test emit its receipt
+adapter: <file>: evidence.junit.declares counts 0 declared tests in it; no receipt: correct the pattern, or have the test emit its receipt
 adapter: needs a receipt with effects: <n> tc id(s)
 adapter: needs a receipt with a replay: <n> cx id(s)
 adapter: <file>: no receipts written; the file uses a test double (docs/formats.md section 9.4)
@@ -3936,7 +3972,9 @@ The first three lines always print; the others only when they count or name some
 order, the named files sorted. A test case that did not pass is named `test case <classname>::<name>`
 (`test case <name>` without a `classname`), a testsuite `testsuite <name>`; they print sorted, each
 once, the first 10 by name and then the `and <n> more` line. The `fail` and `skip` lines name the files
-that claim an id and did not pass. `claimed, not run` counts the ids claimed in a file under
+that claim an id and did not pass. The three lines of the floor name the files that would have a
+`pass` and are held back by it (above), sorted, each once, and print only when the command exited 0
+and no test case that did not pass is without a file. `claimed, not run` counts the ids claimed in a file under
 `trace.tests` with no verdict: no test case of any report belongs to any file that claims them.
 
 ## 11. The owed list
@@ -4060,7 +4098,7 @@ that was established at the base may quietly stop being established:
 | `waiver-added` | A waiver (section 6.7) whose rule and id pair the base's merged `machinery.yaml` and `design/adoption.yaml` did not have prints as `warn   ratchet: waiver added since <ref>: <rule> <id> (<reason>)`, one warning line per added waiver, sorted by rule then id. An added `unlinked` waiver whose `fm:<id>` is absent from the base's generated obligation list is `ERROR  ratchet: unlinked waiver for a new failure mode since <ref>: fm:<id>; link it or declare it with no_subject and a reason: only a failure mode the base already had may be waived`. With no generated obligation list at the base it is the usual warning. Line breaks within a value print as `\n` or `\r`. A waiver records a reviewed decision with its reason. Moving a waiver between the files, removing it, or changing only its reason prints nothing. With no configuration at the base, the ratchet stage is not applicable, so this rule prints nothing. |
 | `rendering-off` | The tool compared the rendering beside a model at the base (`design.rendering` `tool`, which a base without the key had) and does not now: `warn   ratchet: rendering switched off: design.rendering was tool at <ref> and is <project|off> now`. A project whose house-style pass rewrites the Markdown changes it on purpose; the ratchet makes the change seen. |
 | `review-off` | A review gate (section 15.10) that was required at the base is off now: `warn   ratchet: review switched off: review.<kind> was required at <ref> and is off now`. A project being adopted switches a gate off on purpose; the ratchet makes the change seen. |
-| `adapter-widened` | The policy `evidence.adapter` (section 10.3) lets adapter evidence prove an id it could not prove at the base, or at a weaker granularity. Policies are compared by what they admit, not by how they are written: for each tier and each kind among `inv`, `sc`, `fm` and `ck`, the least granularity an adapter pass needs to prove such an id, `function`, `file`, or `never` (the kind is not in `allow` or the tier not in `tiers`). One finding per tier and change, `<kinds>` in the order `inv`, `sc`, `fm`, `ck`, separated by `, `: `ERROR  ratchet: adapter widened: <tier> <kinds> ids: never -> <granularity>; an id of a critical or vital area needs a receipt its test emits after its own assertions` for a critical or vital tier, and `warn   ratchet: adapter widened: <tier> <kinds> ids: <old> -> <new>` for every other change that admits more (`never -> function`, `never -> file`, `function -> file`, in this order within a tier, the tiers from routine to vital). For `evidence.adapter.sources`, compared as pairs of a `package` glob and a `files` glob: `warn   ratchet: adapter widened: evidence.adapter.sources: <package> <- <files> added`, one per package glob in the order written, with the file globs the base did not map from it; an entry with `dir: true` is the pair of its pattern and `dir: true`, which prints in the place of the file globs. `evidence.adapter.claims` `all` at the base and `any` now lets one claimant prove an id several claim: one finding per tier for which adapter evidence may now prove some kind, `<kinds>` those kinds, `ERROR  ratchet: adapter widened: <tier> <kinds> ids: claims all -> any; an id of a critical or vital area needs a receipt its test emits after its own assertions` for a critical or vital tier and `warn   ratchet: adapter widened: <tier> <kinds> ids: claims all -> any` for the others. For `evidence.adapter.excused`, compared as pairs of a `tests` glob and a `functions` pattern (none for an entry without `functions`): an entry with a pair the base did not have is `ratchet: adapter widened: evidence.adapter.excused: entry <n> <added|widened>: <pairs>: <reason>`, `widened` when the base had a pair of one of its `tests` globs and `added` otherwise, `<pairs>` the new ones as `tests <glob>[, functions <pattern>]` joined by `; `; it is an ERROR, followed by `; it covers a claimant of <id>, in a <tier> area (<areas>)` (the first such id, sorted), when the new pairs cover a claimant (section 10.3) of an id of a critical or vital area, and a warn otherwise. An entry of `design/excused.yaml` (section 2.2) is named `design/excused.yaml: entry <n>` in place of `evidence.adapter.excused: entry <n>`, and the pairs of the base are those of both files at the base: moving an entry from one file to the other raises nothing. A base without the block had the defaults. Narrowing raises nothing, and neither does a policy written another way that admits the same. |
+| `adapter-widened` | The policy `evidence.adapter` (section 10.3) lets adapter evidence prove an id it could not prove at the base, or at a weaker granularity. Policies are compared by what they admit, not by how they are written: for each tier and each kind among `inv`, `sc`, `fm` and `ck`, the least granularity an adapter pass needs to prove such an id, `function`, `file`, or `never` (the kind is not in `allow` or the tier not in `tiers`). One finding per tier and change, `<kinds>` in the order `inv`, `sc`, `fm`, `ck`, separated by `, `: `ERROR  ratchet: adapter widened: <tier> <kinds> ids: never -> <granularity>; an id of a critical or vital area needs a receipt its test emits after its own assertions` for a critical or vital tier, and `warn   ratchet: adapter widened: <tier> <kinds> ids: <old> -> <new>` for every other change that admits more (`never -> function`, `never -> file`, `function -> file`, in this order within a tier, the tiers from routine to vital). For `evidence.adapter.sources`, compared as pairs of a `package` glob and a `files` glob: `warn   ratchet: adapter widened: evidence.adapter.sources: <package> <- <files> added`, one per package glob in the order written, with the file globs the base did not map from it; an entry with `dir: true` is the pair of its pattern and `dir: true`, which prints in the place of the file globs. `evidence.adapter.claims` `all` at the base and `any` now lets one claimant prove an id several claim: one finding per tier for which adapter evidence may now prove some kind, `<kinds>` those kinds, `ERROR  ratchet: adapter widened: <tier> <kinds> ids: claims all -> any; an id of a critical or vital area needs a receipt its test emits after its own assertions` for a critical or vital tier and `warn   ratchet: adapter widened: <tier> <kinds> ids: claims all -> any` for the others. For `evidence.adapter.excused`, compared as pairs of a `tests` glob and a `functions` pattern (none for an entry without `functions`): an entry with a pair the base did not have is `ratchet: adapter widened: evidence.adapter.excused: entry <n> <added|widened>: <pairs>: <reason>`, `widened` when the base had a pair of one of its `tests` globs and `added` otherwise, `<pairs>` the new ones as `tests <glob>[, functions <pattern>]` joined by `; `; it is an ERROR, followed by `; it covers a claimant of <id>, in a <tier> area (<areas>)` (the first such id, sorted), when the new pairs cover a claimant (section 10.3) of an id of a critical or vital area, and a warn otherwise. An entry of `design/excused.yaml` (section 2.2) is named `design/excused.yaml: entry <n>` in place of `evidence.adapter.excused: entry <n>`, and the pairs of the base are those of both files at the base: moving an entry from one file to the other raises nothing. For `evidence.junit.declares` (section 2), compared as the entries in force (the defaults of section 2, an entry written with the glob of a default taking its place): `warn   ratchet: adapter widened: evidence.junit.declares: "<glob>" changed`, one for every glob the base had whose pattern is different now or that is gone, sorted by glob, because a different pattern may count fewer declared tests and a file then passes on a partial run. A glob the base did not have raises nothing. A base without the key had the defaults. A base without the block had the defaults. Narrowing raises nothing, and neither does a policy written another way that admits the same. |
 | `exempt-widened` | A glob of `evidence.exempt` (section 10.1) that the base did not list, compared as written: `ratchet: evidence exempt widened: "<base glob>" -> "<glob>": a run stays valid across a change to the files it matches` when it takes the place of a glob the base listed and that is gone now, whose fixed prefix (the part before its first wildcard, up to the last `/` there) begins with the fixed prefix of the new one, and `ratchet: evidence exempt added: "<glob>": a run stays valid across a change to the files it matches` otherwise, one finding per glob in the order written. Each is a warn, and an ERROR followed by `; the risk file has a critical or vital area (<areas>)` while the risk file has one, `<areas>` in the order of the file. Removing or narrowing a glob raises nothing. |
 | `platform-removed` | A platform that `evidence.platforms` listed at the base and does not list now, the key removed included (section 10.4): `ratchet: evidence platform removed: <platform>: an id is now proven without being proven on it`, one finding per platform. Each is a warn, and an ERROR followed by `; the risk file has a critical or vital area (<areas>)` while the risk file has one, `<areas>` in the order of the file. Adding a platform raises nothing here: the ids it leaves without a pass are owed (`proven-to-owed`, above). |
 | `settle-changed` | `evidence.settle` (section 10.5) differs from the base, a missing key counting as more than any number (a fail that stands). Lower now, the key set where the base had none included: `ratchet: evidence settle weakened: <old> -> <new>: fewer passing runs outweigh a fail at a commit`, a warn, and an ERROR followed by `; the risk file has a critical or vital area (<areas>)` while the risk file has one and the change lowers what an id of such an area needs (the larger of the value and 3). Higher now, the key removed included: `warn   ratchet: evidence settle raised: <old> -> <new>: ids may be owed again: more passing runs must follow a fail at a commit`. `<old>` and `<new>` are the numbers, `unset` for a missing key. |
