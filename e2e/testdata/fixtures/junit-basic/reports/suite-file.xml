@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="orders" file="e2e/orders_test.py" tests="2" failures="0" errors="0" skipped="0">
+    <testcase classname="OrdersTest" name="test_places_an_order" time="0.01"/>
+    <testcase classname="OrdersTest" name="test_pays_an_order" time="0.02"/>
+  </testsuite>
+</testsuites>

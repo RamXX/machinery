@@ -1,0 +1,166 @@
+# what a report that is not all green gives: no receipt, and the summary says why. A command that
+# exits non-zero, a test case that names no file and a report that is not XML give no pass either
+# (section 10.6)
+fixture junit-basic
+gitinit
+
+# a failure, an error, a skip or a flaky failure of a test case: the file gets no receipt
+exec machinery run --adapter junit-xml -- sh copy-report.sh fail.xml
+stderr '^machinery run: adapter junit-xml: 1 report\(s\), 2 test case\(s\), 2 of them in files under trace\.tests$'
+stderr '^machinery run: adapter: receipts written: 0 pass, 0 fail, 0 skip$'
+stderr '^machinery run: adapter: e2e/orders_test\.py: no pass written: 1 of its 2 test case\(s\) did not pass$'
+exec sh -c 'grep -c "\"type\":\"receipt\"" .machinery/receipts/*.jsonl || true'
+stdout '^0$'
+exec mrun 1 verify
+stdout '^  ERROR  unproven: inv:a$'
+rm .machinery/receipts
+exec machinery run --adapter junit-xml -- sh copy-report.sh error.xml
+stderr '^machinery run: adapter: e2e/orders_test\.py: no pass written: 1 of its 2 test case\(s\) did not pass$'
+rm .machinery/receipts
+exec machinery run --adapter junit-xml -- sh copy-report.sh skip.xml
+stderr '^machinery run: adapter: e2e/orders_test\.py: no pass written: 1 of its 2 test case\(s\) did not pass$'
+rm .machinery/receipts
+exec machinery run --adapter junit-xml -- sh copy-report.sh flaky.xml
+stderr '^machinery run: adapter: e2e/orders_test\.py: no pass written: 1 of its 2 test case\(s\) did not pass$'
+# an error of the testsuite fails every test case in it
+rm .machinery/receipts
+exec machinery run --adapter junit-xml -- sh copy-report.sh suite-error.xml
+stderr '^machinery run: adapter: e2e/orders_test\.py: no pass written: 2 of its 2 test case\(s\) did not pass$'
+
+# a test case that did not pass and names no file may belong to any: no pass of the run counts
+rm .machinery/receipts
+exec machinery run --adapter junit-xml -- sh copy-report.sh stray.xml
+stderr '^machinery run: adapter junit-xml: 1 report\(s\), 2 test case\(s\), 1 of them in files under trace\.tests$'
+stderr '^machinery run: adapter: receipts written: 0 pass, 0 fail, 0 skip$'
+stderr '^machinery run: adapter: 1 test case\(s\) did not pass and name no file under trace\.tests: no pass is written from this run$'
+
+# a command that exits non-zero: no pass of the run counts, and its exit is the run's
+rm .machinery/receipts
+exec mrun 2 run --adapter junit-xml -- sh -c 'sh copy-report.sh; exit 2'
+stderr '^machinery run: adapter: receipts written: 0 pass, 0 fail, 0 skip$'
+stderr '^machinery run: adapter: the command exited 2: no pass is written from this run$'
+stderr '\(exit 2\)$'
+
+# a report that names no file that claims anything proves nothing
+rm .machinery/receipts
+exec machinery run --adapter junit-xml -- sh copy-report.sh elsewhere.xml
+stderr '^machinery run: adapter: receipts written: 0 pass, 0 fail, 0 skip$'
+stderr '^machinery run: adapter: claimed, not run: 1 id\(s\)$'
+
+# every report of the directory is read, in the order of their names, and a file that is not named
+# .xml is not a report
+rm .machinery/receipts
+exec machinery run --adapter junit-xml -- sh two-reports.sh
+stderr '^machinery run: adapter junit-xml: 2 report\(s\), 3 test case\(s\), 3 of them in files under trace\.tests$'
+stderr '^machinery run: adapter: receipts written: 1 pass, 0 fail, 0 skip$'
+exec sh -c 'grep -h "\"type\":\"receipt\"" .machinery/receipts/*.jsonl'
+stdout '"observed":"junit-xml: all 3 test case\(s\) of the file passed"'
+
+# a file that is not well-formed XML, or not a report, leaves the run incomplete: no receipt and no
+# end line
+rm .machinery/receipts
+exec mrun 1 run --adapter junit-xml -- sh copy-report.sh broken.xml
+stderr '^machinery: run: report report\.xml: XML syntax error on line [0-9]+: unexpected EOF; the run is left incomplete: fix what writes the report, delete \.machinery/receipts/[0-9TZ.]+-[0-9a-f]{7}\.jsonl and run again$'
+! stderr 'adapter junit-xml'
+exec sh -c 'cat .machinery/receipts/*.jsonl'
+! stdout '"type":"end"'
+! stdout '"type":"receipt"'
+exec mrun 1 verify
+stdout '^  ERROR  incomplete run: \.machinery/receipts/'
+rm .machinery/receipts
+exec mrun 1 run --adapter junit-xml -- sh copy-report.sh wrong-root.xml
+stderr '^machinery: run: report report\.xml: the root element is html, not testsuites or testsuite; the run is left incomplete: '
+rm .machinery/receipts
+exec mrun 1 run --adapter junit-xml -- sh copy-report.sh empty.xml
+stderr '^machinery: run: report report\.xml: the file is empty; the run is left incomplete: '
+# the exit of the command is kept
+rm .machinery/receipts
+exec mrun 4 run --adapter junit-xml -- sh -c 'sh copy-report.sh broken.xml; exit 4'
+stderr 'the run is left incomplete: '
+-- two-reports.sh --
+#!/bin/sh
+set -eu
+cp reports/pass.xml "$MACHINERY_JUNIT_XML/1-first.xml"
+cp reports/two.xml "$MACHINERY_JUNIT_XML/2-second.xml"
+cp reports/broken.xml "$MACHINERY_JUNIT_XML/3-notes.txt"
+-- reports/fail.xml --
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="pytest">
+    <testcase classname="e2e.orders_test" name="test_places_an_order" file="e2e/orders_test.py"/>
+    <testcase classname="e2e.orders_test" name="test_pays_an_order" file="e2e/orders_test.py">
+      <failure message="assert False"/>
+    </testcase>
+  </testsuite>
+</testsuites>
+-- reports/error.xml --
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="pytest">
+    <testcase classname="e2e.orders_test" name="test_places_an_order" file="e2e/orders_test.py"/>
+    <testcase classname="e2e.orders_test" name="test_pays_an_order" file="e2e/orders_test.py">
+      <error message="boom"/>
+    </testcase>
+  </testsuite>
+</testsuites>
+-- reports/skip.xml --
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="pytest">
+    <testcase classname="e2e.orders_test" name="test_places_an_order" file="e2e/orders_test.py"/>
+    <testcase classname="e2e.orders_test" name="test_pays_an_order" file="e2e/orders_test.py">
+      <skipped message="not today"/>
+    </testcase>
+  </testsuite>
+</testsuites>
+-- reports/flaky.xml --
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="pytest">
+    <testcase classname="e2e.orders_test" name="test_places_an_order" file="e2e/orders_test.py"/>
+    <testcase classname="e2e.orders_test" name="test_pays_an_order" file="e2e/orders_test.py">
+      <flakyFailure message="first try"/>
+    </testcase>
+  </testsuite>
+</testsuites>
+-- reports/stray.xml --
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="pytest">
+    <testcase classname="e2e.orders_test" name="test_places_an_order" file="e2e/orders_test.py"/>
+    <testcase classname="other.module" name="test_elsewhere">
+      <failure message="assert False"/>
+    </testcase>
+  </testsuite>
+</testsuites>
+-- reports/suite-error.xml --
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="pytest">
+    <error message="collection failed"/>
+    <testcase classname="e2e.orders_test" name="test_places_an_order" file="e2e/orders_test.py"/>
+    <testcase classname="e2e.orders_test" name="test_pays_an_order" file="e2e/orders_test.py"/>
+  </testsuite>
+</testsuites>
+-- reports/elsewhere.xml --
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="pytest">
+    <testcase classname="other.module" name="test_elsewhere" file="other/elsewhere_test.py"/>
+  </testsuite>
+</testsuites>
+-- reports/two.xml --
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="pytest">
+    <testcase classname="e2e.orders_test" name="test_places_an_order" file="e2e/orders_test.py"/>
+  </testsuite>
+</testsuites>
+-- reports/broken.xml --
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="pytest">
+    <testcase classname="e2e.orders_test" name="test_places_an_order" file="e2e/orders_test.py"/>
+-- reports/wrong-root.xml --
+<html><body>not a report</body></html>
+-- reports/empty.xml --

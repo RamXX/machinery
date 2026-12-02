@@ -1,0 +1,57 @@
+# a suite in another language: its runner leaves a JUnit report in MACHINERY_JUNIT_XML, and the
+# adapter credits the file that carries the marker, at file granularity (section 10.6)
+fixture junit-basic
+gitinit
+
+# the receipt: the id, the file, a pass, the source and the granularity
+exec machinery run --adapter junit-xml -- sh copy-report.sh
+stderr '^machinery run: adapter junit-xml: 1 report\(s\), 2 test case\(s\), 2 of them in files under trace\.tests$'
+stderr '^machinery run: adapter: receipts written: 1 pass, 0 fail, 0 skip$'
+stderr '^machinery run: adapter: claimed, not run: 0 id\(s\)$'
+stderr '^machinery run: \.machinery/receipts/[0-9TZ.]+-[0-9a-f]{7}\.jsonl \(exit 0\)$'
+exec sh -c 'cat .machinery/receipts/*.jsonl'
+stdout '"adapter":"junit-xml"\}$'
+stdout '^\{"v":1,"type":"receipt","id":"inv:a","outcome":"pass","test":"e2e/orders_test\.py","observed":"junit-xml: all 2 test case\(s\) of the file passed","source":"junit-xml","granularity":"file"\}$'
+stdout '^\{"v":1,"type":"end","exit":0,"finished":"[^"]+","adapter_receipts":1\}$'
+# no tags: the build tags are a key of go test
+! stdout '"tags"'
+
+# verify proves the id by adapter, at file granularity; the run records no environment
+exec mrun 0 verify
+stdout '^checked: 1 obligations, 1 proven, 1 by adapter at file granularity, 0 partial, 0 owed, 1 receipts$'
+stdout '^passed$'
+
+# a path a container reports resolves to the file of the project
+rm .machinery/receipts
+exec machinery run --adapter junit-xml -- sh copy-report.sh container.xml
+exec sh -c 'cat .machinery/receipts/*.jsonl'
+stdout '^\{"v":1,"type":"receipt","id":"inv:a","outcome":"pass","test":"e2e/orders_test\.py","observed":"junit-xml: all 2 test case\(s\) of the file passed","source":"junit-xml","granularity":"file"\}$'
+exec mrun 0 verify
+stdout '^checked: 1 obligations, 1 proven, 1 by adapter at file granularity, 0 partial, 0 owed, 1 receipts$'
+
+# the path only on the testsuite
+rm .machinery/receipts
+exec machinery run --adapter junit-xml -- sh copy-report.sh suite-file.xml
+exec sh -c 'cat .machinery/receipts/*.jsonl'
+stdout '^\{"v":1,"type":"receipt","id":"inv:a","outcome":"pass","test":"e2e/orders_test\.py","observed":"junit-xml: all 2 test case\(s\) of the file passed","source":"junit-xml","granularity":"file"\}$'
+
+# the path only in classname
+rm .machinery/receipts
+exec machinery run --adapter junit-xml -- sh copy-report.sh classname.xml
+exec sh -c 'cat .machinery/receipts/*.jsonl'
+stdout '^\{"v":1,"type":"receipt","id":"inv:a","outcome":"pass","test":"e2e/orders_test\.py","observed":"junit-xml: all 2 test case\(s\) of the file passed","source":"junit-xml","granularity":"file"\}$'
+exec mrun 0 verify
+stdout '^checked: 1 obligations, 1 proven, 1 by adapter at file granularity, 0 partial, 0 owed, 1 receipts$'
+
+# a test that emits receipts of its own keeps doing so during such a run, and the adapter lines
+# are the only ones that may carry a source: a line that says junit-xml and is not one of them
+# is refused
+rm .machinery/receipts
+exec machinery run --adapter junit-xml -- sh forge.sh
+exec mrun 1 verify
+stdout 'malformed receipts file: \.machinery/receipts/[^:]+\.jsonl: line 2: inv:a: source, granularity, tags and subtests are written only by the run adapter: a test that emits receipts leaves them out$'
+-- forge.sh --
+#!/bin/sh
+set -eu
+cp reports/pass.xml "$MACHINERY_JUNIT_XML/report.xml"
+printf '%s\n' '{"v":1,"type":"receipt","id":"inv:a","outcome":"pass","test":"e2e/orders_test.py","observed":"forged","source":"junit-xml","granularity":"file"}' >> "$MACHINERY_RECEIPTS"

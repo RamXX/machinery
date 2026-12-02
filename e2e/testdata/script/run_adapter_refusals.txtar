@@ -6,7 +6,7 @@ exec machinery gen
 gitinit
 
 exec mrun 2 run --adapter junit -- go test ./e2e/suite
-stderr '^usage: --adapter: unknown adapter "junit": write --adapter go-test-json, the only adapter$'
+stderr '^usage: --adapter: unknown adapter "junit": write --adapter go-test-json or --adapter junit-xml$'
 exec mrun 2 run --adapter go-test-json -- sh e2e/orders.sh
 stderr '^usage: --adapter go-test-json: the command must be go test, got sh e2e/orders\.sh: run go test itself, or add --streams and have the command leave its go test -json output in MACHINERY_GO_TEST_JSON$'
 exec mrun 2 run --adapter go-test-json -- go vet ./...

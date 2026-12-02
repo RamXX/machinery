@@ -1,0 +1,39 @@
+# which claims the adapter reads: the files that are not Go files, under trace.tests and the end-to-end
+# roots. A Go test file is judged by go-test-json, and a file that uses a test double claims nothing
+# (section 10.6)
+fixture junit-basic
+cp legacy_test.go e2e/legacy_test.go
+cp mocked_test.py e2e/mocked_test.py
+gitinit
+
+exec machinery run --adapter junit-xml -- sh copy-report.sh both.xml
+stderr '^machinery run: adapter junit-xml: 1 report\(s\), 4 test case\(s\), 4 of them in files under trace\.tests$'
+stderr '^machinery run: adapter: receipts written: 1 pass, 0 fail, 0 skip$'
+stderr -count=1 '^machinery run: adapter: e2e/mocked_test\.py: no receipts written; the file uses a test double \(docs/formats\.md section 9\.4\)$'
+! stderr 'legacy_test'
+exec sh -c 'grep -h "\"type\":\"receipt\"" .machinery/receipts/*.jsonl'
+stdout -count=1 '^\{"v":1,"type":"receipt","id":"inv:a","outcome":"pass","test":"e2e/orders_test\.py","observed":"junit-xml: all 2 test case\(s\) of the file passed","source":"junit-xml","granularity":"file"\}$'
+-- legacy_test.go --
+package e2e
+
+// machinery:verifies inv:a
+import "testing"
+
+func TestLegacy(t *testing.T) {}
+-- mocked_test.py --
+# machinery:verifies inv:a
+from unittest.mock import MagicMock
+
+
+def test_mocked():
+    assert MagicMock()
+-- reports/both.xml --
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="all">
+    <testcase classname="e2e.orders_test" name="test_places_an_order" file="e2e/orders_test.py"/>
+    <testcase classname="e2e.orders_test" name="test_pays_an_order" file="e2e/orders_test.py"/>
+    <testcase classname="e2e.mocked_test" name="test_mocked" file="e2e/mocked_test.py"/>
+    <testcase classname="e2e" name="TestLegacy" file="e2e/legacy_test.go"/>
+  </testsuite>
+</testsuites>

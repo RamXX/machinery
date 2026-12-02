@@ -1,0 +1,32 @@
+# what the junit-xml adapter refuses before it runs anything: no file is written (section 10.6)
+fixture junit-basic
+gitinit
+
+exec mrun 2 run --adapter nope -- sh copy-report.sh
+stderr '^usage: --adapter: unknown adapter "nope": write --adapter go-test-json or --adapter junit-xml$'
+! exists .machinery/receipts
+
+# there is no direct mode and no streams directory to choose: the command is any command and the
+# reports are always read from MACHINERY_JUNIT_XML
+exec mrun 2 run --adapter junit-xml --streams -- sh copy-report.sh
+stderr '^usage: --streams is read only with --adapter go-test-json: --adapter junit-xml always reads MACHINERY_JUNIT_XML; leave --streams out$'
+exec mrun 2 run --adapter junit-xml --keep-streams .machinery/kept -- sh copy-report.sh
+stderr '^usage: --keep-streams is read only with --adapter go-test-json: --adapter junit-xml does not keep its reports; leave --keep-streams out$'
+! exists .machinery/receipts
+! exists .machinery/kept
+
+# no command
+exec mrun 2 run --adapter junit-xml
+stderr '^usage: machinery run '
+stderr 'machinery run --adapter junit-xml \[--allow-no-streams\] \[--stack <description>\] -- <command> \[args\.\.\.\]'
+
+# the adapter joins the run to the claims of the test files: without trace.tests there are none
+cp no-trace.yaml machinery.yaml
+exec mrun 2 run --adapter junit-xml -- sh copy-report.sh
+stderr '^usage: --adapter junit-xml: trace\.tests is not set: the adapter joins the run to the claims of the test files; list them in machinery\.yaml$'
+! exists .machinery/receipts
+-- no-trace.yaml --
+version: 2
+design:
+  models:
+    - design/model/orders.modelith.yaml

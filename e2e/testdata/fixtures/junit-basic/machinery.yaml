@@ -1,0 +1,8 @@
+version: 2
+design:
+  models:
+    - design/model/orders.modelith.yaml
+trace:
+  tests: ["e2e/**"]
+tests:
+  e2e: ["e2e/**"]

@@ -219,3 +219,22 @@ The end-to-end tests a team points at the design once it models the shipment. Co
 
 Counts the scripts rely on: 8 claimed ids (4 `tc`, 2 `sc`, 2 `inv`), 2 test functions; the
 adapter writes 4 passes and cannot prove `tc:SHIP-58b48e`, which needs effects.
+
+## `junit-basic`
+
+A project whose end-to-end suite is not Go, for the `junit-xml` adapter (section 10.6). One model
+with one invariant, `inv:a`, no machine and no scenario, so `inv:a` is the only obligation and a
+script that proves it gets a passing `verify`. The invariant id is shorter than modelith's pattern
+allows: scripts never lint or generate this design. `machinery.yaml` sets `trace.tests` and the
+end-to-end root to `e2e/**`.
+
+- `e2e/orders_test.py`: two test functions, claims `inv:a` above the first.
+- `copy-report.sh [<name>]`: the command under test. It stands in for a runner: it copies
+  `reports/<name>` (default `pass.xml`) to `$MACHINERY_JUNIT_XML/report.xml`.
+- `reports/pass.xml`, `container.xml`, `suite-file.xml`, `classname.xml`: the same two passing
+  test cases of `e2e/orders_test.py`, naming the file in the `file` attribute of the test case, as
+  `/work/e2e/orders_test.py`, in the `file` attribute of the `testsuite` only, and in `classname`
+  only.
+
+Scripts that need a machine, a failing report or another claiming file bring them in their own
+archive.

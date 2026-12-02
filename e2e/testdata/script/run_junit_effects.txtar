@@ -1,0 +1,56 @@
+# a tc id needs a receipt whose effects the test observed: a verdict of a JUnit report carries none,
+# so a claim of one writes nothing and the summary counts it (section 10.6)
+fixture junit-basic
+mkdir design/machines
+cp order.machine.json design/machines/Order.machine.json
+cp with-machine.yaml machinery.yaml
+cp orders_test_tc.py e2e/orders_test.py
+gitinit
+
+exec machinery run --adapter junit-xml -- sh copy-report.sh
+stderr '^machinery run: adapter: receipts written: 1 pass, 0 fail, 0 skip$'
+stderr '^machinery run: adapter: needs a receipt with effects: 1 tc id\(s\)$'
+! stderr 'needs a receipt with a replay'
+# the id of the file that is not a tc one is still credited, and nothing is written for the tc id
+exec sh -c 'grep -c "\"type\":\"receipt\"" .machinery/receipts/*.jsonl'
+stdout '^1$'
+exec sh -c 'grep -h "\"type\":\"receipt\"" .machinery/receipts/*.jsonl'
+stdout '"id":"inv:a"'
+! stdout 'tc:'
+exec mrun 1 verify
+stdout '^checked: 3 obligations, 1 proven, 1 by adapter at file granularity, 0 partial, 0 owed, 1 receipts$'
+stdout '^  ERROR  unproven: tc:ORDE-70d94f$'
+-- order.machine.json --
+{
+  "id": "order",
+  "initial": "Pending",
+  "states": {
+    "Pending": {
+      "on": {
+        "pay": { "target": "Paid", "actions": "recordPayment" }
+      }
+    },
+    "Paid": {
+      "_ignores": { "pay": "already paid" }
+    }
+  }
+}
+-- with-machine.yaml --
+version: 2
+design:
+  models:
+    - design/model/orders.modelith.yaml
+  machines: design/machines
+trace:
+  tests: ["e2e/**"]
+tests:
+  e2e: ["e2e/**"]
+-- orders_test_tc.py --
+# machinery:verifies inv:a
+# machinery:verifies tc:ORDE-70d94f
+def test_places_an_order():
+    assert True
+
+
+def test_pays_an_order():
+    assert True
