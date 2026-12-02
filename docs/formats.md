@@ -557,7 +557,7 @@ excused:                        # the entries, exactly as in evidence.adapter.ex
 | `machinery trace` | Stage `trace` (section 8). `--non-action-serves` lists the ids that serves tags name and that are not actions, and runs no check. |
 | `machinery check` | Every stage of `lint`, then `gen-drift`, `formal`, `checkers`, `arch`, `tests`, `trace`, `contract`, `intake`. With `--base <git-ref>` also stage `ratchet` (section 11.3), and with `--story <id>` as well stage `scope` (section 15.11). `--no-backlog` (section 15.1). Records the commit it ran at and its verdict (section 14). |
 | `machinery checks` | Prints the declaration of applicable checks (section 3.4). A report, never a gate. |
-| `machinery run -- <command...>` | Runs a test command and records a receipts file (section 10). `--adapter go-test-json -- go test ...` also writes the receipts of an existing Go suite from its event stream, and with `--streams -- <command>` from the streams a wrapper leaves, with `--allow-no-streams` and `--keep-streams <dir>` (section 10.3). |
+| `machinery run -- <command...>` | Runs a test command and records a receipts file (section 10). `--adapter go-test-json -- go test ...` also writes the receipts of an existing Go suite from its event stream, and with `--streams -- <command>` from the streams a wrapper leaves, with `--allow-no-streams` and `--keep-streams <dir>` (section 10.3). `--adapter junit-xml -- <command>` writes the receipts of a suite in any language from the JUnit XML reports the command leaves in `MACHINERY_JUNIT_XML`, with `--allow-no-streams` (section 10.6). |
 | `machinery verify` | Stage `verify` (section 12). `--allow-dirty`, `--affected --base <ref>`, `--story <id>`, `--partly`, `--inconsistent`. |
 | `machinery affected --base <ref>` | Prints the obligation ids a change touches (section 12.1). |
 | `machinery landing --base <ref>` | The end gate: `check`, the full suite through `run`, `verify` (section 12.2). A failed landing marks the integration branch red. `--repair`; `--clear-red --reason <text>`. |
@@ -2238,7 +2238,8 @@ machinery run [--stack "<description>"] -- <command> [args...]
 ```
 
 With `--adapter go-test-json` before the `--`, machinery also reads the event stream of an
-existing Go suite and writes receipts itself (section 10.3). Everything in this section holds
+existing Go suite and writes receipts itself (section 10.3), and with `--adapter junit-xml` it reads the
+JUnit XML reports a suite in any language leaves (section 10.6). Everything in this section holds
 for such a run too.
 
 `machinery run`:
@@ -2267,7 +2268,8 @@ for such a run too.
 
 The command runs in the project root. The variables machinery sets for a run
 (`MACHINERY_RECEIPTS`, `MACHINERY_COMMIT`, `MACHINERY_ONLY`, `MACHINERY_TABLES_DIR`,
-`MACHINERY_PROBE_CASE`, `MACHINERY_GO_TEST_JSON`) are never inherited from the caller.
+`MACHINERY_PROBE_CASE`, `MACHINERY_GO_TEST_JSON`, `MACHINERY_JUNIT_XML`) are never inherited from the
+caller.
 
 The file is JSON Lines. Three line types:
 
@@ -2323,7 +2325,7 @@ A test emits one `receipt` line per obligation it checked, by appending to the f
 - `replay`: for `cx` ids only, what the real system did when the counterexample was replayed:
   `reproduced` or `refuted` (section 16.10).
 - `source`, `granularity`, `tags`, `subtests`: only on a receipt a run adapter wrote (section
-  10.3). A receipt a test writes with any of them is refused (section 12).
+  10.3 and 10.6). A receipt a test writes with any of them is refused (section 12).
 
 A test writes each line with a single append so that parallel tests do not interleave. When
 `MACHINERY_RECEIPTS` is not set, the test emits nothing and still runs. When `MACHINERY_ONLY` is
@@ -2817,7 +2819,7 @@ what to do:
 
 | Message | When |
 |---|---|
-| `--adapter: unknown adapter "<name>": write --adapter go-test-json, the only adapter` | Another name. |
+| `--adapter: unknown adapter "<name>": write --adapter go-test-json or --adapter junit-xml` | Another name. |
 | `--adapter go-test-json: the command must be go test, got <first two words>: run go test itself, or add --streams and have the command leave its go test -json output in MACHINERY_GO_TEST_JSON` | The command is not `go test`: a wrapper cannot be given `-json` and its output is not known to be the event stream. |
 | `--adapter go-test-json: <path>: a go inside the project is not accepted by the adapter in direct mode; run the command through --streams` | The `go` of the command is a file inside the project. |
 | `--adapter go-test-json: -count=<value> is refused: write -count=1` | A count other than 1 on the command line; the flag is printed as it was written (`-test.count=<value>`). |
@@ -3801,6 +3803,119 @@ report while its run is kept. It does not defend against:
 - chance: a test that fails one run in three passes three runs in a row about three times in ten.
   `evidence.settle` is a count, not a statistic.
 
+### 10.6 Evidence from a suite in any language: the adapter `junit-xml`
+
+A project whose end-to-end suite is not Go, or runs somewhere machinery cannot read its output,
+can have its passing test files credited without changing a test, when its runner writes JUnit XML:
+
+```
+machinery run --adapter junit-xml [--allow-no-streams] [--stack "<description>"] -- <command> [args...]
+```
+
+The run is a run of section 10 in every respect: the same file, the same header and end line (the
+header names `"adapter":"junit-xml"` and records no environment), the same ledger entry (section
+10.2), the same environment for the command, the same platform (section 10), the same exit
+code. The adapter is read exactly as section 10.3 reads `go-test-json`, and what that section says
+of what adapter evidence is, of what it defends against and of what it does not, holds here: a
+receipt of this adapter says that a test file with a marker for the id passed in this run, not that
+it checked the id. The policy `evidence.adapter` (sections 2 and 10.3), the rule of every
+claimant, `evidence.adapter.excused` and `evidence.settle` (section 10.5) apply to its receipts
+unchanged.
+
+**The command is any command.** There is no direct mode: machinery cannot add flags to an unknown
+runner, so the command, usually a script or a make target, has the runner write its reports where
+machinery says. machinery creates a new empty directory where the system keeps temporary files
+(under `TMPDIR` when it is set), exports its absolute path as `MACHINERY_JUNIT_XML` (never inherited
+from the caller, section 10), runs the command with its standard output untouched, and when it has
+exited reads every regular file directly in that directory whose name ends in `.xml`, in the order
+of their names, each as one JUnit report. Nothing else in the directory is read. The directory is
+removed after reading. Named limit: a command that copies an old report into the directory is trusted,
+as a wrapper is trusted with `--streams` (section 10.3); the directory itself always starts empty.
+
+**How a test claims.** As in section 10.3: a `machinery:verifies` tag, or a marker of
+`trace.markers` (section 8.1), in a file under `trace.tests` and under the end-to-end roots
+(section 9.4). The claimant is the file. A file whose name ends in `.go` is not read by this
+adapter and its claims write nothing: a Go test file is judged by `--adapter go-test-json`.
+
+**Which file a test case belongs to.** The first of these that names a file under `trace.tests`:
+the `file` attribute of the `testcase`, the `file` attribute of its enclosing `testsuite` (the
+innermost first), its `classname` attribute, the `name` attribute of its enclosing `testsuite` (the
+innermost first). A value names a file when it is the project-relative path of the file or ends
+with `/` and that path (a path a container reports, `/work/e2e/orders_test.py`, needs no
+configuration), after `.` and `..` elements are resolved; the longest path wins. A test case that
+names no file is counted and belongs to none. The adapter does not attribute a test case to a
+function: every receipt has `granularity: file`.
+
+**Which verdict.** A test case has not passed when it holds a `failure`, `error`, `skipped`,
+`flakyFailure`, `flakyError`, `rerunFailure` or `rerunError` element, or when its `testsuite` has a
+`failure` or `error` element of its own (the same for every `testsuite` it is in). A file passes
+when at least one test case belongs to it and every one of them has passed. In this version a
+file that does not pass gets no receipt, neither `fail` nor `skip`, and the summary names it, and
+no file passes in a run (below) when:
+
+- the command exited with anything but 0;
+- a test case that has not passed names no file under `trace.tests`: it may belong to any file,
+  and the summary counts it.
+
+**The receipt.** One for every id of kind `inv`, `sc`, `fm` or `ck` claimed in a file that passes,
+written sorted by id and then file, with the end line (which carries `adapter_receipts`, section
+10.3) in one append after the command has exited:
+
+```json
+{"v":1,"type":"receipt","id":"inv:a","outcome":"pass","test":"e2e/orders_test.py","observed":"junit-xml: all 2 test case(s) of the file passed","source":"junit-xml","granularity":"file"}
+```
+
+`source` is `junit-xml` and `granularity` is `file`; the line has no `tags` and no `subtests`, which
+are the keys of Go builds. `verify` reads it as an adapter pass at file granularity (section 12), so
+it never satisfies an id of a critical or vital area, nor an id that `evidence.adapter.min_granularity`
+asks function granularity for, and counts apart as `by adapter at file granularity`. A `tc` id needs
+a receipt whose `effects` the test observed and a `cx` id one with a replay (section 10.3): a claim
+of either in a file writes nothing and is counted in the summary. A file with a `test-double`
+finding (section 9.4) gets no receipt either.
+
+**A report that is not XML.** A file of the directory that is not well-formed XML, or whose root
+element is neither `testsuites` nor `testsuite`, leaves the run incomplete: machinery writes no
+receipt and no end line, prints
+`machinery: run: report <file>: <what is wrong>; the run is left incomplete: fix what writes the report, delete <receipts> and run again`,
+`<receipts>` the receipts file by its project-relative path, and exits with the command's exit
+code, or 1 when that was 0. `verify` reports the file as an incomplete run (section 12).
+
+**No report at all.** The command wrote no `.xml` file: no pass is possible. machinery leaves no
+receipts file and no ledger entry, prints
+`machinery: run: --adapter junit-xml: no report in MACHINERY_JUNIT_XML: have the runner write its JUnit XML there, or pass --allow-no-streams`
+and exits with the command's exit code, or 1 when that was 0. With `--allow-no-streams`, for a
+command that may run nothing, the run is complete, its end line records the exit of the command and
+has no adapter receipt, the summary begins with
+`adapter junit-xml: no report in MACHINERY_JUNIT_XML: the command ran nothing the adapter can read, and nothing is proven`,
+and machinery exits with the command's exit code.
+
+**Refusals**, each `usage: <message>` with exit 2, before anything runs and with no file written:
+
+| Message | When |
+|---|---|
+| `--adapter junit-xml: trace.tests is not set: the adapter joins the run to the claims of the test files; list them in machinery.yaml` | No `trace.tests`. |
+| `--streams is read only with --adapter go-test-json: --adapter junit-xml always reads MACHINERY_JUNIT_XML; leave --streams out` | `--streams` with `--adapter junit-xml`. |
+| `--keep-streams is read only with --adapter go-test-json: --adapter junit-xml does not keep its reports; leave --keep-streams out` | `--keep-streams` with `--adapter junit-xml`. |
+
+**The summary.** After the command has exited, on standard error, before the last line of section
+10, each line after `machinery run: `:
+
+```
+adapter junit-xml: <n> report(s), <n> test case(s), <n> of them in files under trace.tests
+adapter: receipts written: <n> pass, 0 fail, 0 skip
+adapter: claimed, not run: <n> id(s)
+adapter: the command exited <n>: no pass is written from this run
+adapter: <n> test case(s) did not pass and name no file under trace.tests: no pass is written from this run
+adapter: <file>: no pass written: <n> of its <m> test case(s) did not pass
+adapter: needs a receipt with effects: <n> tc id(s)
+adapter: needs a receipt with a replay: <n> cx id(s)
+adapter: <file>: no receipts written; the file uses a test double (docs/formats.md section 9.4)
+```
+
+The first three lines always print; the others only when they count or name something, in this
+order, the named files sorted. `claimed, not run` counts the ids claimed in a file under
+`trace.tests` that no test case of any report belongs to.
+
 ## 11. The owed list
 
 ### 11.1 `owed.yaml`
@@ -4054,12 +4169,13 @@ Findings:
   the full text). None of those receipts are used.
 - `ERROR  malformed receipts file: <file>: line <n>: <what>`; a receipt without `id` or without
   `test` is one (`<id>: receipt without test: name the test file in test`), and so is a receipt
-  whose `source` is not `adapter` (`<id>: source must be adapter or absent, got "<value>"`),
-  whose `source` is `adapter` and whose `granularity` is neither `function` nor `file`
+  whose `source` is neither `adapter` nor `junit-xml` (`<id>: source must be adapter, junit-xml or absent, got "<value>"`),
+  whose `source` is `adapter` or `junit-xml` and whose `granularity` is neither `function` nor `file`
   (`<id>: granularity must be function or file, got "<value>"`), that has a `granularity` and
   no `source` (`<id>: granularity without source: adapter`), or that has `source`, `granularity`,
-  `tags` or `subtests` and is not one of the lines the adapter wrote before the end line of an
-  adapter run (section 10.3:
+  `tags` or `subtests` and is not one of the lines the adapter wrote before the end line of a
+  run whose header names that adapter, `source` `adapter` for `go-test-json` and `junit-xml` for
+  `junit-xml` (sections 10.3 and 10.6:
   `<id>: source, granularity, tags and subtests are written only by the run adapter: a test that emits receipts leaves them out`).
   Such a line is not read. A file whose first
   line is not a run header is not a receipts file and is ignored.
