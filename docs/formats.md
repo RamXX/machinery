@@ -3846,39 +3846,56 @@ configuration), after `.` and `..` elements are resolved; the longest path wins.
 names no file is counted and belongs to none. The adapter does not attribute a test case to a
 function: every receipt has `granularity: file`.
 
-**Which verdict.** A test case has not passed when it holds a `failure`, `error`, `skipped`,
-`flakyFailure`, `flakyError`, `rerunFailure` or `rerunError` element, or when its `testsuite` has a
-`failure` or `error` element of its own (the same for every `testsuite` it is in). A file passes
-when at least one test case belongs to it and every one of them has passed. In this version a
-file that does not pass gets no receipt, neither `fail` nor `skip`, and the summary names it, and
-no file passes in a run (below) when:
+**Which verdict.** A file has one verdict, the worst of its test cases, and it has one only when
+the report holds a test case that belongs to it, or a testsuite with an error that names it (below):
+
+- `fail` when a test case of it holds a `failure`, `error`, `flakyFailure`, `flakyError`,
+  `rerunFailure` or `rerunError` element (a test that failed once and passed on a rerun failed: the
+  adapter does not trust a retry), or when a `testsuite` it is in has a `failure` or `error`
+  element of its own (the same for every `testsuite` it is in). A `testsuite` that has such an
+  element and whose `file` attribute, or else its `name`, names a file under `trace.tests` fails that
+  file, whether or not a test case of it is in the report;
+- `skip` when none failed and a test case of it holds a `skipped` element;
+- `pass` when at least one test case belongs to it and none failed or skipped.
+
+A test case listed twice is two test cases: a pass and a fail make the file fail. A `fail` or a
+`skip` is written whatever the exit of the command was and whatever else the run holds. No file
+passes in a run, and no `pass` is written, when:
 
 - the command exited with anything but 0;
-- a test case that has not passed names no file under `trace.tests`: it may belong to any file,
-  and the summary counts it.
+- a test case that failed or skipped names no file under `trace.tests`: it may belong to any file,
+  and the summary names it. The same holds for a `testsuite` with a `failure` or an `error` of its
+  own that holds no test case and names no file.
 
-**The receipt.** One for every id of kind `inv`, `sc`, `fm` or `ck` claimed in a file that passes,
-written sorted by id and then file, with the end line (which carries `adapter_receipts`, section
-10.3) in one append after the command has exited:
+**The receipt.** One for every id of kind `inv`, `sc`, `fm` or `ck` claimed in a file that has a
+verdict, written sorted by id and then file, with the end line (which carries `adapter_receipts`,
+section 10.3) in one append after the command has exited. `outcome` is the verdict, `pass`, `fail` or `skip`:
 
 ```json
 {"v":1,"type":"receipt","id":"inv:a","outcome":"pass","test":"e2e/orders_test.py","observed":"junit-xml: all 2 test case(s) of the file passed","source":"junit-xml","granularity":"file"}
+{"v":1,"type":"receipt","id":"inv:a","outcome":"fail","test":"e2e/orders_test.py","observed":"junit-xml: 1 of 2 test case(s) of the file failed","source":"junit-xml","granularity":"file"}
+{"v":1,"type":"receipt","id":"inv:a","outcome":"skip","test":"e2e/orders_test.py","observed":"junit-xml: 1 of 2 test case(s) of the file skipped","source":"junit-xml","granularity":"file"}
 ```
 
-`source` is `junit-xml` and `granularity` is `file`; the line has no `tags` and no `subtests`, which
-are the keys of Go builds. `verify` reads it as an adapter pass at file granularity (section 12), so
-it never satisfies an id of a critical or vital area, nor an id that `evidence.adapter.min_granularity`
-asks function granularity for, and counts apart as `by adapter at file granularity`. A `tc` id needs
-a receipt whose `effects` the test observed and a `cx` id one with a replay (section 10.3): a claim
-of either in a file writes nothing and is counted in the summary. A file with a `test-double`
-finding (section 9.4) gets no receipt either.
+`observed` of a fail caused only by a `testsuite` that holds no test case of the file is
+`junit-xml: a testsuite that names the file has an error`. `source` is `junit-xml` and `granularity` is `file`; the line
+has no `tags` and no `subtests`, which are the keys of Go builds. `verify` reads it as an adapter
+receipt at file granularity (section 12): a pass never satisfies an id of a critical or vital area, nor
+an id that `evidence.adapter.min_granularity` asks function granularity for, and counts apart as
+`by adapter at file granularity`; a `fail` fails the id as any fail does (section 10.4), and a `skip`
+proves nothing. A `tc` id needs a receipt whose `effects` the test observed and a `cx` id one with a
+replay (section 10.3): a claim of either in a file writes nothing and is counted in the summary. A
+file with a `test-double` finding (section 9.4) gets no receipt either.
 
-**A report that is not XML.** A file of the directory that is not well-formed XML, or whose root
-element is neither `testsuites` nor `testsuite`, leaves the run incomplete: machinery writes no
-receipt and no end line, prints
+**A report that is not XML.** A file of the directory that is not a complete XML document (cut, or not
+well-formed), or whose root element is neither `testsuites` nor `testsuite`, or that is empty,
+leaves the run incomplete: machinery writes no receipt and no end line, prints
 `machinery: run: report <file>: <what is wrong>; the run is left incomplete: fix what writes the report, delete <receipts> and run again`,
-`<receipts>` the receipts file by its project-relative path, and exits with the command's exit
-code, or 1 when that was 0. `verify` reports the file as an incomplete run (section 12).
+`<file>` the name of the file in the report directory (never an absolute path), `<what is wrong>`
+`not a complete JUnit XML document` for XML that is cut or not well-formed, `the file is empty`, or
+`the root element is <name>, not testsuites or testsuite`; `<receipts>` is the receipts file by its
+project-relative path. It exits with the command's exit code, or 1 when that was 0. `verify` reports
+the file as an incomplete run (section 12).
 
 **No report at all.** The command wrote no `.xml` file: no pass is possible. machinery leaves no
 receipts file and no ledger entry, prints
@@ -3902,19 +3919,25 @@ and machinery exits with the command's exit code.
 
 ```
 adapter junit-xml: <n> report(s), <n> test case(s), <n> of them in files under trace.tests
-adapter: receipts written: <n> pass, 0 fail, 0 skip
+adapter: receipts written: <n> pass, <n> fail, <n> skip
 adapter: claimed, not run: <n> id(s)
-adapter: the command exited <n>: no pass is written from this run
-adapter: <n> test case(s) did not pass and name no file under trace.tests: no pass is written from this run
-adapter: <file>: no pass written: <n> of its <m> test case(s) did not pass
+adapter: the command exited <n>: no pass of this run counts
+adapter: <test case or testsuite> did not pass and names no file under trace.tests: no pass of this run counts
+adapter: and <n> more that did not pass and name no file under trace.tests: no pass of this run counts
+adapter: <file>: fail: <n> of its <m> test case(s) failed
+adapter: <file>: fail: a testsuite that names the file has an error
+adapter: <file>: skip: <n> of its <m> test case(s) skipped
 adapter: needs a receipt with effects: <n> tc id(s)
 adapter: needs a receipt with a replay: <n> cx id(s)
 adapter: <file>: no receipts written; the file uses a test double (docs/formats.md section 9.4)
 ```
 
 The first three lines always print; the others only when they count or name something, in this
-order, the named files sorted. `claimed, not run` counts the ids claimed in a file under
-`trace.tests` that no test case of any report belongs to.
+order, the named files sorted. A test case that did not pass is named `test case <classname>::<name>`
+(`test case <name>` without a `classname`), a testsuite `testsuite <name>`; they print sorted, each
+once, the first 10 by name and then the `and <n> more` line. The `fail` and `skip` lines name the files
+that claim an id and did not pass. `claimed, not run` counts the ids claimed in a file under
+`trace.tests` with no verdict: no test case of any report belongs to any file that claims them.
 
 ## 11. The owed list
 
