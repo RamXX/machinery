@@ -247,6 +247,12 @@ end-to-end root to `e2e/**`.
 - `variants/`: `two-invariants.modelith.yaml` (`inv:a` and `inv:b`, copy it over
   `design/model/orders.modelith.yaml`), `orders_test_two.py` (claims both, copy it over
   `e2e/orders_test.py`) and `shipping_test.py` (claims `inv:b`, copy it into `e2e/`; the reports
-  `stray-and-fail` and `two-files-pass-fail` name it).
+  `stray-and-fail` and `two-files-pass-fail` name it), `orders_test_three.py` (claims `inv:a`, three test
+  functions, copy it over `e2e/orders_test.py`: the floor of section 10.6 holds back the two-case
+  reports) and `flow.sh` (claims `inv:a`, two test functions named `test_*`, copy it into `e2e/`: no
+  default entry of `evidence.junit.declares` matches a shell script).
+- `reports/three.xml` and `five.xml`: three and five passing test cases of `e2e/orders_test.py` (the five
+  list one test as three parametrized cases); `flow.xml` and `flow-one.xml`: two and one passing test cases
+  of `e2e/flow.sh`.
 
 Scripts that need a machine or another claiming file bring them in their own archive.

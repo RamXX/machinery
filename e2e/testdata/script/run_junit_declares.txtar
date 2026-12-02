@@ -1,0 +1,130 @@
+# the entries of evidence.junit.declares: a claimant file that no entry matches gets no pass, a
+# setting adds an entry to the defaults, a pattern that counts 0 declared tests is no floor, and a
+# setting that is not valid is refused (section 2 and 10.6)
+fixture junit-basic
+rm e2e/orders_test.py
+cp variants/flow.sh e2e/flow.sh
+gitinit
+
+# the default configuration has no entry for a shell script: no receipt
+exec machinery run --adapter junit-xml -- sh copy-report.sh flow.xml
+stderr '^machinery run: adapter junit-xml: 1 report\(s\), 2 test case\(s\), 2 of them in files under trace\.tests$'
+stderr '^machinery run: adapter: receipts written: 0 pass, 0 fail, 0 skip$'
+stderr -count=1 '^machinery run: adapter: e2e/flow\.sh: no entry of evidence\.junit\.declares matches it; add one, or have the test emit its receipt$'
+exec sh -c 'cat .machinery/receipts/*.jsonl'
+! stdout '"type":"receipt"'
+exec mrun 1 verify
+! stdout '^passed$'
+
+# an entry for the shell scripts: the report lists enough test cases of the file, pass
+cp with-sh.yaml machinery.yaml
+gitcommit 'declare shell scripts'
+rm .machinery/receipts
+exec machinery run --adapter junit-xml -- sh copy-report.sh flow.xml
+stderr '^machinery run: adapter: receipts written: 1 pass, 0 fail, 0 skip$'
+! stderr 'declared tests reported'
+! stderr 'evidence\.junit\.declares'
+exec sh -c 'cat .machinery/receipts/*.jsonl'
+stdout '^\{"v":1,"type":"receipt","id":"inv:a","outcome":"pass","test":"e2e/flow\.sh","observed":"junit-xml: all 2 test case\(s\) of the file passed","source":"junit-xml","granularity":"file"\}$'
+exec mrun 0 verify
+stdout '^passed$'
+
+# the same entry, a report with one of the two: partial
+rm .machinery/receipts
+exec machinery run --adapter junit-xml -- sh copy-report.sh flow-one.xml
+stderr -count=1 '^machinery run: adapter: e2e/flow\.sh: 1 of 2 declared tests reported; no receipt: run the whole file$'
+
+# an entry beside the defaults leaves them in force: a Python file still has its entry
+cp variants/orders_test_three.py e2e/orders_test.py
+gitcommit 'a python test file'
+rm .machinery/receipts
+exec machinery run --adapter junit-xml -- sh copy-report.sh pass.xml
+stderr -count=1 '^machinery run: adapter: e2e/orders_test\.py: 2 of 3 declared tests reported; no receipt: run the whole file$'
+
+# a pattern that counts 0 declared tests is no floor: a floor of zero would pass on absence
+cp zero.yaml machinery.yaml
+gitcommit 'a pattern that counts nothing'
+rm .machinery/receipts
+exec machinery run --adapter junit-xml -- sh copy-report.sh five.xml
+stderr '^machinery run: adapter: receipts written: 0 pass, 0 fail, 0 skip$'
+stderr -count=1 '^machinery run: adapter: e2e/orders_test\.py: evidence\.junit\.declares counts 0 declared tests in it; no receipt: correct the pattern, or have the test emit its receipt$'
+exec mrun 1 verify
+! stdout '^passed$'
+
+# a pattern that is not valid: exit 2, before anything runs
+cp bad-pattern.yaml machinery.yaml
+exec mrun 2 verify
+stderr -count=1 '^config: evidence\.junit\.declares: "e2e/\*\.sh": "\(" is not a valid pattern$'
+exec mrun 2 run --adapter junit-xml -- sh copy-report.sh flow.xml
+stderr -count=1 '^config: evidence\.junit\.declares: "e2e/\*\.sh": "\(" is not a valid pattern$'
+cp empty-pattern.yaml machinery.yaml
+exec mrun 2 verify
+stderr -count=1 '^config: evidence\.junit\.declares: "e2e/\*\.sh": "" is not a valid pattern$'
+cp bad-glob.yaml machinery.yaml
+exec mrun 2 verify
+stderr -count=1 '^config: evidence\.junit\.declares: "e2e/\[\*\.sh" is not a valid glob$'
+-- with-sh.yaml --
+version: 2
+design:
+  models:
+    - design/model/orders.modelith.yaml
+trace:
+  tests: ["e2e/**"]
+tests:
+  e2e: ["e2e/**"]
+evidence:
+  junit:
+    declares:
+      "e2e/*.sh": "^test_"
+-- zero.yaml --
+version: 2
+design:
+  models:
+    - design/model/orders.modelith.yaml
+trace:
+  tests: ["e2e/**"]
+tests:
+  e2e: ["e2e/**"]
+evidence:
+  junit:
+    declares:
+      "**/*_test.py": "^never_matches"
+-- bad-pattern.yaml --
+version: 2
+design:
+  models:
+    - design/model/orders.modelith.yaml
+trace:
+  tests: ["e2e/**"]
+tests:
+  e2e: ["e2e/**"]
+evidence:
+  junit:
+    declares:
+      "e2e/*.sh": "("
+-- empty-pattern.yaml --
+version: 2
+design:
+  models:
+    - design/model/orders.modelith.yaml
+trace:
+  tests: ["e2e/**"]
+tests:
+  e2e: ["e2e/**"]
+evidence:
+  junit:
+    declares:
+      "e2e/*.sh": ""
+-- bad-glob.yaml --
+version: 2
+design:
+  models:
+    - design/model/orders.modelith.yaml
+trace:
+  tests: ["e2e/**"]
+tests:
+  e2e: ["e2e/**"]
+evidence:
+  junit:
+    declares:
+      "e2e/[*.sh": "^test_"

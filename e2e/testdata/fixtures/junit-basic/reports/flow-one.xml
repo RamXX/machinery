@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="pytest">
+    <testcase classname="flow" name="test_places" file="e2e/flow.sh"/>
+  </testsuite>
+</testsuites>

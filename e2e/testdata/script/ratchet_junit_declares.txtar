@@ -1,0 +1,128 @@
+# ratchet: an entry of evidence.junit.declares that the base had and that is different now, or gone,
+# may count fewer declared tests, so a partial run may pass: it is named (sections 2 and 11.3)
+fixture junit-basic
+cp base.yaml machinery.yaml
+gitinit
+exec git tag base
+
+# nothing changed: nothing to report
+exec machinery check --stage ratchet --base base
+! stdout 'adapter widened'
+stdout '^passed$'
+
+# a pattern that is different now
+cp changed.yaml machinery.yaml
+exec machinery check --stage ratchet --base base
+stdout -count=1 '^  warn   ratchet: adapter widened: evidence\.junit\.declares: "e2e/\*\.sh" changed$'
+stdout -count=1 'adapter widened'
+stdout '^passed$'
+
+# an entry that is gone
+cp removed.yaml machinery.yaml
+exec machinery check --stage ratchet --base base
+stdout -count=1 '^  warn   ratchet: adapter widened: evidence\.junit\.declares: "e2e/\*\.sh" changed$'
+stdout -count=1 'adapter widened'
+
+# an entry that is new raises nothing, and neither does one that keeps the pattern of the base
+cp added.yaml machinery.yaml
+exec machinery check --stage ratchet --base base
+! stdout 'adapter widened'
+
+# a base without the key had the defaults: a default whose pattern is replaced is changed
+exec git checkout -q base -- machinery.yaml
+exec git rm -q --cached machinery.yaml
+cp plain.yaml machinery.yaml
+gitcommit 'no declares'
+exec git tag plain
+cp default-changed.yaml machinery.yaml
+exec machinery check --stage ratchet --base plain
+stdout -count=1 '^  warn   ratchet: adapter widened: evidence\.junit\.declares: "\*\*/\*_test\.py" changed$'
+stdout -count=1 'adapter widened'
+# a default replaced by its own pattern is no change
+cp default-same.yaml machinery.yaml
+exec machinery check --stage ratchet --base plain
+! stdout 'adapter widened'
+-- plain.yaml --
+version: 2
+design:
+  models:
+    - design/model/orders.modelith.yaml
+trace:
+  tests: ["e2e/**"]
+tests:
+  e2e: ["e2e/**"]
+-- base.yaml --
+version: 2
+design:
+  models:
+    - design/model/orders.modelith.yaml
+trace:
+  tests: ["e2e/**"]
+tests:
+  e2e: ["e2e/**"]
+evidence:
+  junit:
+    declares:
+      "e2e/*.sh": "^test_"
+-- changed.yaml --
+version: 2
+design:
+  models:
+    - design/model/orders.modelith.yaml
+trace:
+  tests: ["e2e/**"]
+tests:
+  e2e: ["e2e/**"]
+evidence:
+  junit:
+    declares:
+      "e2e/*.sh": "^test_cases"
+-- removed.yaml --
+version: 2
+design:
+  models:
+    - design/model/orders.modelith.yaml
+trace:
+  tests: ["e2e/**"]
+tests:
+  e2e: ["e2e/**"]
+-- added.yaml --
+version: 2
+design:
+  models:
+    - design/model/orders.modelith.yaml
+trace:
+  tests: ["e2e/**"]
+tests:
+  e2e: ["e2e/**"]
+evidence:
+  junit:
+    declares:
+      "e2e/*.sh": "^test_"
+      "e2e/*.bats": "^@test"
+-- default-changed.yaml --
+version: 2
+design:
+  models:
+    - design/model/orders.modelith.yaml
+trace:
+  tests: ["e2e/**"]
+tests:
+  e2e: ["e2e/**"]
+evidence:
+  junit:
+    declares:
+      "**/*_test.py": "^def test_"
+-- default-same.yaml --
+version: 2
+design:
+  models:
+    - design/model/orders.modelith.yaml
+trace:
+  tests: ["e2e/**"]
+tests:
+  e2e: ["e2e/**"]
+evidence:
+  junit:
+    declares:
+      "**/*_test.py": '^\s*(async\s+)?def test_'

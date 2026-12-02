@@ -1,0 +1,60 @@
+# the floor against a partial run: a file gets a pass only when the report lists at least as many
+# test cases of it as the file declares (sections 2 and 10.6)
+fixture junit-basic
+cp variants/orders_test_three.py e2e/orders_test.py
+gitinit
+
+# the file declares 3 tests (an async one too) and the report lists 2, all passing: no receipt
+exec machinery run --adapter junit-xml -- sh copy-report.sh pass.xml
+stderr '^machinery run: adapter: receipts written: 0 pass, 0 fail, 0 skip$'
+stderr -count=1 '^machinery run: adapter: e2e/orders_test\.py: 2 of 3 declared tests reported; no receipt: run the whole file$'
+exec sh -c 'cat .machinery/receipts/*.jsonl'
+! stdout '"type":"receipt"'
+# machinery verify does not prove the id
+exec mrun 1 verify
+! stdout '^passed$'
+stdout 'inv:a'
+
+# the report lists 3: pass
+rm .machinery/receipts
+exec machinery run --adapter junit-xml -- sh copy-report.sh three.xml
+stderr '^machinery run: adapter: receipts written: 1 pass, 0 fail, 0 skip$'
+! stderr 'declared tests reported'
+exec sh -c 'cat .machinery/receipts/*.jsonl'
+stdout '^\{"v":1,"type":"receipt","id":"inv:a","outcome":"pass","test":"e2e/orders_test\.py","observed":"junit-xml: all 3 test case\(s\) of the file passed","source":"junit-xml","granularity":"file"\}$'
+exec mrun 0 verify
+stdout '^checked: 1 obligations, 1 proven, 1 by adapter at file granularity, 0 partial, 0 owed, 1 receipts$'
+stdout '^passed$'
+
+# the report lists 5 (a parametrized test lists more cases than it declares): pass
+rm .machinery/receipts
+exec machinery run --adapter junit-xml -- sh copy-report.sh five.xml
+stderr '^machinery run: adapter: receipts written: 1 pass, 0 fail, 0 skip$'
+! stderr 'declared tests reported'
+exec sh -c 'cat .machinery/receipts/*.jsonl'
+stdout '"outcome":"pass","test":"e2e/orders_test\.py","observed":"junit-xml: all 5 test case\(s\) of the file passed"'
+exec mrun 0 verify
+stdout '^passed$'
+
+# the floor holds back passes only: a failed test case among the 2 reported still writes the fail
+rm .machinery/receipts
+exec machinery run --adapter junit-xml -- sh copy-report.sh fail.xml
+stderr '^machinery run: adapter: receipts written: 0 pass, 1 fail, 0 skip$'
+stderr '^machinery run: adapter: e2e/orders_test\.py: fail: 1 of its 2 test case\(s\) failed$'
+! stderr 'declared tests reported'
+exec sh -c 'cat .machinery/receipts/*.jsonl'
+stdout '"id":"inv:a","outcome":"fail","test":"e2e/orders_test\.py","observed":"junit-xml: 1 of 2 test case\(s\) of the file failed"'
+exec mrun 1 verify
+# and so does a skip
+rm .machinery/receipts
+exec machinery run --adapter junit-xml -- sh copy-report.sh skip.xml
+stderr '^machinery run: adapter: receipts written: 0 pass, 0 fail, 1 skip$'
+! stderr 'declared tests reported'
+exec sh -c 'cat .machinery/receipts/*.jsonl'
+stdout '"id":"inv:a","outcome":"skip","test":"e2e/orders_test\.py"'
+
+# the floor is not judged for a run that cannot pass anyway: the command exits 1
+rm .machinery/receipts
+! exec machinery run --adapter junit-xml -- sh -c 'sh copy-report.sh pass.xml; exit 1'
+stderr '^machinery run: adapter: the command exited 1: no pass of this run counts$'
+! stderr 'declared tests reported'
