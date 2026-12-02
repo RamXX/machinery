@@ -35,7 +35,8 @@ type RunOptions struct {
 	Adapter RunAdapter
 	// Streams: the adapter does not read standard output; it reads the
 	// files the command leaves in a directory machinery makes and names in
-	// MACHINERY_GO_TEST_JSON.
+	// the variable its StreamsVar gives (MACHINERY_GO_TEST_JSON for
+	// go-test-json, MACHINERY_JUNIT_XML for junit-xml).
 	Streams bool
 	// KeepStreams, with Streams, is an absolute directory: every stream read
 	// is copied into <KeepStreams>/<run id>/ (section 10.3).
@@ -55,6 +56,8 @@ type RunAdapter interface {
 	// after copying them into keep when it is set; label is how the summary
 	// names keep.
 	ReadStreams(dir, keep, label string) error
+	// StreamsVar is the variable that names the directory of the streams.
+	StreamsVar() string
 	// Environment is what the header records of the environment of the
 	// run, nil for nothing.
 	Environment() any
@@ -70,7 +73,7 @@ type RunAdapter interface {
 const ExitNotStarted = 127
 
 // The variables machinery owns; inherited values are dropped.
-var ownVars = []string{"MACHINERY_RECEIPTS", "MACHINERY_COMMIT", "MACHINERY_ONLY", "MACHINERY_TABLES_DIR", "MACHINERY_PROBE_CASE", StreamsEnv}
+var ownVars = []string{"MACHINERY_RECEIPTS", "MACHINERY_COMMIT", "MACHINERY_ONLY", "MACHINERY_TABLES_DIR", "MACHINERY_PROBE_CASE", StreamsEnv, JUnitEnv}
 
 type header struct {
 	V      int     `json:"v"`
@@ -229,7 +232,7 @@ func Run(p *project.Project, opts RunOptions, argv []string) (exit int, file str
 			return 1, "", err
 		}
 		defer os.RemoveAll(streamsDir) // machinery made it; it is gone after reading
-		cmd.Env = append(cmd.Env, StreamsEnv+"="+streamsDir)
+		cmd.Env = append(cmd.Env, opts.Adapter.StreamsVar()+"="+streamsDir)
 		cmd.Stdout = opts.Stdout
 	} else if opts.Adapter != nil {
 		if stream, err = cmd.StdoutPipe(); err != nil {
@@ -253,6 +256,9 @@ func Run(p *project.Project, opts RunOptions, argv []string) (exit int, file str
 		io.Copy(io.Discard, stream) // never leave the command blocked on a full pipe
 	}
 	exit = exitCode(cmd.Wait())
+	if x, ok := opts.Adapter.(interface{ Exited(int) }); ok { // an adapter that judges the exit of the command
+		x.Exited(exit)
+	}
 	if streamsDir != "" && streamErr == nil {
 		streamErr = opts.Adapter.ReadStreams(streamsDir, keep, h.StreamsKept)
 	}
@@ -264,6 +270,13 @@ func Run(p *project.Project, opts RunOptions, argv []string) (exit int, file str
 		var inc *Incomplete
 		if errors.As(streamErr, &inc) {
 			inc.File = p.Rel(file)
+		}
+		var none *NoReport
+		if errors.As(streamErr, &none) { // a run that read nothing leaves nothing behind (section 10.6)
+			os.Remove(file)
+			if ledger {
+				forget(p, file)
+			}
 		}
 		return exit, file, streamErr
 	}

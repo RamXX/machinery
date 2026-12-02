@@ -46,7 +46,9 @@ func readClaims(d *design.Design, files map[string]*goTestFile, found []tags.Tag
 	seen := map[claimUnit]bool{}
 	for _, t := range found {
 		f := files[t.File]
-		if t.Kind != tags.Verifies || f == nil {
+		// a file that is not Go claims as a whole (section 10.6); a Go file the
+		// run did not read claims nothing
+		if t.Kind != tags.Verifies || (f == nil && strings.HasSuffix(t.File, ".go")) {
 			continue
 		}
 		for _, tok := range t.IDs {
@@ -59,7 +61,10 @@ func readClaims(d *design.Design, files map[string]*goTestFile, found []tags.Tag
 				case o.Kind == "cx":
 					replay[id] = true
 				case contains(project.AdapterKinds, o.Kind):
-					fn, test := f.owner(t.Line)
+					fn, test := "", false
+					if f != nil {
+						fn, test = f.owner(t.Line)
+					}
 					u := claimUnit{ID: id, File: t.File, Func: fn}
 					if fn != "" && !test {
 						unjudged[u] = true
@@ -84,6 +89,20 @@ func readClaims(d *design.Design, files map[string]*goTestFile, found []tags.Tag
 		return x.Func < y.Func
 	})
 	return units, unjudged, effects, replay
+}
+
+// testDoubleFiles returns the files whose claims a test-double finding rejected
+// (section 9.4), sorted.
+func testDoubleFiles(d *design.Design, scan tags.ClaimScan) []string {
+	doubleFiles := map[string]bool{}
+	if len(scan.WithTestDouble) > 0 {
+		for _, claimFiles := range tags.ClaimsOf(d, scan.WithTestDouble).Tests {
+			for _, file := range claimFiles {
+				doubleFiles[file] = true
+			}
+		}
+	}
+	return sortedKeys(doubleFiles)
 }
 
 // stagedSource reports a Go file that an entry of evidence.adapter.sources

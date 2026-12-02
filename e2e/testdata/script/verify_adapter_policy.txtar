@@ -146,7 +146,7 @@ exec git checkout -q machinery.yaml
 rm .machinery/receipts
 exec machinery run -- sh -c 'cat bad-lines.jsonl >> "$MACHINERY_RECEIPTS"'
 exec mrun 1 verify
-stdout '^  ERROR  malformed receipts file: \.machinery/receipts/.*: line 2: inv:terminal-is-final: source must be adapter or absent, got "manual"$'
+stdout '^  ERROR  malformed receipts file: \.machinery/receipts/.*: line 2: inv:terminal-is-final: source must be adapter, junit-xml or absent, got "manual"$'
 stdout '^  ERROR  malformed receipts file: \.machinery/receipts/.*: line 3: inv:terminal-is-final: granularity must be function or file, got "line"$'
 stdout '^  ERROR  malformed receipts file: \.machinery/receipts/.*: line 4: inv:terminal-is-final: granularity without source: adapter$'
 # a well-formed adapter line, and tags alone, in a run that is no adapter run: refused, not read

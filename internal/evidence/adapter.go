@@ -29,8 +29,11 @@ type UsageError struct{ Msg string }
 
 func (e *UsageError) Error() string { return e.Msg }
 
-func refuse(format string, a ...any) error {
-	return &UsageError{Msg: "--adapter " + GoTestJSON + ": " + fmt.Sprintf(format, a...)}
+func refuse(format string, a ...any) error { return refuseFor(GoTestJSON, format, a...) }
+
+// refuseFor is a refusal of the named adapter.
+func refuseFor(adapter, format string, a ...any) error {
+	return &UsageError{Msg: "--adapter " + adapter + ": " + fmt.Sprintf(format, a...)}
 }
 
 // claimUnit is one attribution of a claimed id: to a test function, or to
@@ -207,15 +210,7 @@ func NewGoTest(p *project.Project, d *design.Design, argv []string, streams bool
 		return nil, err
 	}
 	a.units, a.unjudged, a.effects, a.replay = readClaims(d, a.files, scan.Found)
-	if len(scan.WithTestDouble) > 0 {
-		doubleFiles := map[string]bool{}
-		for _, claimFiles := range tags.ClaimsOf(d, scan.WithTestDouble).Tests {
-			for _, file := range claimFiles {
-				doubleFiles[file] = true
-			}
-		}
-		a.testDoubles = sortedKeys(doubleFiles)
-	}
+	a.testDoubles = testDoubleFiles(d, scan)
 	if a.claimants, err = readClaimants(p, d); err != nil {
 		return nil, err
 	}
@@ -504,6 +499,9 @@ func flagOf(word string) (name, val string, hasVal bool) {
 
 // Name is the name the run header records.
 func (a *GoTest) Name() string { return GoTestJSON }
+
+// StreamsVar is the variable that names the directory of the streams.
+func (a *GoTest) StreamsVar() string { return StreamsEnv }
 
 // goEvent is one line of go test -json.
 type goEvent struct {

@@ -531,6 +531,11 @@ func judgeRuns(p *project.Project, d *design.Design, cl *claims, cs *claimants, 
 			for _, c := range open {
 				unit := claimUnit{ID: o.ID, File: c.File, Func: c.Func}
 				why, cannot := cs.unjudged[unit]
+				// a file that is not Go is judged by the junit-xml adapter: its pass
+				// is a verdict (section 10.6)
+				if cannot && why == whyNotGo && passed[o.ID][c] {
+					cannot = false
+				}
 				set := cs.bySet[unit] && sets[c.File] // a helper a run met a package of
 				// its set did not run in full in any run: no run gave the helper a
 				// verdict (a set that ran in full and passed gives a pass; with a

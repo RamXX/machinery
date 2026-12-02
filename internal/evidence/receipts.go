@@ -34,7 +34,8 @@ type Receipt struct {
 	Effects  []string
 	Observed string
 	Replay   string
-	// Source is "adapter" for a receipt a run adapter wrote, with its
+	// Source is "adapter" for a receipt a run adapter wrote (the line of the
+	// junit-xml adapter says junit-xml and is read as adapter), with its
 	// Granularity (function or file) and the build Tags of the run
 	// (section 10.3); "" for a receipt a test emitted.
 	Source      string
@@ -143,7 +144,8 @@ func parseFile(abs, rel string) (*fileData, error) {
 	type parsed struct {
 		n       int
 		r       Receipt
-		adapter bool // has source, granularity or tags
+		adapter bool   // has source, granularity or tags
+		source  string // the source the line says
 	}
 	var recs []parsed
 	var order []int // the lines after the header that are not blank
@@ -185,13 +187,17 @@ func parseFile(abs, rel string) (*fileData, error) {
 				addProblem(n, "%s", msg)
 				continue
 			}
+			src := l.Source
+			if src == JUnitXML { // a receipt of any run adapter is adapter evidence for the judgment
+				src = SourceAdapter
+			}
 			r := Receipt{ID: l.ID, Outcome: l.Outcome, Test: l.Test,
 				Effects: l.Effects, Observed: l.Observed, Replay: l.Replay,
-				Source: l.Source, Granularity: l.Granularity, Tags: l.Tags, File: rel}
+				Source: src, Granularity: l.Granularity, Tags: l.Tags, File: rel}
 			if l.Subtests != nil {
 				r.Subtests = *l.Subtests
 			}
-			recs = append(recs, parsed{n, r, l.Source != "" || l.Granularity != "" || l.Tags != nil || l.Subtests != nil})
+			recs = append(recs, parsed{n, r, l.Source != "" || l.Granularity != "" || l.Tags != nil || l.Subtests != nil, l.Source})
 		case "end":
 			if l.Exit == nil {
 				addProblem(n, "end line without exit")
@@ -205,9 +211,13 @@ func parseFile(abs, rel string) (*fileData, error) {
 		}
 	}
 	// the lines the adapter wrote: those its end line counts, right before it,
-	// in a run whose header names the adapter (section 10.3)
-	byAdapter := map[int]bool{}
-	if fd.Header != nil && fd.Header.Adapter == GoTestJSON && fd.End != nil && fd.End.AdapterReceipts != nil {
+	// in a run whose header names the adapter (sections 10.3 and 10.6); a line
+	// that says its source says that of the adapter the header names
+	byAdapter, want := map[int]bool{}, ""
+	if fd.Header != nil {
+		want = sourceOfAdapter(fd.Header.Adapter)
+	}
+	if want != "" && fd.End != nil && fd.End.AdapterReceipts != nil {
 		var before []int
 		for _, k := range order {
 			if k < endAt {
@@ -220,7 +230,7 @@ func parseFile(abs, rel string) (*fileData, error) {
 		}
 	}
 	for _, p := range recs {
-		if p.adapter && !byAdapter[p.n] {
+		if p.adapter && (!byAdapter[p.n] || (p.source != "" && p.source != want)) {
 			addProblem(p.n, "%s: source, granularity, tags and subtests are written only by the run adapter: a test that emits receipts leaves them out", p.r.ID)
 			continue
 		}
@@ -243,9 +253,9 @@ func checkReceipt(l *line) string {
 		return fmt.Sprintf("%s: receipt without test: name the test file in test", l.ID)
 	case l.Replay != "" && l.Replay != Reproduced && l.Replay != Refuted:
 		return fmt.Sprintf("%s: replay must be reproduced or refuted, got %q", l.ID, l.Replay)
-	case l.Source != "" && l.Source != SourceAdapter:
-		return fmt.Sprintf("%s: source must be adapter or absent, got %q", l.ID, l.Source)
-	case l.Source == SourceAdapter && l.Granularity != project.GranularityFunction && l.Granularity != project.GranularityFile:
+	case l.Source != "" && l.Source != SourceAdapter && l.Source != JUnitXML:
+		return fmt.Sprintf("%s: source must be adapter, junit-xml or absent, got %q", l.ID, l.Source)
+	case l.Source != "" && l.Granularity != project.GranularityFunction && l.Granularity != project.GranularityFile:
 		return fmt.Sprintf("%s: granularity must be function or file, got %q", l.ID, l.Granularity)
 	case l.Source == "" && l.Granularity != "":
 		return fmt.Sprintf("%s: granularity without source: adapter", l.ID)
