@@ -236,5 +236,17 @@ end-to-end root to `e2e/**`.
   `/work/e2e/orders_test.py`, in the `file` attribute of the `testsuite` only, and in `classname`
   only.
 
-Scripts that need a machine, a failing report or another claiming file bring them in their own
-archive.
+- `reports/` also holds the reports of the runs that do not pass: `fail`, `error`, `skip`,
+  `flaky` (`flakyFailure`), `flaky-error`, `rerun-failure` and `rerun-error` (each with one bad
+  test case of two), `duplicate` (a test case listed twice, a pass and then a fail),
+  `skip-and-fail`, `suite-error` (an `error` directly under a `testsuite`), `suite-file-error`
+  (the same, the `testsuite` naming the file) and `suite-file-error-empty` (no test case, the file
+  named as a container does), `suite-error-nofile`, `stray` and `stray-and-fail` (a failed test case
+  that names no file), `two-files-pass-fail`, `elsewhere`, `two`, and the reports that are not
+  reports: `truncated`, `wrong-root` and `empty`.
+- `variants/`: `two-invariants.modelith.yaml` (`inv:a` and `inv:b`, copy it over
+  `design/model/orders.modelith.yaml`), `orders_test_two.py` (claims both, copy it over
+  `e2e/orders_test.py`) and `shipping_test.py` (claims `inv:b`, copy it into `e2e/`; the reports
+  `stray-and-fail` and `two-files-pass-fail` name it).
+
+Scripts that need a machine or another claiming file bring them in their own archive.

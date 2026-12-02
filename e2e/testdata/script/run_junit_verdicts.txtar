@@ -1,0 +1,106 @@
+# the verdict of a file is the worst of its test cases: a fail receipt for every id it claims, a skip
+# receipt when nothing failed and something skipped, and a testsuite with an error fails the file it
+# names (section 10.6)
+fixture junit-basic
+cp variants/two-invariants.modelith.yaml design/model/orders.modelith.yaml
+cp variants/orders_test_two.py e2e/orders_test.py
+gitinit
+
+# a failure: a fail receipt for each of the two ids the file claims, and verify fails them
+exec machinery run --adapter junit-xml -- sh copy-report.sh fail.xml
+stderr '^machinery run: adapter: receipts written: 0 pass, 2 fail, 0 skip$'
+stderr '^machinery run: adapter: e2e/orders_test\.py: fail: 1 of its 2 test case\(s\) failed$'
+exec sh -c 'grep -h "\"type\":\"receipt\"" .machinery/receipts/*.jsonl'
+stdout -count=1 '^\{"v":1,"type":"receipt","id":"inv:a","outcome":"fail","test":"e2e/orders_test\.py","observed":"junit-xml: 1 of 2 test case\(s\) of the file failed","source":"junit-xml","granularity":"file"\}$'
+stdout -count=1 '^\{"v":1,"type":"receipt","id":"inv:b","outcome":"fail","test":"e2e/orders_test\.py","observed":"junit-xml: 1 of 2 test case\(s\) of the file failed","source":"junit-xml","granularity":"file"\}$'
+! stdout '"outcome":"pass"'
+exec sh -c 'tail -n 1 .machinery/receipts/*.jsonl'
+stdout '"adapter_receipts":2\}$'
+exec mrun 1 verify
+stdout '^  ERROR  failed: inv:a \(e2e/orders_test\.py\)$'
+stdout '^  ERROR  failed: inv:b \(e2e/orders_test\.py\)$'
+
+# a skip, none failed: a skip receipt, and verify does not prove the ids
+rm .machinery/receipts
+exec machinery run --adapter junit-xml -- sh copy-report.sh skip.xml
+stderr '^machinery run: adapter: receipts written: 0 pass, 0 fail, 2 skip$'
+stderr '^machinery run: adapter: e2e/orders_test\.py: skip: 1 of its 2 test case\(s\) skipped$'
+exec sh -c 'grep -h "\"type\":\"receipt\"" .machinery/receipts/*.jsonl'
+stdout -count=1 '^\{"v":1,"type":"receipt","id":"inv:a","outcome":"skip","test":"e2e/orders_test\.py","observed":"junit-xml: 1 of 2 test case\(s\) of the file skipped","source":"junit-xml","granularity":"file"\}$'
+stdout -count=1 '"id":"inv:b","outcome":"skip"'
+exec mrun 1 verify
+stdout '^  ERROR  unproven: inv:a$'
+stdout '^  ERROR  unproven: inv:b$'
+! stdout 'failed: inv'
+! stdout '1 by adapter'
+
+# a skip and a failure of other test cases: the worst wins
+rm .machinery/receipts
+exec machinery run --adapter junit-xml -- sh copy-report.sh skip-and-fail.xml
+stderr '^machinery run: adapter: receipts written: 0 pass, 2 fail, 0 skip$'
+
+# the same test case listed twice, a pass and then a fail: the file fails
+rm .machinery/receipts
+exec machinery run --adapter junit-xml -- sh copy-report.sh duplicate.xml
+stderr '^machinery run: adapter junit-xml: 1 report\(s\), 3 test case\(s\), 3 of them in files under trace\.tests$'
+stderr '^machinery run: adapter: receipts written: 0 pass, 2 fail, 0 skip$'
+stderr '^machinery run: adapter: e2e/orders_test\.py: fail: 1 of its 3 test case\(s\) failed$'
+exec sh -c 'grep -h "\"type\":\"receipt\"" .machinery/receipts/*.jsonl'
+stdout -count=2 '"outcome":"fail"'
+exec mrun 1 verify
+stdout '^  ERROR  failed: inv:a \(e2e/orders_test\.py\)$'
+
+# an error, and the children that mark a retried test: each fails the file
+rm .machinery/receipts
+exec machinery run --adapter junit-xml -- sh copy-report.sh error.xml
+stderr '^machinery run: adapter: receipts written: 0 pass, 2 fail, 0 skip$'
+rm .machinery/receipts
+exec machinery run --adapter junit-xml -- sh copy-report.sh flaky.xml
+stderr '^machinery run: adapter: receipts written: 0 pass, 2 fail, 0 skip$'
+exec mrun 1 verify
+stdout '^  ERROR  failed: inv:a \(e2e/orders_test\.py\)$'
+rm .machinery/receipts
+exec machinery run --adapter junit-xml -- sh copy-report.sh flaky-error.xml
+stderr '^machinery run: adapter: receipts written: 0 pass, 2 fail, 0 skip$'
+rm .machinery/receipts
+exec machinery run --adapter junit-xml -- sh copy-report.sh rerun-failure.xml
+stderr '^machinery run: adapter: receipts written: 0 pass, 2 fail, 0 skip$'
+rm .machinery/receipts
+exec machinery run --adapter junit-xml -- sh copy-report.sh rerun-error.xml
+stderr '^machinery run: adapter: receipts written: 0 pass, 2 fail, 0 skip$'
+
+# an error directly under a testsuite fails every test case in it
+rm .machinery/receipts
+exec machinery run --adapter junit-xml -- sh copy-report.sh suite-error.xml
+stderr '^machinery run: adapter: receipts written: 0 pass, 2 fail, 0 skip$'
+stderr '^machinery run: adapter: e2e/orders_test\.py: fail: 2 of its 2 test case\(s\) failed$'
+
+# an error directly under a testsuite that has a file attribute fails every id of that file
+rm .machinery/receipts
+exec machinery run --adapter junit-xml -- sh copy-report.sh suite-file-error.xml
+stderr '^machinery run: adapter: receipts written: 0 pass, 2 fail, 0 skip$'
+exec sh -c 'grep -h "\"type\":\"receipt\"" .machinery/receipts/*.jsonl'
+stdout -count=1 '"id":"inv:a","outcome":"fail","test":"e2e/orders_test\.py"'
+stdout -count=1 '"id":"inv:b","outcome":"fail","test":"e2e/orders_test\.py"'
+exec mrun 1 verify
+stdout '^  ERROR  failed: inv:a \(e2e/orders_test\.py\)$'
+
+# the same when no test case of the file is in the report (a collection error), and the file is
+# named by the path a container reports
+rm .machinery/receipts
+exec machinery run --adapter junit-xml -- sh copy-report.sh suite-file-error-empty.xml
+stderr '^machinery run: adapter junit-xml: 1 report\(s\), 0 test case\(s\), 0 of them in files under trace\.tests$'
+stderr '^machinery run: adapter: receipts written: 0 pass, 2 fail, 0 skip$'
+stderr '^machinery run: adapter: claimed, not run: 0 id\(s\)$'
+stderr '^machinery run: adapter: e2e/orders_test\.py: fail: a testsuite that names the file has an error$'
+exec sh -c 'grep -h "\"type\":\"receipt\"" .machinery/receipts/*.jsonl'
+stdout -count=1 '"id":"inv:a","outcome":"fail","test":"e2e/orders_test\.py","observed":"junit-xml: a testsuite that names the file has an error"'
+exec mrun 1 verify
+stdout '^  ERROR  failed: inv:a \(e2e/orders_test\.py\)$'
+
+# a pass, to show the same script and files still prove the ids
+rm .machinery/receipts
+exec machinery run --adapter junit-xml -- sh copy-report.sh
+stderr '^machinery run: adapter: receipts written: 2 pass, 0 fail, 0 skip$'
+exec mrun 0 verify
+stdout '^checked: 2 obligations, 2 proven, 2 by adapter at file granularity, 0 partial, 0 owed, 2 receipts$'

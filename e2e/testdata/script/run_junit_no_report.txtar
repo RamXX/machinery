@@ -46,5 +46,5 @@ stdout '^checked: 1 obligations, 0 proven, 0 partial, 0 owed, 0 receipts$'
 
 # a command that fails keeps its code with --allow-no-streams too
 exec mrun 3 run --adapter junit-xml --allow-no-streams -- sh -c 'exit 3'
-stderr '^machinery run: adapter: the command exited 3: no pass is written from this run$'
+stderr '^machinery run: adapter: the command exited 3: no pass of this run counts$'
 stderr '\(exit 3\)$'

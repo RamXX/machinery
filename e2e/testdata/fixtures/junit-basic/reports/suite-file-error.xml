@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="pytest" file="e2e/orders_test.py">
+    <error message="collection failed"/>
+    <testcase classname="OrdersTest" name="test_places_an_order"/>
+    <testcase classname="OrdersTest" name="test_pays_an_order"/>
+  </testsuite>
+</testsuites>

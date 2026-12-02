@@ -1,0 +1,20 @@
+kind: DomainModel
+version: v1
+title: Orders
+description: >
+  Orders in one entity. A Clerk places an Order.
+
+glossary:
+  Clerk: "A person who works an `Order`."
+
+entities:
+  Order:
+    definition: >
+      A request to buy.
+    attributes:
+      - {name: number, type: string}
+    actions:
+      - {name: place, actor: Clerk, description: "Create the `Order`.", preserves: [a, b]}
+    invariants:
+      - {id: a, statement: "Every `Order` has a number."}
+      - {id: b, statement: "Every `Order` has a clerk."}

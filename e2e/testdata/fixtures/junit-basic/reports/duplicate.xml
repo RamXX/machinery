@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="pytest">
+    <testcase classname="e2e.orders_test" name="test_places_an_order" file="e2e/orders_test.py"/>
+    <testcase classname="e2e.orders_test" name="test_pays_an_order" file="e2e/orders_test.py"/>
+    <testcase classname="e2e.orders_test" name="test_pays_an_order" file="e2e/orders_test.py">
+      <failure message="the second listing failed"/>
+    </testcase>
+  </testsuite>
+</testsuites>
