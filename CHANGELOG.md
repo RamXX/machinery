@@ -5,6 +5,29 @@ Notable changes to machinery, newest first. v1, the 0.x releases, keeps its hist
 
 ## [Unreleased]
 
+### Upgrading from 2.4.0
+
+- Update scripts that match these lines as a whole:
+  - An unknown `--adapter` value now ends
+    `write --adapter go-test-json or --adapter junit-xml`.
+  - A receipt line with an unknown `source` is refused with
+    `source must be adapter, junit-xml or absent`.
+
+### Changes
+
+- Add `machinery run --adapter junit-xml -- <command>`, evidence from any test runner that
+  writes JUnit XML (docs/formats.md section 10.6). The command writes its reports into the
+  directory named by `MACHINERY_JUNIT_XML`; each claimant file under the e2e roots gets one
+  `pass`, `fail` or `skip` receipt at file granularity, under the policy of
+  `evidence.adapter`. A report path from inside a container resolves by its suffix.
+- A `pass` from the adapter needs a whole run: the command exits 0, every report is complete
+  JUnit XML, nothing that failed is without a file, and the report lists at least as many test
+  cases of a file as the file declares. The new setting `evidence.junit.declares` maps a glob
+  to the line pattern that counts declared tests, with defaults for JavaScript and TypeScript,
+  Python, Elixir and Rust test files (section 2). A file that no entry matches gets no `pass`.
+- Rule `adapter-widened` of stage `ratchet` warns for each entry of
+  `evidence.junit.declares` that changed, was removed or was added since the base.
+
 ## [2.4.0] - 2026-12-01
 
 ### Upgrading from 2.3.0
