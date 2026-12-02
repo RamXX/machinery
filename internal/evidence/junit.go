@@ -61,17 +61,41 @@ type JUnit struct {
 	noneRun bool // no report was found, and that is allowed
 	cases   int
 	inFiles int
-	// byFile: the test cases that belong to a file, and how many did not pass
+	// byFile: the test cases that belong to a file, and how they went
 	byFile map[string]*junitTally
-	// stray counts the test cases that did not pass and belong to no file
-	stray int
+	// stray names what did not pass and belongs to no file: a test case, or a
+	// testsuite with an error that holds none and names no file
+	stray []string
 
 	wrote    int
 	summary  []string
 	receipts [][]byte
 }
 
-type junitTally struct{ total, bad int }
+// junitTally is what a file got: its test cases, how many failed (a failure
+// element of their own, or of a testsuite they are in) and how many only
+// skipped, and whether a testsuite that names the file has an error of its own.
+type junitTally struct {
+	total, failed, skipped int
+	suiteError             bool
+}
+
+// verdict is the verdict of the file: the worst of its test cases (section 10.6).
+func (t *junitTally) verdict() string {
+	switch {
+	case t.failed > 0 || t.suiteError:
+		return Fail
+	case t.skipped > 0:
+		return Skip
+	}
+	return Pass
+}
+
+// failElements are the children of a testcase that make it fail.
+var failElements = []string{"failure", "error", "flakyFailure", "flakyError", "rerunFailure", "rerunError"}
+
+// incompleteXML is what a report that is not well-formed is: cut, or not XML.
+const incompleteXML = "not a complete JUnit XML document"
 
 // NewJUnit reads the claims of the test files that are not Go files and
 // refuses what the adapter cannot join (section 10.6).
@@ -185,6 +209,16 @@ func (n xmlNode) attr(name string) string {
 	return ""
 }
 
+// holds reports whether an element of the name is anywhere below the node.
+func (n xmlNode) holds(name string) bool {
+	for _, k := range n.Kids {
+		if k.XMLName.Local == name || k.holds(name) {
+			return true
+		}
+	}
+	return false
+}
+
 func (n xmlNode) has(names ...string) bool {
 	for _, k := range n.Kids {
 		for _, name := range names {
@@ -204,7 +238,7 @@ func parseReport(data []byte) (xmlNode, error) {
 		return root, fmt.Errorf("the file is empty")
 	}
 	if err := xml.Unmarshal(data, &root); err != nil {
-		return root, err
+		return root, fmt.Errorf(incompleteXML)
 	}
 	if root.XMLName.Local != "testsuites" && root.XMLName.Local != "testsuite" {
 		return root, fmt.Errorf("the root element is %s, not testsuites or testsuite", root.XMLName.Local)
@@ -223,7 +257,11 @@ type junitSuite struct {
 func (a *JUnit) walk(n xmlNode, suites []junitSuite) {
 	switch n.XMLName.Local {
 	case "testsuite":
-		suites = append(suites[:len(suites):len(suites)], junitSuite{n.attr("name"), n.attr("file"), n.has("failure", "error")})
+		s := junitSuite{n.attr("name"), n.attr("file"), n.has("failure", "error")}
+		if s.bad {
+			a.suiteError(n, s)
+		}
+		suites = append(suites[:len(suites):len(suites)], s)
 	case "testcase":
 		a.tally(n, suites)
 		return
@@ -233,12 +271,40 @@ func (a *JUnit) walk(n xmlNode, suites []junitSuite) {
 	}
 }
 
+// suiteError records a testsuite with a failure or an error of its own: the
+// file it names fails even when no test case of it is in the report, and one
+// that names no file and holds no test case may be about any file.
+func (a *JUnit) suiteError(n xmlNode, s junitSuite) {
+	if file := a.fileOf([]string{s.file, s.name}); file != "" {
+		a.of(file).suiteError = true
+		return
+	}
+	if !n.holds("testcase") {
+		name := s.name
+		if name == "" {
+			name = "(unnamed)"
+		}
+		a.stray = append(a.stray, "testsuite "+name)
+	}
+}
+
+// of returns the tally of a file.
+func (a *JUnit) of(file string) *junitTally {
+	t := a.byFile[file]
+	if t == nil {
+		t = &junitTally{}
+		a.byFile[file] = t
+	}
+	return t
+}
+
 // tally counts one test case for the file it belongs to.
 func (a *JUnit) tally(tc xmlNode, suites []junitSuite) {
-	bad := tc.has("failure", "error", "skipped", "flakyFailure", "flakyError", "rerunFailure", "rerunError")
+	failed := tc.has(failElements...)
 	for _, s := range suites {
-		bad = bad || s.bad
+		failed = failed || s.bad
 	}
+	skipped := !failed && tc.has("skipped")
 	// the file of the test case, then of its suites, then the class of the test case, then the suites' names
 	var values []string
 	values = append(values, tc.attr("file"))
@@ -252,20 +318,23 @@ func (a *JUnit) tally(tc xmlNode, suites []junitSuite) {
 	a.cases++
 	file := a.fileOf(values)
 	if file == "" {
-		if bad {
-			a.stray++
+		if failed || skipped {
+			name := tc.attr("name")
+			if c := tc.attr("classname"); c != "" {
+				name = c + "::" + name
+			}
+			a.stray = append(a.stray, "test case "+name)
 		}
 		return
 	}
 	a.inFiles++
-	t := a.byFile[file]
-	if t == nil {
-		t = &junitTally{}
-		a.byFile[file] = t
-	}
+	t := a.of(file)
 	t.total++
-	if bad {
-		t.bad++
+	switch {
+	case failed:
+		t.failed++
+	case skipped:
+		t.skipped++
 	}
 }
 
@@ -300,27 +369,42 @@ func (a *JUnit) Receipts() [][]byte {
 		Source      string `json:"source"`
 		Granularity string `json:"granularity"`
 	}
-	counts := a.exit == 0 && a.stray == 0 // a run whose pass may be written
-	ran := map[string]bool{}              // ids with a test case of one of their files
+	// a pass of the run counts only when the command exited 0 and nothing that
+	// did not pass may belong to any file; a fail or a skip is always written
+	counts := a.exit == 0 && len(a.stray) == 0
+	ran := map[string]bool{} // ids with a verdict of one of their files
 	claimed := map[string]bool{}
 	notPass := map[string]bool{} // files that claim and did not pass
+	wrote := map[string]int{}
 	var lines [][]byte
 	for _, u := range a.units {
 		claimed[u.ID] = true
 		t := a.byFile[u.File]
-		switch {
-		case t == nil:
-			continue
-		case t.bad > 0:
-			ran[u.ID], notPass[u.File] = true, true
+		if t == nil {
 			continue
 		}
 		ran[u.ID] = true
-		if !counts {
-			continue
+		verdict := t.verdict()
+		var observed string
+		switch verdict {
+		case Pass:
+			if !counts {
+				continue
+			}
+			observed = fmt.Sprintf("junit-xml: all %d test case(s) of the file passed", t.total)
+		case Fail:
+			notPass[u.File] = true
+			observed = fmt.Sprintf("junit-xml: %d of %d test case(s) of the file failed", t.failed, t.total)
+			if t.total == 0 {
+				observed = "junit-xml: a testsuite that names the file has an error"
+			}
+		case Skip:
+			notPass[u.File] = true
+			observed = fmt.Sprintf("junit-xml: %d of %d test case(s) of the file skipped", t.skipped, t.total)
 		}
-		lines = append(lines, jsonLine(junitReceipt{V: 1, Type: "receipt", ID: u.ID, Outcome: Pass, Test: u.File,
-			Observed: fmt.Sprintf("junit-xml: all %d test case(s) of the file passed", t.total), Source: JUnitXML, Granularity: project.GranularityFile}))
+		wrote[verdict]++
+		lines = append(lines, jsonLine(junitReceipt{V: 1, Type: "receipt", ID: u.ID, Outcome: verdict, Test: u.File,
+			Observed: observed, Source: JUnitXML, Granularity: project.GranularityFile}))
 	}
 	a.wrote = len(lines)
 	notRun := 0
@@ -336,17 +420,29 @@ func (a *JUnit) Receipts() [][]byte {
 		a.summary = append(a.summary, fmt.Sprintf("adapter %s: %d report(s), %d test case(s), %d of them in files under trace.tests", JUnitXML, a.reports, a.cases, a.inFiles))
 	}
 	a.summary = append(a.summary,
-		fmt.Sprintf("adapter: receipts written: %d pass, 0 fail, 0 skip", a.wrote),
+		fmt.Sprintf("adapter: receipts written: %d pass, %d fail, %d skip", wrote[Pass], wrote[Fail], wrote[Skip]),
 		fmt.Sprintf("adapter: claimed, not run: %d id(s)", notRun))
 	if a.exit != 0 {
-		a.summary = append(a.summary, fmt.Sprintf("adapter: the command exited %d: no pass is written from this run", a.exit))
+		a.summary = append(a.summary, fmt.Sprintf("adapter: the command exited %d: no pass of this run counts", a.exit))
 	}
-	if a.stray > 0 {
-		a.summary = append(a.summary, fmt.Sprintf("adapter: %d test case(s) did not pass and name no file under trace.tests: no pass is written from this run", a.stray))
+	stray := sortedKeys(setOf(a.stray))
+	for i, s := range stray {
+		if i == maxStrayLines {
+			a.summary = append(a.summary, fmt.Sprintf("adapter: and %d more that did not pass and name no file under trace.tests: no pass of this run counts", len(stray)-i))
+			break
+		}
+		a.summary = append(a.summary, fmt.Sprintf("adapter: %s did not pass and names no file under trace.tests: no pass of this run counts", s))
 	}
 	for _, f := range sortedKeys(notPass) {
 		t := a.byFile[f]
-		a.summary = append(a.summary, fmt.Sprintf("adapter: %s: no pass written: %d of its %d test case(s) did not pass", f, t.bad, t.total))
+		switch {
+		case t.verdict() == Skip:
+			a.summary = append(a.summary, fmt.Sprintf("adapter: %s: skip: %d of its %d test case(s) skipped", f, t.skipped, t.total))
+		case t.total == 0:
+			a.summary = append(a.summary, fmt.Sprintf("adapter: %s: fail: a testsuite that names the file has an error", f))
+		default:
+			a.summary = append(a.summary, fmt.Sprintf("adapter: %s: fail: %d of its %d test case(s) failed", f, t.failed, t.total))
+		}
 	}
 	if len(a.effects) > 0 {
 		a.summary = append(a.summary, fmt.Sprintf("adapter: needs a receipt with effects: %d tc id(s)", len(a.effects)))
@@ -359,3 +455,6 @@ func (a *JUnit) Receipts() [][]byte {
 	}
 	return lines
 }
+
+// maxStrayLines is how many test cases that name no file the summary names.
+const maxStrayLines = 10
