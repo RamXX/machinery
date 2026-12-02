@@ -458,6 +458,46 @@ type Evidence struct {
 	// outweigh it (section 10.5); nil when the key is absent: a fail stands
 	Settle  *Count   `yaml:"settle,omitempty"`
 	Adapter *Adapter `yaml:"adapter,omitempty"`
+	JUnit   *JUnit   `yaml:"junit,omitempty"`
+}
+
+// JUnit is the policy of the adapter junit-xml (section 10.6).
+type JUnit struct {
+	// Declares maps a glob of test files to the line pattern that counts the
+	// tests a file declares (section 2); the entries written, without the
+	// defaults
+	Declares map[string]string `yaml:"declares,omitempty"`
+}
+
+// JUnitDeclares returns the entries of evidence.junit.declares as written.
+func (c *Config) JUnitDeclares() map[string]string {
+	if c.Evidence == nil || c.Evidence.JUnit == nil {
+		return nil
+	}
+	return c.Evidence.JUnit.Declares
+}
+
+// validateJUnit holds evidence.junit.declares to section 2, the globs in
+// sorted order.
+func (c *Config) validateJUnit() error {
+	globs := make([]string, 0, len(c.JUnitDeclares()))
+	for g := range c.JUnitDeclares() {
+		globs = append(globs, g)
+	}
+	sort.Strings(globs)
+	for _, g := range globs {
+		if err := CheckPath("evidence.junit.declares", g); err != nil {
+			return err
+		}
+		if strings.TrimSpace(g) == "" || !ValidGlob(g) {
+			return Errf("evidence.junit.declares: %q is not a valid glob", g)
+		}
+		pattern := c.JUnitDeclares()[g]
+		if _, err := regexp.Compile(pattern); err != nil || pattern == "" {
+			return Errf("evidence.junit.declares: %q: %q is not a valid pattern", g, pattern)
+		}
+	}
+	return nil
 }
 
 // Adapter is the policy for adapter evidence (section 10.3). A list that is
@@ -783,6 +823,9 @@ func (c *Config) validateEvidence() error {
 	}
 	if n := c.Evidence.Settle; n != nil && (!n.Int || n.N < 1) {
 		return Errf("evidence.settle must be an integer of at least 1, got %s: it counts the passing runs after a fail that outweigh it; leave the key out for a fail that stands", n.Raw)
+	}
+	if err := c.validateJUnit(); err != nil {
+		return err
 	}
 	if c.Evidence.Adapter == nil {
 		return nil

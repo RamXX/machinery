@@ -8,12 +8,14 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 
 	"github.com/RamXX/machinery/v2/internal/design"
 	"github.com/RamXX/machinery/v2/internal/project"
 	"github.com/RamXX/machinery/v2/internal/tags"
+	"github.com/RamXX/machinery/v2/internal/testpolicy"
 )
 
 // JUnitXML is the name of the run adapter for JUnit XML reports, and the
@@ -50,11 +52,13 @@ type JUnit struct {
 	// AllowNoStreams: a command that leaves no report is no failure
 	AllowNoStreams bool
 
-	files   []string // the files under trace.tests, longest path first
-	units   []claimUnit
-	effects map[string]bool
-	replay  map[string]bool
-	doubles []string
+	files []string // the files under trace.tests, longest path first
+	units []claimUnit
+	// declared: what each claimant file declares, by file (section 2)
+	declared map[string]junitDeclared
+	effects  map[string]bool
+	replay   map[string]bool
+	doubles  []string
 
 	exit    int
 	reports int
@@ -70,6 +74,13 @@ type JUnit struct {
 	wrote    int
 	summary  []string
 	receipts [][]byte
+}
+
+// junitDeclared is the number of tests a claimant file declares: the greatest
+// count among the entries of evidence.junit.declares that match it, and how
+// many entries match (none: the floor cannot be judged).
+type junitDeclared struct {
+	entries, tests int
 }
 
 // junitTally is what a file got: its test cases, how many failed (a failure
@@ -126,7 +137,50 @@ func NewJUnit(p *project.Project, d *design.Design) (*JUnit, error) {
 	}
 	a.units, _, a.effects, a.replay = readClaims(d, nil, scan.Found)
 	a.doubles = testDoubleFiles(d, scan)
+	if a.declared, err = declaredTests(p, a.units); err != nil {
+		return nil, err
+	}
 	return a, nil
+}
+
+// declaredTests counts the tests each claimant file declares, from the file in
+// the work tree and the entries of evidence.junit.declares (section 2).
+func declaredTests(p *project.Project, units []claimUnit) (map[string]junitDeclared, error) {
+	entries := testpolicy.Declares(&p.Cfg)
+	res := map[string]junitDeclared{}
+	for _, u := range units {
+		if _, done := res[u.File]; done {
+			continue
+		}
+		var got junitDeclared
+		var lines []string
+		for _, e := range entries {
+			if !project.Match([]string{e.Glob}, u.File) {
+				continue
+			}
+			if got.entries == 0 {
+				data, err := os.ReadFile(filepath.Join(p.Root, filepath.FromSlash(u.File)))
+				if err != nil {
+					return nil, err
+				}
+				lines = strings.Split(string(data), "\n")
+			}
+			re, err := regexp.Compile(e.Pattern)
+			if err != nil {
+				return nil, project.Errf("evidence.junit.declares: %q: %q is not a valid pattern", e.Glob, e.Pattern)
+			}
+			n := 0
+			for _, l := range lines {
+				if re.MatchString(strings.TrimSuffix(l, "\r")) {
+					n++
+				}
+			}
+			got.entries++
+			got.tests = max(got.tests, n)
+		}
+		res[u.File] = got
+	}
+	return res, nil
 }
 
 // Name is the name the run header records.
@@ -375,6 +429,7 @@ func (a *JUnit) Receipts() [][]byte {
 	ran := map[string]bool{} // ids with a verdict of one of their files
 	claimed := map[string]bool{}
 	notPass := map[string]bool{} // files that claim and did not pass
+	held := map[string]string{}  // files whose pass the floor holds back, and the summary line of each
 	wrote := map[string]int{}
 	var lines [][]byte
 	for _, u := range a.units {
@@ -389,6 +444,10 @@ func (a *JUnit) Receipts() [][]byte {
 		switch verdict {
 		case Pass:
 			if !counts {
+				continue
+			}
+			if why := a.floor(u.File, t.total); why != "" {
+				held[u.File] = why
 				continue
 			}
 			observed = fmt.Sprintf("junit-xml: all %d test case(s) of the file passed", t.total)
@@ -444,6 +503,9 @@ func (a *JUnit) Receipts() [][]byte {
 			a.summary = append(a.summary, fmt.Sprintf("adapter: %s: fail: %d of its %d test case(s) failed", f, t.failed, t.total))
 		}
 	}
+	for _, f := range sortedKeys(held) {
+		a.summary = append(a.summary, fmt.Sprintf("adapter: %s: %s", f, held[f]))
+	}
 	if len(a.effects) > 0 {
 		a.summary = append(a.summary, fmt.Sprintf("adapter: needs a receipt with effects: %d tc id(s)", len(a.effects)))
 	}
@@ -454,6 +516,21 @@ func (a *JUnit) Receipts() [][]byte {
 		a.summary = append(a.summary, fmt.Sprintf("adapter: %s: no receipts written; the file uses a test double (docs/formats.md section 9.4)", f))
 	}
 	return lines
+}
+
+// floor returns why the pass of a file is held back, "" when the report lists
+// as many test cases of it as it declares (section 10.6).
+func (a *JUnit) floor(file string, reported int) string {
+	d := a.declared[file]
+	switch {
+	case d.entries == 0:
+		return "no entry of evidence.junit.declares matches it; add one, or have the test emit its receipt"
+	case d.tests == 0:
+		return "evidence.junit.declares counts 0 declared tests in it; no receipt: correct the pattern, or have the test emit its receipt"
+	case reported < d.tests:
+		return fmt.Sprintf("%d of %d declared tests reported; no receipt: run the whole file", reported, d.tests)
+	}
+	return ""
 }
 
 // maxStrayLines is how many test cases that name no file the summary names.

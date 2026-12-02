@@ -30,14 +30,54 @@ type Inspection struct {
 	UnitRefused      bool
 }
 
+// defaultFiles holds the default test-file patterns, each with the line
+// pattern that counts the tests a file of it declares (section 10.6); a Go
+// file has none, for the adapter go-test-json judges it.
+var defaultFiles = []Declare{
+	{"**/*_test.go", ""},
+	{"**/*.{test,spec}.{js,jsx,ts,tsx,mjs,cjs}", `^\s*(it|test)(\.(only|skip|concurrent|each))?\s*\(`},
+	{"**/test_*.py", `^\s*(async\s+)?def test_`},
+	{"**/*_test.py", `^\s*(async\s+)?def test_`},
+	{"**/*_test.exs", `^\s*test\s+"`},
+	{"**/*_test.rs", `^\s*#\[(\w+::)*test\b`},
+}
+
 // DefaultFiles are the test-file patterns used when tests.files is empty.
-var DefaultFiles = []string{
-	"**/*_test.go",
-	"**/*.{test,spec}.{js,jsx,ts,tsx,mjs,cjs}",
-	"**/test_*.py",
-	"**/*_test.py",
-	"**/*_test.exs",
-	"**/*_test.rs",
+var DefaultFiles = func() []string {
+	var globs []string
+	for _, d := range defaultFiles {
+		globs = append(globs, d.Glob)
+	}
+	return globs
+}()
+
+// Declare maps a glob of test files to the line pattern that counts the tests
+// a file of it declares (evidence.junit.declares, section 2).
+type Declare struct {
+	Glob    string
+	Pattern string
+}
+
+// Declares returns the entries of evidence.junit.declares in force, sorted by
+// glob: the defaults, an entry of the configuration with the glob of a default
+// taking its place (section 2). The defaults are those of DefaultFiles whatever
+// tests.files says.
+func Declares(c *project.Config) []Declare {
+	by := map[string]string{}
+	for _, d := range defaultFiles {
+		if d.Pattern != "" {
+			by[d.Glob] = d.Pattern
+		}
+	}
+	for g, pattern := range c.JUnitDeclares() {
+		by[g] = pattern
+	}
+	res := make([]Declare, 0, len(by))
+	for g, pattern := range by {
+		res = append(res, Declare{g, pattern})
+	}
+	sort.Slice(res, func(i, j int) bool { return res[i].Glob < res[j].Glob })
+	return res
 }
 
 // DefaultMarkers are the plain substrings that mark a test double.

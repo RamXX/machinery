@@ -144,6 +144,7 @@ func Ratchet(ctx *Context) *report.Stage {
 	}
 
 	ratchetAdapter(s, bcfg, &p.Cfg)
+	ratchetDeclares(s, bcfg, &p.Cfg)
 	if err := ratchetExcused(s, bcfg, p, d); err != nil {
 		s.Errorf("%v", err)
 	}
@@ -592,6 +593,21 @@ func ratchetAdapter(s *report.Stage, base, now *project.Config) {
 }
 
 const never = "never"
+
+// ratchetDeclares is rule adapter-widened for evidence.junit.declares (section
+// 11.3): an entry in force at the base whose pattern is different now, or that
+// is gone, may count fewer declared tests, so a partial run may pass.
+func ratchetDeclares(s *report.Stage, base, now *project.Config) {
+	nowBy := map[string]string{}
+	for _, e := range testpolicy.Declares(now) {
+		nowBy[e.Glob] = e.Pattern
+	}
+	for _, e := range testpolicy.Declares(base) {
+		if pattern, ok := nowBy[e.Glob]; !ok || pattern != e.Pattern {
+			s.Warnf("ratchet: adapter widened: evidence.junit.declares: %q changed", e.Glob)
+		}
+	}
+}
 
 // ratchetExcused is rule adapter-widened for evidence.adapter.excused
 // (section 11.3): entries are compared as pairs of a tests glob and a
