@@ -50,6 +50,17 @@ stdout -count=2 '"outcome":"fail"'
 exec mrun 1 verify
 stdout '^  ERROR  failed: inv:a \(e2e/orders_test\.py\)$'
 
+# listed twice the other way round, a fail and then a pass: the later pass does not clear it
+rm .machinery/receipts
+exec machinery run --adapter junit-xml -- sh copy-report.sh duplicate-reversed.xml
+stderr '^machinery run: adapter: receipts written: 0 pass, 2 fail, 0 skip$'
+stderr '^machinery run: adapter: e2e/orders_test\.py: fail: 1 of its 3 test case\(s\) failed$'
+exec sh -c 'grep -h "\"type\":\"receipt\"" .machinery/receipts/*.jsonl'
+stdout -count=2 '"outcome":"fail"'
+! stdout '"outcome":"pass"'
+exec mrun 1 verify
+stdout '^  ERROR  failed: inv:a \(e2e/orders_test\.py\)$'
+
 # an error, and the children that mark a retried test: each fails the file
 rm .machinery/receipts
 exec machinery run --adapter junit-xml -- sh copy-report.sh error.xml

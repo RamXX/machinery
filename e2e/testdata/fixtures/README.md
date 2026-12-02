@@ -238,7 +238,7 @@ end-to-end root to `e2e/**`.
 
 - `reports/` also holds the reports of the runs that do not pass: `fail`, `error`, `skip`,
   `flaky` (`flakyFailure`), `flaky-error`, `rerun-failure` and `rerun-error` (each with one bad
-  test case of two), `duplicate` (a test case listed twice, a pass and then a fail),
+  test case of two), `duplicate` (a test case listed twice, a pass and then a fail), `duplicate-reversed` (the same, a fail and then a pass),
   `skip-and-fail`, `suite-error` (an `error` directly under a `testsuite`), `suite-file-error`
   (the same, the `testsuite` naming the file) and `suite-file-error-empty` (no test case, the file
   named as a container does), `suite-error-nofile`, `stray` and `stray-and-fail` (a failed test case
