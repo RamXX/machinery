@@ -596,16 +596,29 @@ const never = "never"
 
 // ratchetDeclares is rule adapter-widened for evidence.junit.declares (section
 // 11.3): an entry in force at the base whose pattern is different now, or that
-// is gone, may count fewer declared tests, so a partial run may pass.
+// is gone, may count fewer declared tests, so a partial run may pass. A glob
+// the base did not have lets a file pass that no entry matched before.
 func ratchetDeclares(s *report.Stage, base, now *project.Config) {
 	nowBy := map[string]string{}
 	for _, e := range testpolicy.Declares(now) {
 		nowBy[e.Glob] = e.Pattern
 	}
+	baseHad := map[string]bool{}
 	for _, e := range testpolicy.Declares(base) {
+		baseHad[e.Glob] = true
 		if pattern, ok := nowBy[e.Glob]; !ok || pattern != e.Pattern {
 			s.Warnf("ratchet: adapter widened: evidence.junit.declares: %q changed", e.Glob)
 		}
+	}
+	var added []string
+	for glob := range nowBy {
+		if !baseHad[glob] {
+			added = append(added, glob)
+		}
+	}
+	sort.Strings(added)
+	for _, glob := range added {
+		s.Warnf("ratchet: adapter widened: evidence.junit.declares: %q added", glob)
 	}
 }
 
