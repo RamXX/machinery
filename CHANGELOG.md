@@ -28,6 +28,12 @@ Notable changes to machinery, newest first. v1, the 0.x releases, keeps its hist
 - Rule `adapter-widened` of stage `ratchet` warns for each entry of
   `evidence.junit.declares` that changed, was removed or was added since the base.
 
+### Fixes
+
+- The project scan no longer walks `.claude/worktrees` at the project root, so the test files of
+  a linked Git worktree kept there are no longer reported as unit tests of the parent checkout
+  (docs/formats.md section 9.4). A directory of that name deeper in the tree is still walked.
+
 ## [2.4.0] - 2026-12-01
 
 ### Upgrading from 2.3.0

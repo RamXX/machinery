@@ -2187,8 +2187,9 @@ if it matches a test-file pattern and is inside `scope` or under an e2e root.
 
 Regular files matching a test-file pattern outside `scope` and every e2e root are counted
 once each. They are excluded from the checks and from `checked:`. Directories skipped by the
-project scan (`.git`, `node_modules`, `.machinery`, `.beads`, `.worktrees`, `.bin`) are excluded
-from the count. When the stage applies and the count is positive, it prints one line:
+project scan (`.git`, `node_modules`, `.machinery`, `.beads`, `.worktrees`, `.bin`, and
+`.claude/worktrees` at the project root, where linked Git worktrees are kept) are excluded from
+the count. The scan lists no file under them, so no stage judges a test file there. When the stage applies and the count is positive, it prints one line:
 `warn   test files outside scope: <n>; add their directories to scope so they are judged`.
 The line leaves the stage result unchanged.
 

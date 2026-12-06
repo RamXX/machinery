@@ -16,6 +16,10 @@ var skipDirs = map[string]bool{".git": true, "node_modules": true, ".machinery":
 // SkipDir reports whether a directory of this name is never walked.
 func SkipDir(name string) bool { return skipDirs[name] }
 
+// skipPaths are project-relative directories never walked: linked Git
+// worktrees that a tool keeps below its own directory at the project root.
+var skipPaths = map[string]bool{".claude/worktrees": true}
+
 // Match reports whether a project-relative path matches any of the globs.
 func Match(globs []string, rel string) bool {
 	for _, g := range globs {
@@ -38,7 +42,7 @@ func (p *Project) Files() ([]string, error) {
 			return err
 		}
 		if d.IsDir() {
-			if path != p.Root && skipDirs[d.Name()] {
+			if path != p.Root && (skipDirs[d.Name()] || skipPaths[p.Rel(path)]) {
 				return filepath.SkipDir
 			}
 			return nil

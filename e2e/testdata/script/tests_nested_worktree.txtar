@@ -1,0 +1,44 @@
+# A linked worktree at .claude/worktrees/<name> is another checkout: the scan never walks it.
+mkdir e2e internal
+cp orders_test.go.in e2e/orders_test.go
+mkdir .claude/worktrees/demo/e2e .claude/worktrees/demo/internal
+cp orders_test.go.in .claude/worktrees/demo/e2e/orders_test.go
+cp calc_test.go.in .claude/worktrees/demo/internal/calc_test.go
+exec mrun 0 check --stage tests
+stdout '^checked: 1 test files, 1 files under e2e roots, 12 markers$'
+! stdout '\.claude/worktrees'
+stdout '^passed$'
+
+# An out-of-policy test in the parent checkout is still reported, the copy in the worktree is not.
+cp calc_test.go.in internal/calc_test.go
+exec mrun 1 check --stage tests
+stdout '^checked: 2 test files, 1 files under e2e roots, 12 markers$'
+stdout '^  ERROR  unit-test: internal/calc_test\.go; tests are end to end: move it under an e2e root \(tests\.e2e\) or delete it \(docs/formats\.md section 9\.4\)$'
+! stdout '\.claude/worktrees'
+stdout '^failed: 1 finding\(s\)$'
+
+# Only the directory at the project root is skipped, not one of that name deeper in the tree.
+rm internal/calc_test.go
+mkdir internal/.claude/worktrees/demo
+cp calc_test.go.in internal/.claude/worktrees/demo/calc_test.go
+exec mrun 1 check --stage tests
+stdout '^  ERROR  unit-test: internal/\.claude/worktrees/demo/calc_test\.go; tests are end to end: move it under an e2e root \(tests\.e2e\) or delete it \(docs/formats\.md section 9\.4\)$'
+stdout '^failed: 1 finding\(s\)$'
+
+-- machinery.yaml --
+version: 2
+scope: ["**"]
+tests:
+  e2e: ["e2e/**"]
+-- orders_test.go.in --
+package e2e
+
+import "testing"
+
+func TestOrders(t *testing.T) {}
+-- calc_test.go.in --
+package internal
+
+import "testing"
+
+func TestCalc(t *testing.T) {}
