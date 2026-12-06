@@ -5,6 +5,8 @@ Notable changes to machinery, newest first. v1, the 0.x releases, keeps its hist
 
 ## [Unreleased]
 
+## [2.5.0] - 2026-12-05
+
 ### Upgrading from 2.4.0
 
 - Update scripts that match these lines as a whole:
