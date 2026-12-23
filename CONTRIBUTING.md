@@ -38,6 +38,12 @@ throwaway database in its own work directory. The nd migration scripts also use 
 4. `make check` and the scripts your change affects. Run `make e2e` once before you hand over.
 5. Commit: a short imperative subject, then what changed and why.
 
+## What CI runs
+
+One job of a few minutes: `make check`, `go vet` of the reference project, govulncheck and
+gitleaks, on each push and pull request to `main` and weekly. It does not run the end-to-end
+suite. Run `make verify` before you merge a change to the code, and at every release commit.
+
 ## Releasing
 
 Versions are numeric, `MAJOR.MINOR.PATCH`; the tag is `vMAJOR.MINOR.PATCH`. Only a release commit

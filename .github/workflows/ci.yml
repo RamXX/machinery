@@ -1,68 +1,52 @@
+# ci.yml: the fast checks only. The end-to-end suite, the formal_ scripts and the
+# reference project run locally with make verify, which every release must pass.
+# Weekly as well, so a vulnerability published after a change is still seen.
 name: ci
 
 on:
   push:
-    branches: [main, experimental/v2]
-    tags: ["v*"]
+    branches: [main]
   pull_request:
-    branches: [main, experimental/v2]
+    branches: [main]
+  schedule:
+    - cron: "0 6 * * 1"   # 06:00 UTC on Mondays
+  workflow_dispatch: {}
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
   check:
-    name: check and end-to-end
+    name: check
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
+          fetch-depth: 0   # gitleaks scans the whole history
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 26
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: 21
-      - name: Install bd (the backlog tool the bridge scripts drive)
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libicu-dev
-          go install github.com/steveyegge/beads/cmd/bd@v1.3.4
-          bd --version
-      - name: Install the pinned tools
-        run: make tools
-      - name: Check
+      - name: Formatting, vet, build and machinery check
         run: make check
-      - name: End-to-end suite
-        run: make e2e
-  reference:
-    name: reference project
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    needs: check
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 26
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: 21
-      - name: Install the pinned tools
-        run: make tools
-      - name: Allow the browser sandbox (Ubuntu 24.04 runners restrict unprivileged user namespaces)
-        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-      - name: Reference project (real Postgres in Docker)
-        run: make crm
+      - name: Vet the reference project
+        working-directory: examples/crm
+        run: go vet ./...
+      # govulncheck reports only the vulnerabilities in code the modules reach.
+      - name: Known vulnerabilities
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
+          govulncheck="$(go env GOPATH)/bin/govulncheck"
+          "$govulncheck" ./...
+          cd examples/crm && "$govulncheck" ./...
+      - name: Secrets (gitleaks 8.30.1, pinned by checksum)
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -sSfLO https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks_8.30.1_linux_x64.tar.gz" | sha256sum -c -
+          tar -xzf gitleaks_8.30.1_linux_x64.tar.gz gitleaks
+          ./gitleaks detect --source "$GITHUB_WORKSPACE" --redact --verbose --no-banner
