@@ -2787,7 +2787,7 @@ The header records the command as it ran, `-json` and `-count=1` included,
 before the run:
 
 ```json
-"environment":{"go_version":"go1.27.4","go_binary":"/usr/local/go/bin/go","GOFLAGS":"","GOWORK":"","GOOS":"linux","GOARCH":"amd64","go_mod_sha256":"<64 hex>","go_work_sha256":""}
+"environment":{"go_version":"go1.27.5","go_binary":"/usr/local/go/bin/go","GOFLAGS":"","GOWORK":"","GOOS":"linux","GOARCH":"amd64","go_mod_sha256":"<64 hex>","go_work_sha256":""}
 ```
 
 `go_version` is `GOVERSION`; `go_binary` is the `go` of the command, as found on `PATH` or as

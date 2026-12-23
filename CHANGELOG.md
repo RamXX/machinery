@@ -5,6 +5,11 @@ Notable changes to machinery, newest first. v1, the 0.x releases, keeps its hist
 
 ## [Unreleased]
 
+### Changes
+
+- Require Go 1.27.5, which fixes four standard library vulnerabilities that machinery reaches
+  in `net/http` and `encoding/json` (among them GO-2026-7049 and GO-2026-7038).
+
 ## [2.5.0] - 2026-12-05
 
 ### Upgrading from 2.4.0

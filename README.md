@@ -131,7 +131,7 @@ Go test suite you already have produce evidence without rewriting its tests.
 
 ## Install
 
-With Go 1.27.4 and git:
+With Go 1.27.5 and git:
 
 ```
 go install github.com/RamXX/machinery/v2/cmd/machinery@v2.5.0
