@@ -5,6 +5,12 @@ Notable changes to machinery, newest first. v1, the 0.x releases, keeps its hist
 
 ## [Unreleased]
 
+## [2.5.1] - 2026-12-22
+
+### Upgrading from 2.5.0
+
+- Building or installing machinery now needs Go 1.27.5.
+
 ### Changes
 
 - Require Go 1.27.5, which fixes four standard library vulnerabilities that machinery reaches
