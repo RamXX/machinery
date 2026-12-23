@@ -21,6 +21,7 @@ make e2e-one S=gen_shop    # one script
 make formal    # the formal_ scripts: TLC and Alloy for real
 make e2e       # the whole suite, once, at the end
 make verify    # check, e2e and the reference project (needs Docker)
+make clean     # remove build output, the installed tools and run receipts
 ```
 
 The scripts that exercise the backlog bridge need the `bd` command on PATH. Each creates a

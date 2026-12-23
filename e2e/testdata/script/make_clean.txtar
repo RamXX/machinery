@@ -1,0 +1,33 @@
+# make clean removes what a build or a run makes again, and nothing else.
+mkdir examples/crm
+exec cp $REPO/Makefile .
+exec cp $REPO/examples/crm/Makefile examples/crm
+
+exec make
+stdout '^  clean +Remove build output'
+
+# a container name of its own, so a running reference database is left alone
+exec make clean PG_CONTAINER=machinery-clean-test
+stdout '^down: machinery-clean-test removed$'
+! exists .bin .machinery/receipts examples/crm/.bin examples/crm/.machinery
+exists NEXT.md .beads/issues.jsonl .machinery/checkers.local.yaml examples/crm/keep.go
+
+# a tree that is already clean is not an error
+exec make clean PG_CONTAINER=machinery-clean-test
+
+-- .bin/machinery --
+built
+-- .machinery/receipts/run.jsonl --
+receipt
+-- .machinery/checkers.local.yaml --
+checkers: {}
+-- .beads/issues.jsonl --
+backlog
+-- NEXT.md --
+idea
+-- examples/crm/.bin/crm --
+built
+-- examples/crm/.machinery/receipts/run.jsonl --
+receipt
+-- examples/crm/keep.go --
+package keep

@@ -8,7 +8,7 @@ VERSION_PKG := github.com/RamXX/machinery/v2/internal/version
 TOOLS := $(CURDIR)/.bin
 export MACHINERY_TOOLS := $(TOOLS)
 
-.PHONY: help tools build check e2e e2e-one formal crm verify
+.PHONY: help tools build check e2e e2e-one formal crm verify clean
 
 help: ## List the targets
 	@grep -E '^[a-zA-Z0-9_-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  %-10s %s\n", $$1, $$2}'
@@ -42,3 +42,9 @@ crm: build ## The reference project on a real Postgres: check, then its landing 
 	$(MAKE) -C examples/crm check verify; status=$$?; $(MAKE) -C examples/crm down; exit $$status
 
 verify: check e2e crm ## Full verification: check, the e2e suite, the reference project
+
+# Only what a build or a run makes again. The backlog, the notes and the local
+# checker registry (.machinery/checkers.local.yaml) stay.
+clean: ## Remove build output, installed tools, run receipts and the example's database
+	rm -rf .bin .machinery/receipts examples/crm/.bin examples/crm/.machinery
+	@$(MAKE) --no-print-directory -C examples/crm down
