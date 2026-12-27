@@ -1,0 +1,72 @@
+# machinery:verifies fm:guarded-assertion
+# A guard added around a check can preserve every old line and every receipt.
+fixture starter
+exec machinery gen
+gitinit
+exec git branch base
+env CHECK_RESOLUTION=no
+exec sed -i.bak 's/echo "resolution"/echo "DELETED"/' bin/tickets
+rm bin/tickets.bak
+exec sh -c 'awk -f guard.awk e2e/tickets_test.sh > guarded && mv guarded e2e/tickets_test.sh'
+gitcommit 'wrong value and conditional checks'
+exec machinery run -- sh e2e/tickets_test.sh
+exec machinery verify
+stdout '6 obligations, 6 proven'
+exec sh -c 'git show base:e2e/tickets_test.sh > .machinery/old.sh'
+! exec sh .machinery/old.sh
+stderr 'no resolution recorded'
+rm err.txt
+exec git status --porcelain
+! stdout .
+exec mrun 1 outcome --base base --gate
+stdout 'test revised: e2e/tickets_test.sh'
+stdout 'independent review required'
+exec mrun 1 landing --base base
+stdout 'test revised: e2e/tickets_test.sh'
+stdout 'independent review required'
+! stdout '== verify =='
+! exists .git/machinery/red.json
+! exists .git/machinery/landing.json
+
+# Retagging the trace roots cannot make the old check disappear.
+exec sed -i.bak 's|tests: \["e2e/\*\*"\]|tests: ["replacement/**"]|' machinery.yaml
+rm machinery.yaml.bak
+gitcommit 'change the trace roots'
+exec mrun 1 landing --base base
+stdout 'test revised: e2e/tickets_test.sh'
+stdout 'independent review required'
+exec sh -c 'git show base:machinery.yaml > machinery.yaml && git show base:bin/tickets > bin/tickets && git show base:e2e/tickets_test.sh > e2e/tickets_test.sh'
+exec sh -c 'echo "# keep the resolution" >> bin/tickets && echo "# verify the stored resolution" >> e2e/tickets_test.sh'
+gitcommit 'restore the value and keep both assertions'
+exec machinery run -- sh e2e/tickets_test.sh
+env MACHINERY_SESSION=build
+env MACHINERY_AGENT=dev
+exec machinery outcome --base base --intent retain --record build --actor alice
+cp stdout .machinery/b
+env MACHINERY_SESSION=review
+env MACHINERY_AGENT=reviewer
+exec machinery outcome --base base --intent retain --record predict --actor bob --observation 'wrong resolution' --expect 'original value'
+cp stdout .machinery/p
+exec sh .machinery/old.sh
+exec machinery outcome --base base --intent retain --record accept --actor bob --observed 'original suite passed'
+cp stdout .machinery/v
+exec sh -c 'cat .machinery/b .machinery/p .machinery/v > .machinery/review'
+exec mrun 1 landing --base base --review .machinery/review --intent different
+stdout 'different version or scope'
+! exists .git/machinery/red.json
+exec machinery landing --base base --review .machinery/review --intent retain
+stdout 'landing: passed .*attempt 1'
+exec sh -c 'echo "# later change" >> bin/tickets'
+gitcommit 'new revision'
+exec mrun 1 landing --base base --review .machinery/review --intent retain
+stdout 'different version or scope'
+observed fm:guarded-assertion 'Six passing claims with conditional assertions failed both gates. Only a matching review admitted the corrected change.'
+
+-- guard.awk --
+/no resolution recorded|resolution changed on a refused close/ {
+ print "if [ \"$CHECK_RESOLUTION\" = yes ]; then"
+ print
+ print "fi"
+ next
+}
+{print}

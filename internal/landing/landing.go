@@ -14,6 +14,7 @@ import (
 	"github.com/RamXX/machinery/v2/internal/evidence"
 	"github.com/RamXX/machinery/v2/internal/formal"
 	"github.com/RamXX/machinery/v2/internal/gitx"
+	"github.com/RamXX/machinery/v2/internal/pm"
 	"github.com/RamXX/machinery/v2/internal/probe"
 	"github.com/RamXX/machinery/v2/internal/project"
 	"github.com/RamXX/machinery/v2/internal/report"
@@ -26,6 +27,7 @@ const MaxFixForward = 2
 // Options configures Run.
 type Options struct {
 	Base           string
+	Review, Intent string
 	Stack          string
 	Command        []string // after --; empty means commands.e2e
 	Probe          bool     // also probe the proven transition cases
@@ -161,6 +163,9 @@ func Run(p *project.Project, o Options) (exit int, err error) {
 		fmt.Fprintln(o.Stdout, red.Refusal())
 		return 1, nil
 	}
+	if ok, err := reviewTests(p, o, head); err != nil || !ok {
+		return 1, err
+	}
 	att, err := Begin(p, head)
 	if err != nil {
 		return 1, err
@@ -205,6 +210,41 @@ func gate(p *project.Project, o Options, argv []string) []string {
 		return failed
 	}
 	return steps(p, o, argv)
+}
+
+// reviewTests is an admission check. Missing review has no effect on the
+// landing attempt count or on a red marker from an earlier failure.
+func reviewTests(p *project.Project, o Options, head string) (bool, error) {
+	base, ok, err := gitx.Commit(p.Root, o.Base)
+	if err != nil {
+		return false, err
+	}
+	if !ok {
+		return false, fmt.Errorf("unknown landing base %s", o.Base)
+	}
+	outcome, err := pm.ScopeOutcome(design.Load(p), base, o.Intent, nil)
+	if err != nil {
+		return false, err
+	}
+	if len(outcome.RevisedTests) == 0 && o.Review == "" {
+		return true, nil
+	}
+	if outcome.Dirty || outcome.Commit != head {
+		return false, fmt.Errorf("landing: use a clean, unchanged revision for review")
+	}
+	for _, path := range outcome.RevisedTests {
+		fmt.Fprintln(o.Stdout, "test revised:", path)
+	}
+	var review io.Reader
+	if o.Review != "" {
+		f, err := os.Open(o.Review)
+		if err != nil {
+			return false, err
+		}
+		defer f.Close()
+		review = f
+	}
+	return report.PrintAll(o.Stdout, "review", []*report.Stage{outcome.Review(review)}) == 0, nil
 }
 
 // steps runs what follows the check: the formal re-run, the suite, verify

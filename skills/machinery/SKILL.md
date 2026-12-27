@@ -20,7 +20,9 @@ that a regression check detects its fault. Keep the cheapest useful reproducer.
 Preview with `machinery outcome --base <base>`. Include intent and additional IDs when useful.
 Run the real tests. Use `machinery outcome --base <base> --gate` with the same selection
 and any required independent review (docs/outcomes.md). Keep the accepted base fixed.
-When a test is flagged as revised, check which old assertion could have been lost.
+When a test is flagged as revised, replay the old check where compatible. Check
+for disabled assertions as well as deletions. Collect the review using the inferred
+scope and pass it to landing with the same intent.
 Compare concurrent edits with `machinery overlap --base <base> --peer <checkout>`.
 Use `machinery landing --base <base>` on the integrated revision. For a story, keep the
 scope, evidence and acceptance gates below. A contested path or changed commitment

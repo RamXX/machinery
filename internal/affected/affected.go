@@ -30,7 +30,7 @@ type Selection struct {
 	Actions      []string        // mapped actions carry risk even when their cases are routine
 	Paths        []string        // the same change set used for selection
 	Mapped       map[string]bool // paths with an active mapping in the working tree
-	RevisedTests []string        // previously tagged tests that lost lines
+	RevisedTests []string        // previously tagged tests needing independent review
 	Uncertain    string
 }
 
@@ -114,15 +114,28 @@ func Compute(p *project.Project, d *design.Design, ref string) (Selection, error
 	applyTags(tg, true)
 	// A surviving tag must not conceal another one removed in this edit.
 	// A base tag alone never makes a file mapped in the current tree.
+	prior := p
+	if changedSet[project.ConfigName] || changedSet[project.AdoptionName] {
+		prior, err = baseProject(p, ref)
+		if err != nil {
+			return Selection{}, err
+		}
+	}
 	scan := map[string]bool{}
+	testsOnly := true
 	for _, f := range changed {
-		if mapped[f] || (p.Cfg.Trace != nil && project.Match(p.Cfg.Trace.Tests, f)) {
+		tr := prior.Cfg.Trace
+		test := tr != nil && project.Match(tr.Tests, f)
+		if !test || (prior.InScope(f) && project.Match(tr.Code, f)) {
+			testsOnly = false
+		}
+		if mapped[f] || test {
 			scan[f] = true
 		}
 	}
 	var revised []string
 	if len(scan) > 0 {
-		old, edits, err := baseTags(p, ref, scan)
+		old, edits, err := baseTags(prior, ref, scan, testsOnly)
 		if err != nil {
 			return Selection{}, err
 		}
@@ -210,9 +223,26 @@ func IncludeChecks(d *design.Design, ids, actions map[string]bool) {
 	}
 }
 
+// A changed trace configuration must not hide a test of the accepted base.
+func baseProject(p *project.Project, ref string) (*project.Project, error) {
+	raw, ok, err := gitx.Show(p.Root, ref, project.ConfigName)
+	if err != nil || !ok {
+		return &project.Project{Root: p.Root}, err
+	}
+	data, ok, err := gitx.Show(p.Root, ref, project.AdoptionName)
+	if err != nil {
+		return nil, err
+	}
+	cfg, err := project.ParseWith(raw, project.Present(data, ok))
+	if err != nil {
+		return nil, err
+	}
+	return &project.Project{Root: p.Root, Cfg: *cfg}, nil
+}
+
 // Scan only the corresponding regular files, in one git batch even on
 // large changes. Reuse the project's marker and test eligibility rules.
-func baseTags(p *project.Project, ref string, paths map[string]bool) ([]tags.Tag, []string, error) {
+func baseTags(p *project.Project, ref string, paths map[string]bool, testsOnly bool) ([]tags.Tag, []string, error) {
 	tmp, err := os.MkdirTemp("", "machinery-base-tags-")
 	if err != nil {
 		return nil, nil, err
@@ -242,7 +272,9 @@ func baseTags(p *project.Project, ref string, paths map[string]bool) ([]tags.Tag
 			continue
 		}
 		previous = t.File
-		if p.Exists(t.File) {
+		// Inserting a conditional around existing assertions can conceal
+		// the very regression introduced by a simultaneous product edit.
+		if testsOnly && p.Exists(t.File) {
 			before, err := base.Read(t.File)
 			if err != nil {
 				return nil, nil, err

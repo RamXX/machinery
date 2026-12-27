@@ -119,8 +119,14 @@ one let the same faulty implementation pass the routine outcome gate at `f388d97
 Running the original test against that implementation saw the replacement. It saw
 the original value after the fix.
 
-The outcome gate now asks for a second judgment when a previously tagged test
-loses lines. The ticket regression in `outcome_revised_test.txtar` exercises the
+An independent verifier found a second false pass at `3731de71`. Replacing a
+resolution with the wrong value and inserting conditional guards around the old
+assertions retained every line. Both the outcome and the landing passed. Replaying
+the original test detected the corruption. The regression in
+`landing_revised_test.txtar` keeps this counterexample.
+
+Both gates now ask for a second judgment when a previously tagged test loses
+lines or is edited alongside a non-test path. The ticket regression in `outcome_revised_test.txtar` exercises the
 same failure through the CLI. This tradeoff can escalate a harmless refactor.
 Measure how often these reviews find a lost assertion and how often a replay of the
 accepted test would suffice. This experiment is a small reproduction, not a trial

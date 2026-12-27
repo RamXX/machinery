@@ -40,10 +40,18 @@ collects three lines. If the report says `test revised`, inspect what the previo
 test could catch. Where compatible, replay it against the new product in isolation.
 An intended behavior change may require replacing an obsolete assertion.
 
-Machinery flags removal, replacement or reordering of lines in a previously tagged
-test file. A comment edit can trigger review. New tests and inserted lines alone
-can proceed under the usual rules. Insertions can also disable a check, and helpers
-may change outside the tagged file. Keep independent challenges for risky behavior.
+Machinery flags edits to previously tagged tests, using the trace rules at the
+accepted base. Pure line insertions confined to test paths can proceed under
+the usual rules. Changing a product alongside its existing test requires review,
+even if the old assertions are still visible. A newly inserted guard could skip
+them. New files, test-only insertions and changes to helpers can still alter what
+runs. Keep independent challenges for risky behavior.
+
+When tests are flagged, landing also checks the review before running the suite.
+Collect the three records using the inferred selection without extra IDs, then
+use `machinery landing --base "$base" --intent "$intent" --review "$review"`
+with the same intent and the assembled file. Omit the intent if none was set.
+A missing review leaves the attempt count and any red marker unchanged.
 
 The following commands belong to **two independent contexts** with the same outcome arguments, clean
 commit and project. Each role receives its own actor, session and agent identity from

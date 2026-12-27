@@ -4446,9 +4446,18 @@ print. A targeted verify is a check for one change; only a full `verify` support
 ### 12.2 The end gate: `machinery landing`
 
 ```
-machinery landing --base <ref> [--stack "<description>"] [--repair] [-- <command> [args...]]
+machinery landing --base <ref> [--stack "<description>"] [--repair] [--review <file> [--intent <text>]] [-- <command> [args...]]
 machinery landing --clear-red --reason "<text>"
 ```
+
+Before counting an attempt, use the common ancestor supplied as the base and
+the revised tests rule of section 12.3. If any such test changed, require the
+independent review from that section at a clean commit. Use the inferred outcome
+without additional IDs and with the same intent. A supplied review is always
+checked. A missing required review, rejection, stale scope or invalid record
+blocks landing before running the suite, without setting or clearing a red marker.
+Other outcome review requirements still belong to the acceptance workflow.
+A landing does not authorize changes to business meaning.
 
 Runs, in order and stopping at the first that does not pass: `machinery check --base <ref>`,
 recorded as `machinery check` records it (section 14);
@@ -4520,12 +4529,18 @@ separately. Require independent review when any of them change or the highest ap
 tier is consequential or higher.
 
 Also require review for a changed test file that carried an eligible verifies tag at
-the base under the project's current trace rules and no longer retains all its lines
-in order. Compare whole lines including their terminators. Report the original path
-once as `test revised: <path>` and in `revised_tests`, even if the file or tag is gone.
-New files and pure line insertions do not trigger this rule. This is a signal to
-inspect the assertion, not a determination of equivalence. It does not detect a
-bypass introduced solely by inserted lines or changes to an untagged test helper.
+the base, using the trace rules at that base. An edit is exempt from this rule
+only if both conditions hold:
+
+- Every changed path matches `trace.tests` and none is also in-scope `trace.code`.
+- The file retains all previous lines in order, including their terminators.
+
+Report the original path once as `test revised: <path>` and in `revised_tests`,
+even if the file or tag is gone. New files alone do not trigger this rule.
+An inserted guard can hide a regression when an implementation and its test
+change together. The comparison cannot establish semantic equivalence. Test-only
+insertions, new files and untagged helpers can also alter what a suite observes.
+Use trusted base selection, independent cases and risk-based review.
 An explicit selection can only add work. Use `--all` instead of `--ids` to select all active IDs. Reject an
 unknown or inactive ID. An empty preview or a dirty tree can guide iteration.
 

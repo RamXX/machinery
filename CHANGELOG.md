@@ -5,6 +5,9 @@ Notable changes to machinery, newest first. v1, the 0.x releases, keeps its hist
 
 ## [Unreleased]
 
+- Require review at outcome and landing when an implementation changes alongside
+  an existing tagged test, including insertions that can disable assertions.
+
 - Follow checker obligations through impact selection, risk and contract review.
   Use `checkers run --compare` to reproduce a report without replacing it.
 

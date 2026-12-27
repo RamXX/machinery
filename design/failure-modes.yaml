@@ -65,3 +65,8 @@ failure_modes:
     failure: Updated checker rules give a different answer on the same inputs.
     required: surface
     behavior: Compare the new report with the original and preserve the evidence under review.
+  - id: guarded-assertion
+    subject: system:cli
+    failure: An implementation regression passes because inserted lines disable the existing assertions.
+    required: fail-closed
+    behavior: Require independent review before the outcome or landing passes a simultaneous change to a tagged test and its product.

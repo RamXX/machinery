@@ -16,6 +16,8 @@ func runLanding(e *Env, args []string) int {
 	fs := e.Flags("landing")
 	base := fs.String("base", "", "git ref to ratchet against")
 	stack := fs.String("stack", "", "what the tests run against")
+	review := fs.String("review", "", "independent review for revised tests")
+	intent := fs.String("intent", "", "intent bound to the review")
 	doProbe := fs.Bool("probe", false, "also probe the proven transition cases after verify")
 	probeMax := fs.Int("probe-max", 0, "with --probe: keep the first n mutations (0: all)")
 	workers := fs.Int("workers", 2, "TLC worker threads for the formal re-run")
@@ -26,7 +28,10 @@ func runLanding(e *Env, args []string) int {
 		return 2
 	}
 	if *clearRed {
-		return runClearRed(e, *reason, *base != "" || fs.NArg() > 0 || *repair || *stack != "" || *doProbe)
+		return runClearRed(e, *reason, *base != "" || fs.NArg() > 0 || *repair || *stack != "" || *doProbe || *review != "" || *intent != "")
+	}
+	if *intent != "" && *review == "" {
+		return e.Usage("landing --intent needs --review")
 	}
 	if *base == "" {
 		return e.Usage("machinery landing --base <ref> [--stack <description>] [--repair] [-- <command> [args...]]")
@@ -41,7 +46,7 @@ func runLanding(e *Env, args []string) int {
 	if !e.CheckRef(p, *base) {
 		return 2
 	}
-	exit, err := landing.Run(p, landing.Options{Base: *base, Stack: *stack, Command: fs.Args(), Probe: *doProbe, ProbeMax: *probeMax, Workers: *workers, Repair: *repair, Stdout: e.Stdout, Stderr: e.Stderr})
+	exit, err := landing.Run(p, landing.Options{Base: *base, Review: *review, Intent: *intent, Stack: *stack, Command: fs.Args(), Probe: *doProbe, ProbeMax: *probeMax, Workers: *workers, Repair: *repair, Stdout: e.Stdout, Stderr: e.Stderr})
 	if err != nil {
 		return e.Fail(err)
 	}

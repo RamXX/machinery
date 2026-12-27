@@ -17,6 +17,7 @@ trace:
     - e2e/testdata/script/outcome_local.txtar
     - e2e/testdata/script/outcome_review.txtar
     - e2e/testdata/script/outcome_revised_test.txtar
+    - e2e/testdata/script/landing_revised_test.txtar
     - e2e/testdata/script/overlap_worktrees.txtar
     - e2e/testdata/script/docs_ticket_refusal.txtar
 commands:

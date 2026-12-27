@@ -26,6 +26,12 @@
       "title": "An outcome combines routine and consequential obligations."
     },
     {
+      "id": "fm:guarded-assertion",
+      "kind": "fm",
+      "source": "design/failure-modes.yaml",
+      "title": "An implementation regression passes because inserted lines disable the existing assertions."
+    },
+    {
       "id": "fm:inconclusive-probe",
       "kind": "fm",
       "source": "design/failure-modes.yaml",
