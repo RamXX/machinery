@@ -1,0 +1,56 @@
+# machinery:verifies fm:outcome-review
+fixture starter
+exec machinery gen
+gitinit
+exec git branch base
+exec sh -c 'echo "# changed commitment" >> design/model/tickets.modelith.yaml'
+gitcommit 'revise the contract'
+exec machinery run -- sh e2e/tickets_test.sh
+exec mrun 1 outcome --base base --gate
+stdout 'contract changed: design/model/tickets.modelith.yaml'
+stdout 'tier: routine, independent review: true'
+stdout 'independent review required'
+env MACHINERY_SESSION=s1
+env MACHINERY_AGENT=worker
+exec machinery outcome --base base --record build --actor alex
+cp stdout .machinery/build
+exec machinery outcome --base base --record predict --actor alex --observation 'refused close' --expect 'resolution unchanged'
+cp stdout .machinery/self
+exec machinery outcome --base base --record predict --actor joe --observation 'refused close' --expect 'resolution unchanged'
+cp stdout .machinery/same
+env MACHINERY_AGENT=independent
+exec machinery outcome --base base --record predict --actor joe --observation 'refused close' --expect 'resolution unchanged'
+cp stdout .machinery/predict
+exec machinery outcome --base base --record accept --actor joe --observed 'exact record survived refusal'
+cp stdout .machinery/accept
+exec machinery outcome --base base --record reject --actor joe --observed 'unexplained side effect'
+cp stdout .machinery/reject
+exec mrun 2 outcome --base base --record predict --actor joe --observation '  ' --expect 'x'
+stderr 'predict requires'
+exec sh -c 'cat .machinery/build .machinery/self .machinery/accept > .machinery/events'
+exec mrun 1 outcome --base base --gate --review .machinery/events
+stdout 'verifier is the builder'
+exec sh -c 'cat .machinery/build .machinery/same .machinery/accept > .machinery/events'
+exec mrun 1 outcome --base base --gate --review .machinery/events
+stdout 'shares a session and an agent'
+stdout 'predicting context'
+exec sh -c 'cat .machinery/build .machinery/accept .machinery/predict > .machinery/events'
+exec mrun 1 outcome --base base --gate --review .machinery/events
+stdout 'in order'
+exec sh -c 'cat .machinery/build .machinery/predict .machinery/reject > .machinery/events'
+exec mrun 1 outcome --base base --gate --review .machinery/events
+stdout 'rejected by joe: unexplained side effect'
+exec sh -c 'cat .machinery/build .machinery/predict .machinery/accept > .machinery/events'
+exec machinery outcome --base base --gate --review .machinery/events
+stdout 'verdict: passed'
+exec mrun 1 outcome --base base --intent 'different request' --gate --review .machinery/events
+stdout 'different version or scope'
+exec sh -c 'echo "# another change" >> bin/tickets'
+gitcommit 'a later implementation'
+exec machinery run -- sh e2e/tickets_test.sh
+exec mrun 1 outcome --base base --gate --review .machinery/events
+stdout 'different version or scope'
+exec sh -c 'echo "{" > .machinery/events'
+exec mrun 1 outcome --base base --gate --review .machinery/events
+stdout 'invalid review line'
+observed fm:outcome-review 'An ordered independent review passed only for the selected intent and commit'

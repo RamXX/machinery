@@ -25,6 +25,8 @@ type baseEntry struct {
 // In the latter case the suite must run even if the design has no IDs.
 type Selection struct {
 	IDs       []string
+	Actions   []string // mapped actions carry risk even when their cases are routine
+	Paths     []string // the same change set used for selection
 	Uncertain string
 }
 
@@ -45,6 +47,7 @@ func Compute(p *project.Project, d *design.Design, ref string) (Selection, error
 		}
 	}
 	hit := map[string]bool{}
+	actions := map[string]bool{}
 	mapped := map[string]bool{}
 	add := func(id string) {
 		if d.Obligation(id) != nil {
@@ -94,6 +97,7 @@ func Compute(p *project.Project, d *design.Design, ref string) (Selection, error
 				case t.Kind == tags.Verifies:
 					record(id)
 				case d.IsAct(id):
+					actions[id] = true
 					servedBy(d, id, record)
 				}
 			}
@@ -114,7 +118,7 @@ func Compute(p *project.Project, d *design.Design, ref string) (Selection, error
 
 	// 5. An untagged helper may be an explicit dependency of a model.
 	if len(changed) > 0 && p.Exists(formal.Dir(p)) {
-		if err := formalImpact(p, d, changed, ids, mapped, add); err != nil {
+		if err := formalImpact(p, d, changed, ids, mapped, actions, add); err != nil {
 			return Selection{}, err
 		}
 	}
@@ -138,12 +142,17 @@ func Compute(p *project.Project, d *design.Design, ref string) (Selection, error
 		res = append(res, id)
 	}
 	sort.Strings(res)
-	return Selection{IDs: res, Uncertain: uncertain}, nil
+	var acts []string
+	for id := range actions {
+		acts = append(acts, id)
+	}
+	sort.Strings(acts)
+	return Selection{IDs: res, Actions: acts, Paths: changed, Uncertain: uncertain}, nil
 }
 
 // A manifest links source files to areas. Resolve each matching spec once,
 // including actions whose derived cases and invariants live outside its area.
-func formalImpact(p *project.Project, d *design.Design, changed, ids []string, mapped map[string]bool, add func(string)) error {
+func formalImpact(p *project.Project, d *design.Design, changed, ids []string, mapped, actions map[string]bool, add func(string)) error {
 	specs, err := formal.Load(p)
 	if err != nil {
 		return err
@@ -175,6 +184,7 @@ func formalImpact(p *project.Project, d *design.Design, changed, ids []string, m
 			for _, a := range areas {
 				if slices.Contains(sp.Areas, a.Name) {
 					if d.IsAct(id) {
+						actions[id] = true
 						servedBy(d, id, include)
 					} else {
 						include(id)

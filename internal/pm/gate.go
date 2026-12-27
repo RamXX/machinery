@@ -57,9 +57,8 @@ func StoryGate(d *design.Design, is *backlog.Issue, issues []backlog.Issue) (*re
 	if l := LabelTier(is); l != "" && l != tier {
 		s.Warnf("label tier:%s disagrees with the ids: the story is %s", l, tier)
 	}
-	owed := d.OwedSet()
-	for _, id := range ids {
-		judgeID(s, d, ev, owed, id)
+	if err := judgeRequirements(s, d, ev, ids, tier); err != nil {
+		return nil, err
 	}
 	if t.Capstone {
 		judgeCapstone(s, t, siblings, ids, ev.HasEvidence, short)
@@ -97,16 +96,25 @@ func StoryGate(d *design.Design, is *backlog.Issue, issues []backlog.Issue) (*re
 	if !counts {
 		judgeVoided(s, lines, reach, short, is.ID)
 	}
+	return s, nil
+}
+
+// Both scheduling paths judge the same behavioral promises and model dependencies.
+func judgeRequirements(s *report.Stage, d *design.Design, ev *evidence.Evaluation, ids []string, tier string) error {
+	owed := d.OwedSet()
+	for _, id := range ids {
+		judgeID(s, d, ev, owed, id)
+	}
 	if !design.Modeled(tier) {
-		return s, nil
+		return nil
 	}
 
 	// critical and vital: the formal models of the story's areas and their replays
 	areas := CriticalAreas(d, ids)
 	proven := formal.ProvenAreas(d)
-	specs, err := formal.Load(p)
+	specs, err := formal.Load(d.P)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	want := setOf(areas)
 	for _, a := range areas {
@@ -141,7 +149,7 @@ func StoryGate(d *design.Design, is *backlog.Issue, issues []backlog.Issue) (*re
 	if tier == design.Vital {
 		judgeVital(s, d, ev, ids)
 	}
-	return s, nil
+	return nil
 }
 
 // DesignStoryGate is stage story for a design story (section 15.6): the

@@ -1,0 +1,53 @@
+# machinery:verifies fm:outcome-scope
+# No tracker, story or manual proof post. The changed files set a minimum.
+fixture starter
+exec machinery gen
+gitinit
+exec git branch base
+exec machinery outcome --base base
+stdout '^verdict: preview$'
+exec mrun 1 outcome --base base --gate
+stdout 'no obligation selected'
+exec mrun 1 outcome --base base --ids inv:no-such-id
+stderr 'unknown or inactive id'
+exec mrun 2 outcome --base base --ids tc:TICK-837662 --all
+stderr 'do not combine'
+exec mrun 2 outcome --base base --ids tc:TICK-837662,
+stderr 'nonempty'
+exec mrun 2 outcome --gate
+stderr 'usage: machinery outcome'
+exec sh -c 'echo "# exercise the CLI" >> e2e/tickets_test.sh'
+exec machinery outcome --base base --ids tc:TICK-837662 --json
+stdout '"dirty":true'
+stdout -count=6 '"state":"unproven"'
+exec mrun 1 outcome --base base --record build --actor builder
+stderr 'commit changes'
+gitcommit 'exercise all transitions'
+exec mrun 1 outcome --base base --record build --actor builder
+stderr 'automatic checks blocked'
+! stdout .
+exec mrun 1 outcome --base base --ids tc:TICK-837662 --gate
+stdout 'unproven: inv:closed-has-resolution'
+stdout 'verdict: blocked'
+exec machinery run -- sh e2e/tickets_test.sh
+exec machinery outcome --base base --ids tc:TICK-837662 --gate --json
+stdout -count=6 '"state":"proven"'
+stdout '"review_required":false'
+stdout '"verdict":"passed"'
+cp stdout .machinery/preview.json
+exec machinery outcome --base base --gate --json
+cmp stdout .machinery/preview.json
+exec machinery outcome --base HEAD --all --gate --json
+stdout -count=6 '"state":"proven"'
+stdout -count=3 '"state":"action"'
+stdout '"verdict":"passed"'
+exec sh -c 'echo "# modified" >> bin/tickets'
+exec mrun 1 outcome --base base --gate
+stdout 'working tree has uncommitted changes'
+gitcommit 'the evidence is now stale'
+exec mrun 1 outcome --base base --gate
+stdout 'no evidence at'
+exec machinery run -- true
+exec mrun 1 outcome --base base --gate
+stdout 'unproven:'
+observed fm:outcome-scope 'One requested ID could not hide five affected IDs or substitute stale or empty evidence'

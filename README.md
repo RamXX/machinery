@@ -220,6 +220,15 @@ the hooks only call them. Workers are briefed by pointer with `machinery brief <
 
 ## Exploring autonomous development
 
+Start with [a tracker-free outcome](docs/outcomes.md). A builder can inspect the impact,
+run experiments in any order and ask for a decision against the accepted base.
+
+```
+machinery outcome --base main
+machinery run -- <your end-to-end command>
+machinery outcome --base main --gate
+```
+
 Read [the rationale](docs/autonomy.md) and [the evaluation plan](docs/autonomy-evaluation.md).
 An agent can choose its local experiments and group related obligations with
 [`plan --group`](docs/pm.md#choose-the-unit-of-work). Each claim still needs evidence.

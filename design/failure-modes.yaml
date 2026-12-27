@@ -35,3 +35,13 @@ failure_modes:
     failure: A probe mistakes a skipped case or a broken control for a detected mutation.
     required: fail-closed
     behavior: Require a passing control and a matching observation of the changed case.
+  - id: outcome-scope
+    subject: system:cli
+    failure: A builder selects a convenient subset or relies on stale evidence.
+    required: fail-closed
+    behavior: Include all affected obligations and require valid observations for each.
+  - id: outcome-review
+    subject: system:cli
+    failure: A builder approves a changed promise or reuses approval of another revision.
+    required: fail-closed
+    behavior: Bind independent review to the exact intent, scope, base and integrated commit.

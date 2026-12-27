@@ -17,8 +17,10 @@ the order of edits and tests. Spend tokens on a check that can distinguish a pla
 wrong implementation. A previous revision or a controlled mutation can demonstrate
 that a regression check detects its fault. Keep the cheapest useful reproducer.
 
-With no backlog, use `machinery check --base <base>`, run the affected tests, then
-`machinery landing --base <base>` on the integrated revision. For a story, keep the
+Preview with `machinery outcome --base <base>`. Include intent and additional IDs when useful.
+Run the real tests. Use `machinery outcome --base <base> --gate` with the same selection
+and any required independent review (docs/outcomes.md). Keep the accepted base fixed.
+Use `machinery landing --base <base>` on the integrated revision. For a story, keep the
 scope, evidence and acceptance gates below. A contested path or changed commitment
 returns to planning. A builder never provides its own independent review.
 

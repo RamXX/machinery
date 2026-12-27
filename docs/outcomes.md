@@ -1,0 +1,80 @@
+# One change, one evidence decision
+
+A builder can start with a goal, its refusal cases and an accepted base. Machinery looks
+at the actual diff and derives a minimum set of obligations. The builder can add scope,
+choose tools, experiment and discard ideas. No tracker, planner or wave is required.
+
+## Local work
+
+Capture the base before work starts. In CI use the base supplied by the integration
+system. Use the ticket desk from the [getting started guide](getting-started.md) for this
+example. The extra ID keeps the invariant visible even before the first edit.
+
+```sh
+base=$(git rev-parse HEAD)
+outcome() {
+  machinery outcome --base "$base" --intent "Keep a closed ticket's resolution" \
+    --ids inv:closed-has-resolution "$@"
+}
+outcome
+```
+
+Read the claims. A preview is a plan. Change the implementation as needed. Commit it,
+then run the actual boundary test and ask for a verdict.
+
+```sh
+machinery run -- sh e2e/tickets_test.sh
+outcome --gate
+```
+
+A routine change with current evidence can finish here locally. The standard landing
+still runs on the integrated revision. A failed gate lists what remains. The JSON form
+`outcome --gate --json` carries the same decision and exit status for automation.
+Keep the original base even after rebases. If it stops being an ancestor, reconcile
+with the integration system before selecting a new base.
+
+## Independent challenge
+
+For higher tiers or changed commitments, the harness collects three lines. The following
+commands belong to **two independent contexts** with the same outcome arguments, clean
+commit and project. Each role receives its own actor, session and agent identity from
+the harness. The builder runs the automatic checks before submitting.
+
+```sh
+outcome --record build --actor "$BUILDER" > "$ARTIFACTS/build.json"
+```
+
+The verifier starts from the original request and the product. Withhold the builder's
+report until the verifier has recorded a prediction. The verifier chooses how to test
+it and records what actually happened. For example, try a second close and compare the
+stored resolution byte for byte. Check the durable state even if the refusal looks right.
+
+```sh
+outcome --record predict --actor "$VERIFIER" \
+  --observation "A refused second close corrupts the resolution" \
+  --expect "The stored bytes are unchanged" > "$ARTIFACTS/predict.json"
+# Exercise the real system. Set VERDICT to accept or reject and OBSERVED to the result.
+outcome --record "$VERDICT" --actor "$VERIFIER" \
+  --observed "$OBSERVED" > "$ARTIFACTS/verdict.json"
+```
+
+The integration job assembles the three records in order and rechecks the evidence.
+
+```sh
+cat "$ARTIFACTS/build.json" "$ARTIFACTS/predict.json" "$ARTIFACTS/verdict.json" > "$ARTIFACTS/review.jsonl"
+outcome --gate --review "$ARTIFACTS/review.jsonl"
+```
+
+Keep the artifact directory outside the checkout. Control who can publish each line.
+These records identify the statements presented to Machinery. The harness owns their
+provenance. An actor string alone cannot prove independence. A changed business promise
+still needs its owner's authorization. The outcome gate has no ability to grant that
+authorization or to close a backlog issue.
+
+## When an outcome is too broad
+
+An unknown implementation dependency, a build manifest or a changed contract can expand
+the selection to every active ID. Check the reported path. Add genuine trace mappings
+or formal dependencies when available. Do not narrow the base to evade a wider test run.
+On projects carrying historical debt, keep the full landing and work through the existing
+debt process if a selected obligation is still owed. See [the contract](formats.md#123-an-outcome-without-a-scheduler).

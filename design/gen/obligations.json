@@ -32,6 +32,18 @@
       "title": "Required IDs have no current execution evidence."
     },
     {
+      "id": "fm:outcome-review",
+      "kind": "fm",
+      "source": "design/failure-modes.yaml",
+      "title": "A builder approves a changed promise or reuses approval of another revision."
+    },
+    {
+      "id": "fm:outcome-scope",
+      "kind": "fm",
+      "source": "design/failure-modes.yaml",
+      "title": "A builder selects a convenient subset or relies on stale evidence."
+    },
+    {
       "id": "fm:reassigned-work",
       "kind": "fm",
       "source": "design/failure-modes.yaml",

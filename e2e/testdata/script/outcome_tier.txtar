@@ -1,0 +1,32 @@
+# A changed action can carry more risk than the transitions it drives.
+fixture starter
+exec sh -c 'sed "/^design:/r risk-field" machinery.yaml > m.tmp && mv m.tmp machinery.yaml'
+cp risk.yaml design/risk.yaml
+exec machinery gen
+gitinit
+exec git branch base
+exec sh -c 'echo "# close change" >> bin/tickets'
+gitcommit 'touch the consequential action'
+exec machinery run -- sh e2e/tickets_test.sh
+exec mrun 1 outcome --base base --ids tc:TICK-e15af4 --gate
+stdout 'tier: consequential, independent review: true'
+stdout 'act:Ticket.close  action'
+stdout 'independent review required'
+! stdout 'contract changed'
+# The end-to-end observations cannot hide a missing abuse case in the design.
+exec mrun 1 outcome --base base --record build --actor builder
+stderr 'tiered-action-abuse: act:Ticket.close'
+! stdout .
+exec sh -c 'echo "version: 1" > design/owed.yaml'
+exec mrun 1 outcome --base base --gate
+stdout 'working tree has uncommitted changes'
+
+-- risk-field --
+  risk: design/risk.yaml
+-- risk.yaml --
+version: 1
+areas:
+  - name: resolution
+    tier: consequential
+    why: Support relies on the stored resolution.
+    ids: ["act:Ticket.close"]

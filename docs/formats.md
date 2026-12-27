@@ -583,6 +583,7 @@ excused:                        # the entries, exactly as in evidence.adapter.ex
 | `machinery checks` | Prints the declaration of applicable checks (section 3.4). A report, never a gate. |
 | `machinery run -- <command...>` | Runs a test command and records a receipts file (section 10). `--adapter go-test-json -- go test ...` also writes the receipts of an existing Go suite from its event stream, and with `--streams -- <command>` from the streams a wrapper leaves, with `--allow-no-streams` and `--keep-streams <dir>` (section 10.3). `--adapter junit-xml -- <command>` writes the receipts of a suite in any language from the JUnit XML reports the command leaves in `MACHINERY_JUNIT_XML`, with `--allow-no-streams` (section 10.6). |
 | `machinery verify` | Stage `verify` (section 12). `--allow-dirty`, `--affected --base <ref>`, `--story <id>`, `--partly`, `--inconsistent`. |
+| `machinery outcome --base <ref>` | Preview the obligations of a change or gate them without a tracker (section 12.3). |
 | `machinery affected --base <ref>` | Prints the obligation ids a change touches (section 12.1). |
 | `machinery landing --base <ref>` | The end gate: `check`, the full suite through `run`, `verify` (section 12.2). A failed landing marks the integration branch red. `--repair`; `--clear-red --reason <text>`. |
 | `machinery owed list` | Prints the owed list. |
@@ -4485,6 +4486,67 @@ needs `--close`; without a red marker it changes nothing.
 `red: cleared <short sha> (<stages>): <reason>`, or `red: none` when there is no marker, and
 exits 0. It runs nothing else, takes no `--base`, and an empty reason is a usage error.
 `machinery status` prints the red line first (section 14).
+
+### 12.3 An outcome without a scheduler
+
+```
+machinery outcome --base <ref> [--ids <id>,... | --all] [--intent <text>] [--json]
+machinery outcome --base <ref> [--ids <id>,... | --all] [--intent <text>] --gate [--review <file>] [--json]
+machinery outcome --base <ref> [--ids <id>,... | --all] [--intent <text>] --record <kind> --actor <name> [fields]
+```
+
+Use the accepted base, an ancestor of HEAD or HEAD itself. Resolve it once. The caller
+chooses that base and the intent. CI should supply both independently of the builder.
+This command reads no backlog, takes no locks, runs no test command and changes no
+tracker, review file, wave, landing or receipt. A project with a tracker can use it too.
+The outcome is a local decision. It cannot close a story, authorize changed business
+meaning, discharge a mathematical proof or replace landing.
+
+**Preview.** Union the active IDs supplied by repeatable `--ids` with the affected
+obligations of section 12.1 and the actions those mappings used. Include all active IDs
+on uncertain impact, a changed build manifest or a change to the configuration, adoption
+or excused files, design sources or formal directory. List the latter contract paths
+separately. Require independent review when any of them change or the highest applicable
+tier is consequential or higher. An explicit selection can only add work. Use `--all` instead of `--ids` to select all active IDs. Reject an
+unknown or inactive ID. An empty preview or a dirty tree can guide iteration.
+
+Text shows the revision, scope, tier, review requirement, reasons to widen, changed
+promises, IDs with their titles and evidence states, and the verdict. JSON version 1
+has `version, base, commit, scope, intent, dirty, tier, review_required, full_reason,
+contract_changes, claims, verdict, findings`. Each claim gives `id, title, state, owed`.
+An action has state `action`, separate from execution evidence. Sort paths and IDs.
+The scope key is the SHA-256 hex of a versioned JSON tuple binding the project path
+inside git, full base and HEAD, contract hash, intent, tier and sorted IDs. The verdict
+is `preview` until gated. A preview exits 0 even with outstanding obligations.
+
+**Gate.** Require a clean commit, at least one obligation, checks with the base ratchet
+and without the tracker, section 12 verification for these IDs, and the same per-ID,
+debt, formal model, replay and vital checks as a story (section 15.6). An action alone
+cannot demonstrate an outcome. The command computes the evidence directly. No separate
+proof post is needed for routine work under unchanged commitments. Require the review
+below when indicated. A supplied review always counts, including a rejection.
+Print `passed` (exit 0) or `blocked` (exit 1) with findings, including warnings.
+Usage errors exit 2. Invalid inputs and operational failures may exit before rendering.
+
+**Portable review.** A record command emits one JSON line on stdout. Store the lines
+outside the working tree or in ignored local storage. The trusted harness supplies
+actor names, preserves the order and integrity of the records, and delivers the
+verifier a fresh context. Each record binds `version: 1`, `scope`, `kind`, `actor`
+and, when provided, `session` and `agent` from section 15.1. Use a clean commit and
+a single word for the actor. A review consists of exactly these lines, in order:
+
+1. `--record build` after the builder has demonstrated the outcome. Recheck all
+   automatic gate conditions before emitting this line.
+2. `--record predict --observation <disproof> --expect <expectation>` from an independent
+   verifier before reading the builder's evidence. Recording this does not read receipts.
+3. `--record accept|reject --observed <result>` by that same verifier context.
+
+Use the same base, IDs and intent for all three. Refuse malformed records, blank required
+fields, mismatched scope, self-review, a shared session with the same agent, and a
+verdict from another context. Apply the session warnings of section 15.6. An explicit
+rejection blocks. A new commit requires new records, even for exempt paths. The gate
+always rechecks the current evidence. These are attributed statements. The tool cannot
+authenticate authors, prove when they read a document or establish honesty.
 
 ## 13. Proof
 

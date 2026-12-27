@@ -1,0 +1,16 @@
+# Execute the guide, including the portable exchange, in the real starter.
+fixture starter
+exec machinery gen
+gitinit
+exec sh -c 'echo .rundoc.sh >> .git/info/exclude'
+mkdir .machinery/artifacts
+env ARTIFACTS=.machinery/artifacts
+env BUILDER=dev
+env VERIFIER=check
+env VERDICT=accept
+env OBSERVED='The refused close preserved the exact record'
+env MACHINERY_SESSION=
+env MACHINERY_AGENT=
+exec rundoc $REPO/docs/outcomes.md
+stdout -count=2 '^verdict: passed$'
+stdout 'inv:closed-has-resolution  proven'

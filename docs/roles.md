@@ -7,7 +7,9 @@ are judgment. The contract is `docs/formats.md`, sections 15, 21 and 23.
 
 For a local change under an existing commitment, a single builder may explore and
 implement in one context (section 19). Keep independent acceptance separate. The
-coordinated roles below apply when scheduling shared work.
+coordinated roles below apply when scheduling shared work. [An outcome](outcomes.md)
+uses the same evidence and tier requirements without creating a backlog. A scheduler
+can transport its portable review records. It cannot change their scope or verdict.
 
 ## The roles
 

@@ -12,6 +12,8 @@ trace:
     - e2e/testdata/script/plan_group.txtar
     - e2e/testdata/script/plan_incremental.txtar
     - e2e/testdata/script/probe_control.txtar
+    - e2e/testdata/script/outcome_local.txtar
+    - e2e/testdata/script/outcome_review.txtar
     - e2e/testdata/script/docs_ticket_refusal.txtar
 commands:
   e2e: ["make", "e2e"]

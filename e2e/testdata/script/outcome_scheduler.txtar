@@ -1,0 +1,37 @@
+# A configured tracker does not control the outcome verdict.
+fixture starter
+exec sh -c 'printf "backlog:\n  tool: bd\n" >> machinery.yaml'
+exec machinery gen
+gitinit
+# The harness puts HOME inside this repo. Keep the tracker's user settings outside the diff.
+exec sh -c 'echo /.home/ >> .git/info/exclude'
+env MACHINERY_NO_BACKLOG=1
+exec mrun 1 outcome --base HEAD --ids inv:closed-has-resolution --gate
+stdout 'unproven: inv:closed-has-resolution'
+exec machinery run -- sh e2e/tickets_test.sh
+exec machinery outcome --base HEAD --ids inv:closed-has-resolution --gate --json
+stdout '"verdict":"passed"'
+cp stdout .machinery/before
+env MACHINERY_NO_BACKLOG=
+exec bd init --stealth --non-interactive -p desk
+exec bd create --id desk-c --title 'Keep resolution' --body-file body.txt --silent
+exec git status --porcelain
+! stdout .
+exec machinery outcome --base HEAD --ids inv:closed-has-resolution --gate --json
+cmp stdout .machinery/before
+exec mrun 1 story desk-c
+stdout 'no proof'
+exec machinery proof --story desk-c --actor developer --post
+exec machinery story desk-c
+stdout 'machinery story: 1 passed'
+exec machinery outcome --base HEAD --ids inv:closed-has-resolution --gate --json
+cmp stdout .machinery/before
+exec sh -c 'echo "# change" >> bin/tickets'
+gitcommit 'invalidate the observation'
+exec mrun 1 story desk-c
+stdout 'unproven: inv:closed-has-resolution'
+exec mrun 1 outcome --base HEAD --ids inv:closed-has-resolution --gate
+stdout 'unproven: inv:closed-has-resolution'
+
+-- body.txt --
+machinery:ids inv:closed-has-resolution
