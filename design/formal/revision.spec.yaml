@@ -6,8 +6,10 @@ questions: [ordering, concurrency]
 machine: Candidate
 properties: CandidateProps
 sources:
-  read_at: fbfe9a1dd20b297463f41ea2913d681177545786
+  read_at: 7e24d2a2dd118e3a1dfa20cf1c6022f4413eabfe
   paths: [design/machines/Candidate.machine.json, internal/pm/outcome.go, internal/pm/attestation.go, internal/cli/outcome.go]
+  log:
+    - {at: "7e24d2a2dd118e3a1dfa20cf1c6022f4413eabfe", from: "fbfe9a1dd20b297463f41ea2913d681177545786", class: "no-effect", evidence: "The new Candidate machine generated the checked skeleton in the same commit. The gate implementation changed only by two trace comments."}
 assumptions:
   - id: A1
     text: A gate invoked after the revision advances checks the old review against the new scope, even if prediction preceded the advance.
