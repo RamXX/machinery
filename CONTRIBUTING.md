@@ -73,16 +73,16 @@ See `CLAUDE.md`.
 
 ## Check the tool against its own promises
 
-The root project declares selected failure modes in `design/failure-modes.yaml`. On a
-clean commit after `make tools`, run `make self` for these cases. Each testscript drives
-the real CLI, checks a specific result and emits a receipt through `pkg/receipt` with
-the script's own name. The receipt belongs to the outer run. The temporary project
-inside the script has its own independent ledger.
+The [root design](docs/design-exploration.md#machinerys-own-design) models evidence,
+acceptance and superseded reviews. On a clean commit after `make tools`, run `make self`.
+Each testscript drives the real CLI and records an observation through `pkg/receipt`.
+The outer run owns those receipts. The worktrees inside the replay have their own ledgers.
 
-`make self` exercises a subset and runs `outcome --base HEAD --all --gate` as a
-self-test of the current inventory. To assess a branch, use the actual accepted base.
-An inventory check alone says nothing about authorization for changed promises.
-`make -s compare` measures the local command overhead of both workflows.
-`make verify` collects the same evidence while running
-the whole suite once and also checks the CRM. See [the design direction](docs/autonomy.md)
-and [the evaluation plan](docs/autonomy-evaluation.md) for the reasoning behind this pilot.
+The self-test reproduces the TLA+ and Alloy results, verifies the full inventory
+and checks that the critical gate refuses a missing independent review. This is
+an expected refusal in a controlled experiment. Assess a real change with
+[its accepted base and independent review](docs/outcomes.md).
+
+`make -s compare` measures local command overhead. `make verify` collects the same
+evidence during the whole suite and runs the CRM landing. See the
+[design direction](docs/autonomy.md) and [evaluation plan](docs/autonomy-evaluation.md).

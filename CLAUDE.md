@@ -30,7 +30,7 @@ behavior the contract does not describe is not built: change the contract first.
 | `make tools` | Installs the pinned external tools into `.bin/`. |
 | `make check` | Formatting, `go vet`, build. Run it before every commit. |
 | `make e2e-one S=<name>` | One script. Run the scripts your change affects. |
-| `make self` | Exercise the declared CLI failure modes on a clean commit and verify their receipts. |
+| `make self` | Reproduce the acceptance models, verify CLI observations and test refusal without review. |
 | `make e2e` | The whole suite. Run it once, at the end, not per change. |
 | `make formal` | The `formal_` scripts, TLC and Alloy for real. |
 | `make verify` | Full verification, including the reference project (needs Docker). |
@@ -48,8 +48,9 @@ behavior the contract does not describe is not built: change the contract first.
   `fixture <name>` copies a fixture project into the work directory; `gitinit` makes it a git
   repository and commits; `gitcommit <message>` commits everything; `exec mrun <code> <args...>`
   runs machinery and fails unless it exits with exactly that code.
-- For a declared failure mode, put its verifies tag in the script. End the script with
-  `observed <id> '<what was observed>'` after checking the result. Include the script in
+- For an execution obligation, put its verifies tag in the script. End the script with
+  `observed <id> '<what was observed>'` after checking the result. Include observed effects for transition cases and use
+  `replayed` with the actual result for a counterexample. Include the script in
   `trace.tests` and `make self`. Regenerate obligations with `.bin/machinery gen`.
 - Every behavior has a script, including the refusals: what must fail, with which message.
 - Never weaken, skip or delete a test to get green. A missing tool fails; it never skips.

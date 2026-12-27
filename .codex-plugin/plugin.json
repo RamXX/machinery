@@ -1,7 +1,7 @@
 {
   "name": "machinery",
   "version": "2.5.1",
-  "description": "Join a design to evidence from real end-to-end runs, plan the unproven as a backlog graph, and gate each story by its risk tier.",
+  "description": "Design with Modelith and XState, challenge assumptions with TLA+ and Alloy, and verify outcomes against real execution evidence.",
   "author": {
     "name": "The Machinery Authors",
     "url": "https://github.com/RamXX/machinery"
@@ -15,13 +15,17 @@
     "end-to-end-testing",
     "formal-verification",
     "backlog",
-    "brownfield"
+    "brownfield",
+    "modelith",
+    "xstate",
+    "tla",
+    "alloy"
   ],
   "skills": "./skills/",
   "interface": {
     "displayName": "machinery",
-    "shortDescription": "Design, evidence and backlog in one loop",
-    "longDescription": "Lint a Modelith model and XState machines, generate transition cases, prove them end to end on the real system, plan what is unproven as backlog stories, and add formal models where the risk calls for them.",
+    "shortDescription": "Explore designs and verify outcomes",
+    "longDescription": "Design with Modelith and XState, challenge assumptions with TLA+ and Alloy, and verify outcomes against real execution evidence. Work locally from a goal or coordinate reviewed stories by risk tier.",
     "developerName": "The Machinery Authors",
     "category": "Developer Tools",
     "capabilities": [
@@ -30,9 +34,9 @@
     ],
     "websiteURL": "https://github.com/RamXX/machinery",
     "defaultPrompt": [
-      "Adopt machinery for this part of the codebase",
-      "Plan the owed obligations as backlog stories",
-      "Verify this story as a fresh verifier"
+      "Explore the riskiest assumption in this design with Machinery",
+      "Model concurrent retries and ownership before implementation",
+      "Verify this change against its accepted base"
     ],
     "brandColor": "#2563EB",
     "screenshots": []

@@ -1,0 +1,12 @@
+# The design walkthrough runs against the reference project in a full checkout.
+env MACHINERY_REPO=$REPO
+exec rundoc $REPO/docs/design-exploration.md
+stdout 'checked: 2 machines, 18 cases'
+stdout 'tiers: passed; checked: 0 tier candidates, 4 areas'
+stdout 'checked: 4 areas, 17 consequential ids, 11 critical ids'
+! stdout 'in no area'
+stdout 'formal: passed; checked: 2 machines, 9 states, 1 models'
+stdout 'machinery formal check: 1 passed, 0 failed, 0 not demonstrated'
+stdout 'tier: critical, independent review: true'
+stdout 'cx:deal-win:race'
+stdout 'verdict: preview'

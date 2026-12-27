@@ -19,7 +19,7 @@ images, module dependencies and current vulnerability data.
 |---|---|
 | `make check` | The working tree builds, passes formatting and vet, and passes Machinery's own design and architecture checks. |
 | `make ci` | One clean revision passes those checks, CRM vet, govulncheck for both modules and Gitleaks on history reachable from HEAD. Both modules build and pass vet on Linux. |
-| `make verify` | The native end-to-end suite, including TLC and Alloy, produces evidence for the CLI. CRM landing runs the service with Postgres and a browser, verifies its receipts and tries controlled mutations. |
+| `make verify` | TLC and Alloy reproduce the root models. The native suite exercises the CLI and checks refusal without independent review. CRM landing runs the service with Postgres and a browser, verifies its receipts and tries controlled mutations. |
 | `make assurance` | CI and verification passed together at one revision. Both sets of obligations were fully proven by the recorded runs and the probe killed every mutation it attempted. |
 
 Run `make assurance BASE=<accepted-commit>` on a clean candidate. The CRM comparison

@@ -5,7 +5,7 @@
     "url": "https://github.com/RamXX/machinery"
   },
   "metadata": {
-    "description": "machinery: design, evidence and backlog in one loop, with formality that follows risk."
+    "description": "Design with Modelith and XState, challenge assumptions with TLA+ and Alloy, and verify outcomes against real execution evidence."
   },
   "plugins": [
     {

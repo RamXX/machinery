@@ -33,7 +33,8 @@ Run destructive examples only in disposable repositories. Use the real binary.
 
 ## What has been exercised since the baseline
 
-On main, run `make self` to exercise the CLI failure modes, including uncertain impact,
+On a clean commit, `make self` reproduces the [acceptance models](design-exploration.md#machinerys-own-design)
+and exercises the CLI failure modes, including uncertain impact,
 grouping, checker comparison and review of changes to existing tests. A product change
 paired with insertions that bypassed an assertion once passed with fresh receipts.
 That case now requires independent review at both outcome and landing. See

@@ -11,6 +11,14 @@ coordinated roles below apply when scheduling shared work. [An outcome](outcomes
 uses the same evidence and tier requirements without creating a backlog. A scheduler
 can transport its portable review records. It cannot change their scope or verdict.
 
+## Before work fans out
+
+Ask which mistaken assumption would force several workers to redo their work.
+[Explore that premise](design-exploration.md) with the smallest useful design or
+experiment. Inspect the risk candidates, decide the tier and give the verifier
+a concrete behavior to disprove. A formal trace can become that experiment.
+Keep authorship and independent acceptance separate.
+
 ## The roles
 
 | Role | Prompt | Goal | May write | Never |

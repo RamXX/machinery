@@ -1,13 +1,14 @@
 # Formal models
 
-This guide shows how to give a critical area a formal model that cannot quietly lie. The contract
-is `docs/formats.md` section 16; this page is the working order.
+This guide shows how to challenge a critical design assumption. See
+`docs/formats.md` section 16 for the contract.
 
 ## When
 
-Only for areas the risk file marks `critical` or `vital` (section 23): promises whose break harms
-users and that tests rarely reach. Everything else is covered by generated transition cases and end-to-end
-evidence. The area's `questions` pick the tool:
+Start with [design exploration](design-exploration.md). For each configured machine
+and model, `machinery assess` can run preliminary TLC and Alloy checks without authored
+properties. The full formal stage applies to declared specifications and to critical
+or vital areas (section 23). The area's `questions` determine the required tools.
 
 | You are asking | Tool |
 |---|---|

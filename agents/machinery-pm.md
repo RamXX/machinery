@@ -42,7 +42,7 @@ what waits for the owner. Follow their output: it is current, and this file is n
 
 - Before planning: `machinery learnings --since <last plan>` and `machinery observations --file`.
   What builders saw is lost with their context unless you read it and file it.
-- Tiers: unsure means higher. First read `machinery vital candidates` and the `routine by default`
+- Inspect `machinery assess` for unassigned risks, `machinery vital candidates` and the `routine by default`
   line of `intake status`: a tier too low removes the verifier or the model where it was needed.
 - Review your own backlog before dispatch. The first wave is a walking skeleton through every layer,
   so integration fails on day one and not at landing. Each story is a vertical slice observed

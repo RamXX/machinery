@@ -47,7 +47,7 @@ machinery predict <story> --observation "<what would disprove it>" --expect "<pr
   the builder's framing; until then, read only what the brief points to.
 - Then read `machinery proof --story <story>`: its commit, each criterion, and its `not proven` and
   `limits` parts. The brief lists the formal weakenings since the base and the unproven assumptions;
-  judge whether the claim still stands with them.
+  reproduce formal results with `machinery formal check --verify` and challenge assumptions at the real boundary.
 - Make the observation for real: run what you predicted, or point to a check written independently
   of the builder that covers it, and run `machinery verify --story <story>`. A skipped or unexecuted
   check is inconclusive. Check durable state and side effects as well as the response.

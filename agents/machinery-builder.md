@@ -45,7 +45,7 @@ story's paths, and nothing in the backlog but your proof.
 - Never weaken a test, an assertion or a baseline to get a pass. Your report is a claim; the proof
   from evidence is what counts, and what you did not observe is a limit. A commit after the
   acceptance voids it: run the suite and post a proof at the new head (`docs/method.md`, step 4).
-- Post the proof with what you know:
+- Replay a `cx:` trace in order. Check durable effects before reporting reproduced or refuted.
 
 ```
 machinery proof --story <id> --post --limit "<claim still unproven>" \

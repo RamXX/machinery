@@ -4,21 +4,58 @@
 [![Verification snapshot](docs/assurance/verify.svg)](docs/assurance.md)
 [![Go Reference](https://pkg.go.dev/badge/github.com/RamXX/machinery/v2.svg)](https://pkg.go.dev/github.com/RamXX/machinery/v2)
 
-Machinery is verification infrastructure for autonomous software engineering.
-Give a coding agent a goal and room to solve it. Use the CLI to answer three questions.
+**Machinery is design and verification infrastructure for autonomous software engineering.**
 
-1. **What must still work?** The design generates stable obligations for behavior,
-   including refusals and failure cases. The actual change determines which promises
-   need attention. An agent can add to that set.
-2. **What did we observe?** End-to-end tests produce receipts tied to a revision.
-   Machinery checks those observations against the obligations. Higher-risk behavior
-   also needs independent challenge, formal models or explicit proof obligations.
-3. **Can this change proceed?** [Gate an outcome](docs/outcomes.md) without a tracker,
-   or coordinate a team using stories and waves. Both use the same behavioral
-   requirements. Run the full landing gate on the integrated revision.
+A coding agent can explore several designs, discard an approach and choose how to
+implement a change. Machinery gives the agent executable ways to find a bad assumption
+early and show what the finished system does.
 
-Start with [the ticket example](#ten-minutes) or read
-[why the design separates work from evidence](docs/autonomy.md).
+[Explore a design](docs/design-exploration.md) · [Try the ticket desk](#ten-minutes) · [Gate a change](docs/outcomes.md) · [Use the agent skill](skills/machinery/SKILL.md)
+
+## Can two people win the same deal?
+
+The [reference CRM](examples/crm/) lets a deal owner or an administrator win a
+qualified deal. Suppose both act at once. Which user succeeds? How many wins
+and audit entries survive?
+
+| Question | Design and experiment |
+|---|---|
+| Who owns a deal? | [Modelith](examples/crm/design/model/crm.modelith.yaml) describes entities, relationships, permitted actions and business invariants. |
+| What happens after a win, a timeout or a refusal? | An [XState machine](examples/crm/design/machines/Deal.machine.json) defines legal behavior. Machinery generates transition cases and compares event cases with the XState runtime. |
+| Can two requests each record a win? | [TLA+ and TLC](examples/crm/design/formal/deal-win.spec.yaml) explore interleavings. Remove atomicity and TLC finds a sequence that violates `WinAuditedOnce`. |
+| Can an unrelated user write this record? | [Alloy](examples/crm/design/formal/crm_props.als) explores bounded arrangements of users, ownership and roles for a violation of the access rules. |
+| Does the implementation prevent the race? | The [replay test](examples/crm/e2e/replay_test.go) drives the [counterexample](examples/crm/design/formal/traces/deal-win.race.trace.json) against real PostgreSQL. It requires one HTTP 200, one 409, one durable win and one applied audit entry. |
+
+## From requirement to acceptance
+
+```mermaid
+flowchart TD
+    R[Caller goal and refusal cases] --> M[Modelith domain]
+    R --> X[XState lifecycle]
+    M -->|structure| A[Alloy]
+    X -->|ordering, concurrency, recovery| T[TLA+ and TLC]
+    M --> O[Generated obligations]
+    X --> O
+    A -->|findings and assumptions| O
+    T -->|counterexample traces| O
+    O --> E[Exercise the implementation]
+    E --> V[Verify receipts at the candidate revision]
+    V --> G[Apply risk and independent review gates]
+```
+
+The agent chooses the abstraction, states the properties and explores alternatives.
+Machinery derives tables, obligations and formal skeletons. It checks consistency,
+reachability, mutations and drift. The agent can build and test in any order.
+At acceptance, the actual diff sets a minimum scope. Reviewers can challenge the
+claims independently. Use a [local outcome](docs/outcomes.md) or coordinate
+[stories and waves](docs/pm.md). Both use the same design and evidence.
+
+**Machinery checks itself.** Its [acceptance model](design/model/acceptance.modelith.yaml)
+asks whether a builder can self-approve, a receipt can cover the wrong revision,
+or a late approval can authorize a successor. TLC produces a stale approval
+when the decision is applied without rechecking the revision. The [two-worktree replay](e2e/testdata/script/outcome_late.txtar)
+checks that the CLI refuses it. Run `make self` to reproduce both formal models
+and exercise the gate. [See what this establishes](docs/design-exploration.md#machinerys-own-design).
 
 The badges name the last [locally verified revision](docs/assurance.md). Run
 `make assurance-check` to see whether its inputs still match this checkout.
@@ -73,7 +110,7 @@ with `machinery plan` and schedule them with `machinery waves`. The ratchet
 (`machinery check --base`) stops the list from growing by accident and reports any change that
 weakens a rule.
 
-No model sits inside any of these checks. Agents do the work that needs judgment: questioning the
+No language model decides whether a mechanical check passes. Agents do the work that needs judgment: questioning the
 product owner, naming things, writing the design and the code. The verdicts come from a
 deterministic program, so the same bytes get the same answer every time, and each check prints
 what it counted. A check that found nothing to check reports "not demonstrated". It never passes
@@ -108,12 +145,12 @@ process step was followed.
 
 ## Formality follows risk
 
-Most of a system does not deserve a formal model, and a few parts of it deserve much more than
-tests. A risk file sorts areas into tiers, and each tier adds to the one before it:
+Ask which mistake would be most expensive to discover after implementation.
+A risk file sorts areas into tiers. Each tier adds to the one before it.
 
 | Tier | What the work needs |
 |---|---|
-| Routine | Machines and end-to-end cases generated from them. |
+| Routine | Execution evidence for applicable obligations, including generated transition cases where machines exist. |
 | Consequential | A fresh verifier, who predicts what the proof must show before reading it. |
 | Critical | A formal model: TLA+ for ordering, concurrency and recovery, Alloy for structure. TLC and the Alloy analyzer run for real. |
 | Vital | Exact properties over its ids, a small core shaped for a later machine-checked proof, and its assumptions with evidence. |
@@ -122,6 +159,23 @@ The model checkers are there because some bugs do not show up in any test you wo
 write. On the first large project we tried this on, hand-written TLA+ and Alloy models turned up
 nine design flaws in access control and audit code that had passing tests, and all nine were then
 reproduced on the running system.
+
+### When do the tools run?
+
+- `machinery lint` runs Modelith for `design.models` and checks configured
+  `design.machines` against the supported XState v5 JSON subset. Enable
+  `tools.xstate: true` to also run the actual XState package.
+- `machinery assess` can explore machine reachability and relational consistency
+  on a committed snapshot before you write custom properties.
+- For each critical or vital question, [scaffold a matching spec](docs/formal.md)
+  with `machinery formal new`. Generate its skeleton with `machinery formal gen`.
+  Supply the properties, assumptions, bounds and mutations. Mixed risks can use both tools.
+- `machinery formal check` executes the analyzers and records results.
+  `machinery check` validates recorded results and drift without running Java.
+  `machinery formal check --verify` and `machinery landing` reproduce the models.
+  Claims apply within their bounds. Deferred work and pending proofs remain explicit.
+- For specialized rules, [register an external checker](docs/external-checkers.md).
+  Compare its findings with `machinery checkers run --compare`.
 
 ## Existing projects
 
@@ -185,6 +239,8 @@ six obligations, each observed on the running system at that commit.
 | Step | Command | What you get |
 |---|---|---|
 | Lint and cross-check the design | `machinery lint` | Every state answers every event; model, machines and contracts agree. |
+| Explore assumptions | `machinery assess`, `machinery vital candidates` | Risk candidates and preliminary formal checks. |
+| Challenge critical properties | `machinery formal check` | Reach witnesses, mutation results and traces for counterexample replay. |
 | Generate what follows from it | `machinery gen` | Runtime transition tables and a list of obligations with stable ids. |
 | Check the code against it | `machinery check` | Static stages: trace, layering, tests policy, drift; with `--base`, the ratchet. |
 | Preview or gate a change | `machinery outcome --base main` | Actual impact, risk and evidence. Add `--gate` for a decision. |
@@ -215,6 +271,7 @@ six obligations, each observed on the running system at that commit.
 | Existing code and a backlog | [docs/brownfield.md](docs/brownfield.md): assess, rehearse, adopt one area at a time, evidence from the suite you have |
 | A backlog to plan and schedule | [docs/pm.md](docs/pm.md) |
 | A team of agents to run | [docs/method.md](docs/method.md) |
+| An uncertain design or concurrency risk | [docs/design-exploration.md](docs/design-exploration.md) |
 | A critical or vital area to model | [docs/formal.md](docs/formal.md) |
 | Machines to write | [docs/machine-format.md](docs/machine-format.md) |
 | A deterministic checker of your own | [docs/external-checkers.md](docs/external-checkers.md) |
@@ -225,7 +282,10 @@ is in [examples/crm](examples/crm).
 
 ## For coding agents
 
-The plugin ships one small skill (`skills/machinery/SKILL.md`), one prompt per role under
+The [skill](skills/machinery/SKILL.md) routes agents to [design exploration](skills/machinery/references/design.md),
+[formal experiments](skills/machinery/references/formal.md) and [evidence and review](skills/machinery/references/evidence.md)
+as needed. Installing the CLI alone leaves agent configuration unchanged.
+The plugin also ships one prompt per role under
 `agents/` (planner, modeler, builder, verifier, checker and an experimental delegate; see
 [docs/roles.md](docs/roles.md)), and three hooks (`hooks/hooks.json`, see
 [docs/hooks.md](docs/hooks.md)): the status when a session starts, the static check before
@@ -246,7 +306,7 @@ machinery outcome --base main --gate
 Read [the rationale](docs/autonomy.md) and [the evaluation plan](docs/autonomy-evaluation.md).
 An agent can choose its local experiments and group related obligations with
 [`plan --group`](docs/pm.md#choose-the-unit-of-work). Each claim still needs evidence.
-Use `make self` on a clean commit to check the CLI against its own declared failure modes.
+Use `make self` on a clean commit to exercise the CLI against its own design.
 
 ## Development
 

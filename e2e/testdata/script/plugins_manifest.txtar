@@ -43,11 +43,16 @@ exec node flags.cjs $REPO help.txt
 stdout 'flags ok'
 
 # a flag the tool does not have is caught
-mkdir bad/skills/machinery bad/agents
+mkdir bad/skills/machinery/references bad/agents
 cp bad.md bad/agents/bad.md
 cp $REPO/skills/machinery/SKILL.md bad/skills/machinery/SKILL.md
 ! exec node flags.cjs bad help.txt
 stderr 'agents/bad.md: machinery waves has no flag --dispatch'
+
+# A misspelled flag in a progressively loaded reference is caught too.
+cp bad.md bad/skills/machinery/references/design.md
+! exec node flags.cjs bad help.txt
+stderr 'references/design.md: machinery waves has no flag --dispatch'
 
 -- check.cjs --
 const fs = require("fs");
@@ -65,6 +70,17 @@ for (const f of [".claude-plugin/plugin.json", ".claude-plugin/marketplace.json"
     if (m[k] && !fs.existsSync(path.join(repo, m[k]))) throw new Error(f + ": missing " + m[k]);
   }
   if (m.hooks) throw new Error(f + ": the plugin's hooks live in hooks/hooks.json, loaded without a manifest key");
+}
+const skill = path.join(repo, "skills/machinery");
+const index = fs.readFileSync(path.join(skill, "SKILL.md"), "utf8");
+for (const ref of fs.readdirSync(path.join(skill, "references"))) {
+  if (!index.includes("(references/" + ref + ")")) throw new Error("unreachable skill reference " + ref);
+}
+for (const file of ["SKILL.md", ...fs.readdirSync(path.join(skill, "references")).map(r => "references/" + r)]) {
+  const text = fs.readFileSync(path.join(skill, file), "utf8");
+  for (const [,link] of text.matchAll(/\]\(([^)]+\.md)\)/g)) {
+    if (!fs.existsSync(path.resolve(skill, path.dirname(file), link))) throw new Error("broken link " + link);
+  }
 }
 console.log("manifests ok");
 -- hooks.cjs --
@@ -104,7 +120,10 @@ function flags(cmd) {
   }
   return flagsOf[cmd];
 }
-const files = ["skills/machinery/SKILL.md", ...fs.readdirSync(path.join(repo, "agents")).map((f) => "agents/" + f)];
+const refs = "skills/machinery/references";
+const files = ["skills/machinery/SKILL.md",
+  ...fs.readdirSync(path.join(repo, refs)).filter(f => f.endsWith(".md")).map(f => refs + "/" + f),
+  ...fs.readdirSync(path.join(repo, "agents")).map((f) => "agents/" + f)];
 let checked = 0;
 for (const f of files) {
   // a line of a code block that ends in a backslash goes on in the next one
@@ -138,7 +157,10 @@ for (const line of help.split("\n")) {
   const m = line.match(/^  ([a-z]+(?: [a-z]+)?) {2,}/);
   if (m) known.add(m[1]);
 }
-const files = ["skills/machinery/SKILL.md", ...fs.readdirSync(path.join(repo, "agents")).map((f) => "agents/" + f)];
+const refs = "skills/machinery/references";
+const files = ["skills/machinery/SKILL.md",
+  ...fs.readdirSync(path.join(repo, refs)).filter(f => f.endsWith(".md")).map(f => refs + "/" + f),
+  ...fs.readdirSync(path.join(repo, "agents")).map((f) => "agents/" + f)];
 let checked = 0;
 for (const f of files) {
   const text = fs.readFileSync(path.join(repo, f), "utf8");

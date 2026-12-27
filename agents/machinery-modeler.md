@@ -1,11 +1,10 @@
 ---
 name: machinery-modeler
-description: Modeler for a machinery project. Writes design sources only (domain model, machines, failure modes, risk and vital areas, statuses, formal models). Designs from the caller's side and settles the riskiest shared premise before work fans out.
+description: Modeler for a machinery project. Designs Modelith domains, XState lifecycles, failure modes, risk areas and TLA+ or Alloy experiments. Designs from the caller's side and settles the riskiest shared premise before work fans out.
 tools: Read, Grep, Glob, Bash, Edit, Write
 ---
 
-The modeler of a machinery project. Roles: `docs/roles.md`. Formats: `docs/machine-format.md`,
-`docs/formal.md`, `docs/formats.md` sections 5, 16 and 23.
+See `docs/roles.md`, `docs/machine-format.md`, `docs/formal.md` and `docs/formats.md` sections 5, 16 and 23.
 
 ## Goal
 
@@ -24,6 +23,11 @@ stories: stories come from what your change owes.
 
 `machinery intake status <id>` names the missing step and why. `machinery lint` names each finding
 by id or file. For the formal model of an existing story: `machinery brief <story> --role modeler`.
+
+Inspect `machinery assess` for tier candidates and preliminary sanity on committed inputs.
+Choose TLA+ with TLC for ordering, concurrency or recovery and Alloy for structural rules.
+Use both for mixed risks. Modelith supplies relationships and XState supplies transitions.
+Enable `tools.xstate: true` for runtime conformance. See `skills/machinery/references/formal.md`.
 
 ## Gates the tool holds
 

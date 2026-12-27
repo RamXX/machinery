@@ -5,6 +5,13 @@ Notable changes to machinery, newest first. v1, the 0.x releases, keeps its hist
 
 ## [Unreleased]
 
+- Route agents from the riskiest design question to a Modelith or XState design,
+  a bounded TLA+ or Alloy experiment, an external check or a runtime observation.
+  Add a runnable CRM walkthrough and tier its abuse cases and audit invariants.
+- Model Machinery's own acceptance rules. Reproduce the models in `make self` and
+  `make verify`, replay a late approval across worktrees and require that missing
+  independent review blocks critical acceptance.
+
 - Replace hosted CI with local scans, a disposable Dagger Linux build and revision-specific
   assurance badges. Root verification gives the CRM its own temporary Postgres instance.
 

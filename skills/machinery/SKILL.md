@@ -1,116 +1,94 @@
 ---
 name: machinery
-description: Use when a project has a machinery.yaml, or when the user asks to design, plan, build, verify or adopt with machinery. machinery joins a design (Modelith model, XState machines, contracts, failure modes, risk tiers) to evidence from real end-to-end runs, turns what is unproven into backlog stories, and gates each story by its risk tier. Names the role a context is in (planner, modeler, builder, verifier, checker, delegate) and the command that says what to do next. Covers greenfield and adoption in an existing project.
+description: Use for design, adoption, implementation or verification in a project with machinery.yaml, or when asked to use Machinery. Turn requirements into Modelith and XState designs, explore risk with TLA+/TLC or Alloy, and gate outcomes with real execution evidence.
 ---
 
-# machinery
+# Machinery
 
-machinery is a command-line tool. Whatever it can check is a command: run it and read its findings
-instead of recalling a rule. This page tells you which role you are in and which command says what
-to do next. `docs/formats.md` is the contract; open it at the section a finding names, not before.
+Start with the caller's goal, a refusal, and the consequence of getting either wrong.
+Before committing to a design, ask **which mistaken assumption would cost the most
+to discover after implementation?** Choose the cheapest experiment that could refute it.
+Spend more effort where harm, uncertainty or shared dependencies warrant it.
 
-## Local execution
+## Choose a path
 
-For a bounded change to an existing promise, start from intent, refusals, the affected
-IDs and protected interfaces. Investigate, prototype and revise in one context. Choose
-the order of edits and tests. Spend tokens on a check that can distinguish a plausible
-wrong implementation. A previous revision or a controlled mutation can demonstrate
-that a regression check detects its fault. Keep the cheapest useful reproducer.
+- **New design or changed promise.** Read [Explore a design](references/design.md).
+  Start a new project with `machinery init`. In a coordinated project record the change
+  with `machinery intake new "<title>" --intent "..." --refuses "..."`. Establish
+  the design before deriving stories or delivering implementation changes.
+- **Existing code.** Inspect `machinery status` and `machinery assess` on a committed
+  snapshot. Without a project file, use `machinery assess --config <external-yaml>`,
+  then `machinery adopt --rehearse --config <external-yaml>`. Inspect the dry run
+  `machinery adopt --paths '<area>/**'` before authorizing writes.
+- **Bounded change within a promise.** Keep one working context. Capture the accepted
+  base, protected interfaces and refusal cases. Preview `machinery outcome --base <base>`.
+  Explore and test in any order. See [Evidence and review](references/evidence.md).
+- **A story or team.** Follow the coordination section below. The tracker is optional
+  for local outcomes. A changed commitment still needs its owner's decision.
 
-Preview with `machinery outcome --base <base>`. Include intent and additional IDs when useful.
-Run the real tests. Use `machinery outcome --base <base> --gate` with the same selection
-and any required independent review (docs/outcomes.md). Keep the accepted base fixed.
-When a test is flagged as revised, replay the old check where compatible. Check
-for disabled assertions as well as deletions. Collect the review using the inferred
-scope and pass it to landing with the same intent.
-Compare concurrent edits with `machinery overlap --base <base> --peer <checkout>`.
-Use `machinery landing --base <base>` on the integrated revision. For a story, keep the
-scope, evidence and acceptance gates below. A contested path or changed commitment
-returns to planning. A builder never provides its own independent review.
+## Match the design question to the tool
 
-## What must never happen
-
-- Counting isolated checks or doubles as real-system evidence. Respect the project test policy.
-- Stories or code before the design. A requirement changes the design first
-  (`machinery intake new`).
-- A test, a property, a tier or a baseline weakened to get a pass. A stage that is
-  `not demonstrated` blocks exactly like `failed`.
-- A generated file edited by hand (the gen directory, formal skeletons, traces, result files).
-- A claim beyond the evidence. Proven means observed on the running system at this commit.
-
-## Which role you are in
-
-In coordinated work, one role per context. A many-agent run drifts when roles blur: the builder who adjusts the design,
-the planner who patches code, the verifier who read the proof first. `docs/roles.md` says who may
-write what, what the tool verifies about each role, and why each rule exists.
-
-| Role | Owns | Never | Prompt |
-|---|---|---|---|
-| Planner | The backlog: intake, tiers, waves, landing. | Builds. | `agents/machinery-pm.md` |
-| Modeler | The design sources. | Writes code or stories. | `agents/machinery-modeler.md` |
-| Builder | One story in one worktree. | Changes the design. | `agents/machinery-builder.md` |
-| Verifier | The verdict on a story it did not build. | Edits anything. | `agents/machinery-verifier.md` |
-| Checker | A pass or fail review at set points. | Fixes what it finds. | `agents/machinery-checker.md` |
-| Delegate (experimental) | An answer under the owner's policy, or a hold. | Anything else. | `agents/machinery-delegate.md` |
-
-A consequential, critical or vital story
-still needs a verifier in a fresh context.
-
-## The command that says what is next
-
-| Question | Command |
+| Question | Choose |
 |---|---|
-| Where does the project stand? | `machinery status` |
-| What does this requirement still lack? | `machinery intake status <id>` |
-| What can run now, and in parallel? | `machinery waves` |
-| What is my assignment? | `machinery brief <story>`, with `--role verifier` or `--role modeler` |
-| What does this story still lack? | `machinery story <id>` |
-| What waits for the owner? | `machinery questions` |
-| What does a stage protect? | `machinery checks` |
+| What exists, belongs to whom, and must remain true? | Modelith entities, relationships, actions, invariants and scenarios |
+| What can happen next, including refusals, timeouts and retries? | XState v5 JSON machines. Enable `tools.xstate: true` for runtime conformance. |
+| Can two callers interleave, events reorder or retries duplicate an effect? | TLA+ checked by TLC for ordering, concurrency or recovery |
+| Can any allowed arrangement of records violate ownership or authorization? | Alloy for structure |
+| Does a dependency actually honor an assumption? | An experiment at the real interface, including failure and durable state |
+| Does a specialized rule require another analysis? | A registered external checker. Inspect `machinery checkers list`. |
 
-## Where to start
+Tools can complement one another. Start with `machinery lint` and `machinery gen`.
+Inspect risk candidates and justify the tier. An empty diff can preview as routine. Critical and vital areas require matching
+formal coverage for each question. Use [Model and challenge](references/formal.md)
+for scaffolding, reachability, mutations, counterexamples, baseline and drift.
+A vital property awaiting proof stays open even after tests and model checks pass.
 
-| Situation | Start with |
+## Construction and acceptance
+
+Choose implementation, decomposition and test order. Use small experiments or
+supplementary tests when they reveal more per token and project policy permits them.
+Keep a reproducer that distinguishes the fault. Only admissible real-system observations
+can discharge execution obligations. Never weaken a test, property, tier or baseline to pass.
+
+Run `machinery check` for static checks including formal result freshness.
+Run `machinery run -- <real suite>` at the candidate commit and `machinery verify`.
+Use the original selection and intent with `machinery outcome --base <base> --gate`.
+Respect required independent review. Compare parallel work with
+`machinery overlap --base <base> --peer <checkout>`. Use `machinery landing --base <base>`
+for the integrated revision, including formal reproduction where applicable.
+
+Treat “not demonstrated” as blocking. Separate observed behavior, bounded model results,
+unproven assumptions, deferred obligations and outstanding proofs in the report.
+Never hand-edit tables, skeletons, traces or generated results.
+
+## Coordinated work
+
+Keep roles distinct in coordinated projects. Open only the applicable prompt in the
+plugin's `agents/` directory. A consequential, critical or vital story needs a fresh
+verifier. An autonomous builder cannot provide its own independent acceptance.
+
+| Role and prompt | Responsibility |
 |---|---|
-| No `machinery.yaml`, new project | `machinery init`. Guide: `docs/getting-started.md`. |
-| No `machinery.yaml`, existing code and backlog | `machinery assess --config <a hand-written yaml outside the project>` (a read-only report), then `machinery adopt --rehearse --config <the same yaml>` (adoption on a copy: what it writes, owes and what blocks it), then `machinery adopt --paths '<area>/**'` (a dry run), then `--write`. Guide: `docs/brownfield.md`. |
-| A Go suite whose tests name their ids | `machinery run --adapter go-test-json -- go test ./...`; behind a wrapper, add `--streams`. It never proves a `tc` id. Guide: `docs/brownfield.md`. |
-| A new requirement | `machinery intake new "<title>" --intent "..." --refuses "..."`, before any story or code. Guide: `docs/pm.md`. |
-| You were handed a story | `machinery brief <story>`, for its scope, goals and acceptance commands. |
-| You are asked to verify a story | `machinery brief <story> --role verifier`. Predict before you read the proof. |
-| Something is owed and has no story | `machinery owed list`, then `machinery plan --apply`. |
+| Planner, `machinery-pm.md` | Record intent, decide tiers, plan, stage and land. |
+| Modeler, `machinery-modeler.md` | Author and challenge the design. Commit design changes separately. |
+| Checker, `machinery-checker.md` | Challenge omissions, invented requirements and drift. Record the review without fixing the work. |
+| Builder, `machinery-builder.md` | Implement the assigned outcome and demonstrate behavior in the worktree. |
+| Verifier, `machinery-verifier.md` | Predict a disproof before reading the report. Observe independently. |
+| Delegate, `machinery-delegate.md` | Experimental. Answer within the owner's policy or hold. |
 
-## The loop, one line per role
+Use `machinery intake status <id>` for missing design steps. Record design and backlog
+reviews with `machinery review`. Inspect `machinery owed list` and preview
+`machinery plan` or `machinery intake plan <id>`. Group related IDs with `--group`.
+Obtain design approval before applying the intake plan with `--apply`. Review the
+resulting backlog and inspect `machinery waves` before freezing.
+Use `machinery brief <story>` with the appropriate role and respect the project's routing.
 
-1. Planner: record the requirement (`machinery intake new`), choose the tiers.
-2. Modeler: change the model, the machines, the failure modes, the risk file and the formal model of
-   a critical area; `machinery lint`, `machinery gen`; commit the design alone.
-3. Checker: design review against the requirement (omission, invention, contradiction), recorded
-   with `machinery review design <id> --verdict approved|rejected`.
-4. Planner: `machinery intake plan <id> --apply` writes every story and the capstone at once. Review
-   the backlog; the checker reviews it (`machinery review backlog`); group related IDs with `--group` when planning, then `machinery waves --freeze`
-   and one brief per worker.
-5. Builder: test the outcome and refusals, `machinery verify --story <id>`, then
-   `machinery proof --story <id> --post` with limits, learnings and observations.
-6. Verifier, for a consequential, critical or vital story: `machinery predict`, read the proof,
-   observe, `machinery accept`.
-7. Planner: stage, land (`machinery landing --base <base>`), `machinery waves --thaw`, close the
-   intake once its capstone is accepted, then read `machinery learnings` and run
-   `machinery observations --file` before the next plan. Stories all closed and the goal not met
-   means a new intake. The landing sequence, step by step, is `docs/method.md`.
+Check `machinery story <id>` and `machinery verify --story <id>`. The builder posts
+`machinery proof --story <id> --post`. The verifier uses `machinery predict`, observes,
+then records the verdict with `machinery accept` where justified. Check the integrated
+revision before closing. Read `machinery learnings` and `machinery observations --file`
+before planning further. Record decisions with `machinery decide` and owner questions
+with `machinery ask`. Continue independent work while a decision is pending.
 
-A decision is recorded with `machinery decide`; a choice only the owner can make is asked with
-`machinery ask`, and the work goes on elsewhere meanwhile.
-
-## Model routing
-
-Planner, modeler, checker and delegate run on the strongest class of model: a wrong plan or design
-is repeated by every story built on it. Builders run on a standard class. A verifier runs on a class
-at least as strong as its builder's. The `route:` line of a brief and of `machinery waves` gives the
-text for the story's tier; a project changes it under `routing` in `machinery.yaml`.
-
-## When a command fails
-
-Read the finding: it names the id or the file and what to do. If the rule is unclear, the answer is
-in `docs/formats.md` under the section the finding belongs to. A finding outside your role or your
-story is not yours to fix: say so and hand back (a builder posts it as an observation).
+For command details run `machinery checks` or the command's `--help`. A finding names
+the applicable section of `docs/formats.md` in the Machinery distribution.
