@@ -42,6 +42,7 @@ type Claim struct {
 	Owed  bool   `json:"owed"`
 }
 
+// machinery:serves act:Candidate.advance
 // ScopeOutcome does not read receipts. A verifier can predict from intent alone.
 func ScopeOutcome(d *design.Design, base, intent string, requested []string) (*Outcome, error) {
 	p := d.P

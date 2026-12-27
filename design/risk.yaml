@@ -1,0 +1,12 @@
+version: 1
+areas:
+  - name: revision
+    tier: critical
+    why: A delayed acceptance can clear the wrong revision.
+    questions: [ordering, concurrency]
+    ids: ["act:Candidate.advance", "inv:retired-stays-retired", "fm:late-review"]
+  - name: authorization
+    tier: critical
+    why: The author could approve a change or hide a missing obligation.
+    questions: [structure]
+    ids: ["act:Candidate.authorize", "inv:independent-review", "inv:same-verifier", "inv:complete-evidence", "inv:exact-review", "fm:outcome-review", "fm:outcome-scope", "fm:borrowed-verdict"]

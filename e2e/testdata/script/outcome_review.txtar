@@ -1,4 +1,5 @@
-# machinery:verifies fm:outcome-review
+# machinery:verifies fm:outcome-review inv:independent-review inv:same-verifier inv:exact-review fm:borrowed-verdict
+# machinery:verifies tc:CAND-0d359b tc:CAND-435824 tc:CAND-ce55c2 sc:review-expires-on-advance
 fixture starter
 exec machinery gen
 gitinit
@@ -34,6 +35,14 @@ exec sh -c 'cat .machinery/build .machinery/same .machinery/accept > .machinery/
 exec mrun 1 outcome --base base --gate --review .machinery/events
 stdout 'shares a session and an agent'
 stdout 'predicting context'
+observed inv:independent-review 'The author and a different actor in the same execution context were both refused'
+exec machinery outcome --base base --record accept --actor pat --observed 'borrowed prediction'
+cp stdout .machinery/other
+exec sh -c 'cat .machinery/build .machinery/predict .machinery/other > .machinery/events'
+exec mrun 1 outcome --base base --gate --review .machinery/events
+stdout 'verdict must come from the predicting context'
+observed fm:borrowed-verdict 'A second actor could not inherit a prediction in the same session and agent'
+observed inv:same-verifier 'Changing either the context or the predicting actor blocked the verdict'
 exec sh -c 'cat .machinery/build .machinery/accept .machinery/predict > .machinery/events'
 exec mrun 1 outcome --base base --gate --review .machinery/events
 stdout 'in order'
@@ -43,13 +52,20 @@ stdout 'rejected by joe: unexplained side effect'
 exec sh -c 'cat .machinery/build .machinery/predict .machinery/accept > .machinery/events'
 exec machinery outcome --base base --gate --review .machinery/events
 stdout 'verdict: passed'
+observed tc:CAND-0d359b 'The gate passed for the current reviewed scope' passGate
+exec machinery outcome --base base --gate --review .machinery/events
+stdout 'verdict: passed'
+observed tc:CAND-435824 'A second check of the unchanged scope also passed' passGate
 exec mrun 1 outcome --base base --intent 'different request' --gate --review .machinery/events
 stdout 'different version or scope'
+observed inv:exact-review 'A different intent invalidated a review at the same revision'
 exec sh -c 'echo "# another change" >> bin/tickets'
 gitcommit 'a later implementation'
 exec machinery run -- sh e2e/tickets_test.sh
 exec mrun 1 outcome --base base --gate --review .machinery/events
 stdout 'different version or scope'
+observed tc:CAND-ce55c2 'Fresh receipts at the successor could not revive the old approval' retireScope
+observed sc:review-expires-on-advance 'Approval held on a retry but failed after the revision advanced'
 exec sh -c 'echo "{" > .machinery/events'
 exec mrun 1 outcome --base base --gate --review .machinery/events
 stdout 'invalid review line'

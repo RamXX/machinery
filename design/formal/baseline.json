@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "specs": {
+    "authorization": {
+      "properties": {
+        "ChangedIntent": "21b2a43011e6d80ca6cb053af568910737f22437823429b209a705697b60cf5b",
+        "Coverage": "f7e000a7a31a00611ba21c2270fe6fbf04984e378331b227dc1ef5126fd6a943",
+        "ExactScope": "23cd690c4d766c4966696b355339b841b998514d5a685ec8618af02564f47074",
+        "MixedHistory": "ce7b9da496453c61fff95a0d92daf7d47fbcd3e95d88100a3377dd0e19dfee37",
+        "PredictionBinds": "e1587a262c98643e3973d25c0f79b53cce0a1c5fec3af9cdfe6f5ed38220d4ba",
+        "RejectBlocks": "1a48b85fb9a8f159315ae13d282f340c4a357270942a52d8539803c15eace16f",
+        "Separation": "35ec3d0ba7537405bdc89f2bf8350a76db22c4b6ee44bbebcdfd9c7ddcdd1d8e",
+        "TwoClaims": "dd34dd096c42a0d9d1fea7a2f24b30b4dd4c76bcabc219677fea4f8d6c1b3264"
+      },
+      "fairness": "",
+      "runs": {
+        "strict": {
+          "expect": "pass",
+          "constants": {
+            "scope": 4
+          }
+        }
+      }
+    },
+    "revision": {
+      "properties": {
+        "ApprovalObserved": "0db8d9a4d9f102386291b1286298c9f027485316a79e86e7fbf035a66b1f9cab",
+        "ApprovedTwice": "e21fbc94407917243d779deaaa675f49b85865e7c3d00bf79ce457cb51786872",
+        "NoRevival": "6da6e4c5b2a1554d4033aea955667e2e6b43fe25eefb1708dfad3f5a83b4dcd3",
+        "RetiredAfter": "be5a5c5cc364472add1d1074e709162f001f50119a58be3a9f54ff937c45edcb",
+        "RetiredBefore": "d35584d08998ed77f28352b47682c783e6c65b048dae09aa89c225c29786d1af",
+        "RetirementPersists": "3bb77bda2717df49763f1c73eebae4ac0a8535b77f51eff4718153575235a249",
+        "TypeOK": "99e979963d45a16ac20f059a7ca4dedad8b0c03dd2b1e6cfc4455e736d2b4e5d"
+      },
+      "fairness": "1136fe1b81644bd71fca4db232247a0e654a4c78a04836e86b8e9ab9c853d246",
+      "runs": {
+        "late": {
+          "expect": "finding",
+          "constants": {
+            "Atomic": false,
+            "Callers": 2,
+            "Instances": 1
+          }
+        },
+        "strict": {
+          "expect": "pass",
+          "constants": {
+            "Atomic": true,
+            "Callers": 2,
+            "Instances": 2
+          }
+        }
+      }
+    }
+  }
+}

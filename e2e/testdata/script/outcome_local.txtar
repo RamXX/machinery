@@ -1,4 +1,4 @@
-# machinery:verifies fm:outcome-scope
+# machinery:verifies fm:outcome-scope inv:complete-evidence
 # No tracker, story or manual proof post. The changed files set a minimum.
 fixture starter
 exec machinery gen
@@ -50,4 +50,5 @@ stdout 'no evidence at'
 exec machinery run -- true
 exec mrun 1 outcome --base base --gate
 stdout 'unproven:'
+observed inv:complete-evidence 'All six claims required evidence, and a new commit with a successful empty run still failed'
 observed fm:outcome-scope 'One requested ID could not hide five affected IDs or substitute stale or empty evidence'

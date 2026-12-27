@@ -44,14 +44,17 @@ ROUNDS ?= 3
 compare: build ## Compare local execution costs on the same six obligations
 	@PATH="$(TOOLS):$$PATH" sh e2e/compare.sh "$(ROUNDS)"
 
-self: build ## Exercise the CLI's declared failure modes and verify their receipts
-	$(TOOLS)/machinery run -- $(MAKE) e2e-one S='(checkers_compare|checkers_impact|status_shop|affected_uncertain|affected_formal|plan_group|plan_incremental|probe_control|outcome_local|outcome_review|outcome_revised_test|landing_revised_test|overlap_worktrees|docs_ticket_refusal)'
+self: check ## Reproduce the models, verify CLI evidence and exercise the review boundary
+	$(TOOLS)/machinery formal check --verify
+	$(TOOLS)/machinery run -- $(MAKE) e2e-one S='(checkers_compare|checkers_impact|status_shop|affected_uncertain|affected_formal|plan_group|plan_incremental|probe_control|outcome_late|outcome_local|outcome_review|outcome_revised_test|landing_revised_test|overlap_worktrees|docs_ticket_refusal)'
 	$(TOOLS)/machinery verify
-	$(TOOLS)/machinery outcome --base HEAD --all --gate
+	node ci/review-boundary.cjs
 
 verify: check ## Run the full suite once with receipts, then verify the reference project
+	$(TOOLS)/machinery formal check --verify
 	$(TOOLS)/machinery run -- $(MAKE) e2e
 	$(TOOLS)/machinery verify
+	node ci/review-boundary.cjs
 	$(MAKE) crm
 
 ci: ## Run local checks, scanners and a disposable Dagger Linux build

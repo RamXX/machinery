@@ -52,6 +52,7 @@ func (a Attestation) Validate(scope string) error {
 	return fmt.Errorf("use --record build (no extra fields), predict, accept or reject")
 }
 
+// machinery:serves act:Candidate.authorize
 func (o *Outcome) Review(r io.Reader) *report.Stage {
 	s := report.New("review")
 	if r == nil {

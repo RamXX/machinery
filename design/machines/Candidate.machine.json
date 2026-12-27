@@ -1,0 +1,19 @@
+{
+  "id": "candidate",
+  "initial": "Ready",
+  "states": {
+    "Ready": {
+      "on": {
+        "authorize": { "target": "Approved", "actions": "passGate" },
+        "advance": { "target": "Retired", "actions": "retireScope" }
+      }
+    },
+    "Approved": {
+      "on": {
+        "authorize": { "target": "Approved", "actions": "passGate" },
+        "advance": { "target": "Retired", "actions": "retireScope" }
+      }
+    },
+    "Retired": { "type": "final" }
+  }
+}

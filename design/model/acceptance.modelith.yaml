@@ -1,0 +1,75 @@
+kind: DomainModel
+version: v1
+title: Reviewed acceptance
+description: >
+  An outcome for one scope. The harness supplies actor identities.
+  An independent prediction precedes the verdict. Evidence belongs to a revision.
+
+glossary:
+  Integrator: "The caller asking about the currently checked out revision."
+
+enums:
+  Verdict:
+    values:
+      - {name: Accept, definition: "The verifier approves the claim."}
+      - {name: Reject, definition: "The verifier challenges the claim."}
+  CandidateStatus:
+    values:
+      - {name: Ready, definition: "Current evidence is available for review."}
+      - {name: Approved, definition: "The gate passed for this scope."}
+      - {name: Retired, definition: "A different revision is under consideration."}
+
+entities:
+  Actor:
+    definition: "A participant named by the harness."
+    attributes:
+      - {name: name, type: string}
+  Revision:
+    definition: "One committed product snapshot."
+    attributes:
+      - {name: sha, type: string}
+  Scope:
+    definition: "The review identity covering the project, base, revision, intent, contract, tier and selected IDs."
+    attributes:
+      - {name: digest, type: string}
+    relationships:
+      - {entity: Revision, cardinality: "n:1", role: atRevision, ownership: referenced}
+  Obligation:
+    definition: "One required execution claim."
+    attributes:
+      - {name: identifier, type: string}
+  Observation:
+    definition: "An admissible passing receipt for an execution claim at a revision."
+    relationships:
+      - {entity: Obligation, cardinality: "n:1", role: claim, ownership: referenced}
+      - {entity: Revision, cardinality: "n:1", role: observedAt, ownership: referenced}
+  Candidate:
+    definition: "A proposed decision with a build, a prediction and a verdict."
+    attributes:
+      - {name: status, type: CandidateStatus}
+      - {name: decision, type: Verdict}
+    relationships:
+      - {entity: Actor, cardinality: "n:1", role: builder, ownership: referenced}
+      - {entity: Actor, cardinality: "n:1", role: predictor, ownership: referenced}
+      - {entity: Actor, cardinality: "n:1", role: decider, ownership: referenced}
+      - {entity: Scope, cardinality: "n:1", role: current, ownership: referenced}
+      - {entity: Scope, cardinality: "n:1", role: reviewed, ownership: referenced}
+      - {entity: Obligation, cardinality: "n:n", role: needed, ownership: referenced}
+      - {entity: Observation, cardinality: "n:n", role: observations, ownership: referenced}
+    actions:
+      - {name: authorize, actor: Integrator, preserves: [independent-review, same-verifier, complete-evidence, exact-review]}
+      - {name: advance, actor: Integrator, preserves: [retired-stays-retired]}
+    invariants:
+      - {id: independent-review, statement: "The predictor is independent of the builder."}
+      - {id: same-verifier, statement: "The verdict comes from the predicting actor and context."}
+      - {id: complete-evidence, statement: "Each required execution claim has admissible evidence at the current revision."}
+      - {id: exact-review, statement: "Only the reviewed scope may pass."}
+      - {id: retired-stays-retired, statement: "A late review for an earlier revision cannot authorize its successor."}
+
+scenarios:
+  - name: Review expires on advance
+    actors: [Integrator]
+    steps:
+      - "The Integrator checks a `Candidate` with a separate `Actor` and a passing `Observation` for each `Obligation` in the `Scope`."
+      - "The Integrator advances to a newer `Revision` and observes refusal of the old review."
+    invariants_touched: [exact-review, retired-stays-retired]

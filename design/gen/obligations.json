@@ -2,6 +2,18 @@
   "version": 1,
   "obligations": [
     {
+      "id": "cx:revision:late",
+      "kind": "cx",
+      "source": "design/formal/traces/revision.late.trace.json",
+      "title": "Replay NoRevival (revision run late)"
+    },
+    {
+      "id": "fm:borrowed-verdict",
+      "kind": "fm",
+      "source": "design/failure-modes.yaml",
+      "title": "A different verifier claims the prediction."
+    },
+    {
       "id": "fm:checker-drift",
       "kind": "fm",
       "source": "design/failure-modes.yaml",
@@ -44,6 +56,12 @@
       "title": "A helper changes outside the file that declares the action."
     },
     {
+      "id": "fm:late-review",
+      "kind": "fm",
+      "source": "design/failure-modes.yaml",
+      "title": "An old acceptance arrives after the candidate revision has changed."
+    },
+    {
       "id": "fm:missing-evidence",
       "kind": "fm",
       "source": "design/failure-modes.yaml",
@@ -84,7 +102,100 @@
       "kind": "fm",
       "source": "design/failure-modes.yaml",
       "title": "A change includes a known action and a helper with no mapping."
+    },
+    {
+      "id": "fv:authorization",
+      "kind": "fv",
+      "source": "design/risk.yaml",
+      "title": "Formal model of authorization: The author could approve a change or hide a missing obligation."
+    },
+    {
+      "id": "fv:revision",
+      "kind": "fv",
+      "source": "design/risk.yaml",
+      "title": "Formal model of revision: A delayed acceptance can clear the wrong revision."
+    },
+    {
+      "id": "inv:complete-evidence",
+      "kind": "inv",
+      "source": "design/model/acceptance.modelith.yaml",
+      "title": "Each required execution claim has admissible evidence at the current revision."
+    },
+    {
+      "id": "inv:exact-review",
+      "kind": "inv",
+      "source": "design/model/acceptance.modelith.yaml",
+      "title": "Only the reviewed scope may pass."
+    },
+    {
+      "id": "inv:independent-review",
+      "kind": "inv",
+      "source": "design/model/acceptance.modelith.yaml",
+      "title": "The predictor is independent of the builder."
+    },
+    {
+      "id": "inv:retired-stays-retired",
+      "kind": "inv",
+      "source": "design/model/acceptance.modelith.yaml",
+      "title": "A late review for an earlier revision cannot authorize its successor."
+    },
+    {
+      "id": "inv:same-verifier",
+      "kind": "inv",
+      "source": "design/model/acceptance.modelith.yaml",
+      "title": "The verdict comes from the predicting actor and context."
+    },
+    {
+      "id": "sc:review-expires-on-advance",
+      "kind": "sc",
+      "source": "design/model/acceptance.modelith.yaml",
+      "title": "Review expires on advance"
+    },
+    {
+      "id": "tc:CAND-0d359b",
+      "kind": "tc",
+      "source": "design/machines/Candidate.machine.json",
+      "title": "Ready on:authorize -> Approved",
+      "effects": [
+        "passGate"
+      ]
+    },
+    {
+      "id": "tc:CAND-435824",
+      "kind": "tc",
+      "source": "design/machines/Candidate.machine.json",
+      "title": "Approved on:authorize -> Approved",
+      "effects": [
+        "passGate"
+      ]
+    },
+    {
+      "id": "tc:CAND-6f100f",
+      "kind": "tc",
+      "source": "design/machines/Candidate.machine.json",
+      "title": "Ready on:advance -> Retired",
+      "effects": [
+        "retireScope"
+      ]
+    },
+    {
+      "id": "tc:CAND-ce55c2",
+      "kind": "tc",
+      "source": "design/machines/Candidate.machine.json",
+      "title": "Approved on:advance -> Retired",
+      "effects": [
+        "retireScope"
+      ]
     }
   ],
-  "served": []
+  "served": [
+    {
+      "id": "act:Candidate.advance",
+      "source": "design/model/acceptance.modelith.yaml"
+    },
+    {
+      "id": "act:Candidate.authorize",
+      "source": "design/model/acceptance.modelith.yaml"
+    }
+  ]
 }

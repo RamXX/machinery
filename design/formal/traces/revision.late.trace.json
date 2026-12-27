@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "id": "cx:revision:late",
+  "spec": "revision",
+  "run": "late",
+  "tool": "tla",
+  "violates": "NoRevival",
+  "expect": "refuted",
+  "machine": "candidate",
+  "steps": [
+    {
+      "n": 1,
+      "case": "tc:CAND-0d359b",
+      "instance": "i1",
+      "caller": "c1",
+      "step": "begin",
+      "state": {
+        "i1": "Ready"
+      }
+    },
+    {
+      "n": 2,
+      "case": "tc:CAND-6f100f",
+      "instance": "i1",
+      "caller": "c2",
+      "step": "begin",
+      "state": {
+        "i1": "Ready"
+      }
+    },
+    {
+      "n": 3,
+      "case": "tc:CAND-6f100f",
+      "instance": "i1",
+      "caller": "c2",
+      "step": "commit",
+      "state": {
+        "i1": "Retired"
+      }
+    },
+    {
+      "n": 4,
+      "case": "tc:CAND-0d359b",
+      "instance": "i1",
+      "caller": "c1",
+      "step": "commit",
+      "state": {
+        "i1": "Approved"
+      }
+    }
+  ],
+  "loop": 0,
+  "instance": {}
+}

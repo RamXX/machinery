@@ -1,0 +1,104 @@
+{
+  "version": 1,
+  "machine": "candidate",
+  "tag": "CAND",
+  "source": "design/machines/Candidate.machine.json",
+  "source_sha256": "3a2714c3b77f9e9d1224c2367cbadd05e2f3e23b5c8afd4ccad6d060448049bc",
+  "initial": "Ready",
+  "states": [
+    {
+      "path": "Ready",
+      "kind": "atomic",
+      "resting": true,
+      "entry": [],
+      "exit": [],
+      "invoke": []
+    },
+    {
+      "path": "Approved",
+      "kind": "atomic",
+      "resting": true,
+      "entry": [],
+      "exit": [],
+      "invoke": []
+    },
+    {
+      "path": "Retired",
+      "kind": "final",
+      "resting": false,
+      "entry": [],
+      "exit": [],
+      "invoke": []
+    }
+  ],
+  "transitions": [
+    {
+      "id": "tc:CAND-0d359b",
+      "source": "Ready",
+      "kind": "on",
+      "event": "authorize",
+      "guard": "",
+      "target": "Approved",
+      "actions": [
+        "passGate"
+      ],
+      "effects": [
+        "passGate"
+      ]
+    },
+    {
+      "id": "tc:CAND-6f100f",
+      "source": "Ready",
+      "kind": "on",
+      "event": "advance",
+      "guard": "",
+      "target": "Retired",
+      "actions": [
+        "retireScope"
+      ],
+      "effects": [
+        "retireScope"
+      ]
+    },
+    {
+      "id": "tc:CAND-435824",
+      "source": "Approved",
+      "kind": "on",
+      "event": "authorize",
+      "guard": "",
+      "target": "Approved",
+      "actions": [
+        "passGate"
+      ],
+      "effects": [
+        "passGate"
+      ]
+    },
+    {
+      "id": "tc:CAND-ce55c2",
+      "source": "Approved",
+      "kind": "on",
+      "event": "advance",
+      "guard": "",
+      "target": "Retired",
+      "actions": [
+        "retireScope"
+      ],
+      "effects": [
+        "retireScope"
+      ]
+    }
+  ],
+  "ignores": [],
+  "refusals": [],
+  "clauses": [],
+  "units": {
+    "guards": [],
+    "actions": [
+      "passGate",
+      "retireScope"
+    ],
+    "actors": []
+  },
+  "delays": {}
+}

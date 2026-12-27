@@ -70,3 +70,15 @@ failure_modes:
     failure: An implementation regression passes because inserted lines disable the existing assertions.
     required: fail-closed
     behavior: Require independent review before the outcome or landing passes a simultaneous change to a tagged test and its product.
+  - id: late-review
+    kind: abuse
+    subject: act:Candidate.advance
+    failure: An old acceptance arrives after the candidate revision has changed.
+    required: refuse
+    behavior: Refuse the stale review even after the new revision has fresh receipts.
+  - id: borrowed-verdict
+    kind: abuse
+    subject: act:Candidate.authorize
+    failure: A different verifier claims the prediction.
+    required: refuse
+    behavior: Reject a verdict outside the predicting context.

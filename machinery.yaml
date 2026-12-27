@@ -1,11 +1,16 @@
 # machinery checks itself: no unit tests, no test doubles, and the layering below.
 version: 2
 systems: [{name: cli}]
+tools: {xstate: true}
 design:
+  models: [design/model/acceptance.modelith.yaml]
+  machines: design/machines
+  risk: design/risk.yaml
   failure_modes: design/failure-modes.yaml
 trace:
   code: ["cmd/**/*.go", "internal/**/*.go", "pkg/**/*.go"]
   tests:
+    - e2e/testdata/script/outcome_late.txtar
     - e2e/testdata/script/checkers_compare.txtar
     - e2e/testdata/script/checkers_impact.txtar
     - e2e/testdata/script/status_shop.txtar

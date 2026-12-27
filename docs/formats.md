@@ -7585,7 +7585,7 @@ which command to run and reads its findings, and is never asked to remember a ru
 
 | Surface | Where | Holds |
 |---|---|---|
-| Skill | `skills/machinery/SKILL.md` | The entry point: which role a context is in and the command whose output says what to do next. At most 120 lines; details are in `docs/` and are opened only when needed. |
+| Skill | `skills/machinery/SKILL.md` | The entry point: which role a context is in and the command whose output says what to do next. At most 120 lines. Route design questions to Modelith, XState, TLA+/TLC, Alloy, external checks or runtime experiments. Load the relevant guide from `skills/machinery/references/` on demand. Commands and flags there have the same contract as those in the prompts. |
 | Agent prompts | `agents/machinery-pm.md` (the planner), `agents/machinery-modeler.md`, `agents/machinery-builder.md`, `agents/machinery-verifier.md`, `agents/machinery-checker.md`, `agents/machinery-delegate.md` (experimental, section 15.9) | One role each, at most 60 lines: the role's goal, what it may and may not write, the gates the tool holds on it, and the rules that are judgment, each with the failure it prevents. |
 | Roles | `docs/roles.md` | Who may write what, what the tool verifies about each role, when the checker and the delegate are called, and the judgment rules with the failure each prevents. At most 120 lines. |
 | Plugin manifests | `.claude-plugin/plugin.json`, `.codex-plugin/plugin.json` | Name, version, and the paths above. |
@@ -8284,6 +8284,32 @@ recorded, and reviewed, in the risk file. The candidates show in four places:
 - the last line of `machinery adopt --write` in a project without `design.risk` (section 17.2),
   as a count.
 
+## Machinery as a project
+
+The root design models the validity of a **reviewed outcome for one fixed scope**.
+A candidate with current execution evidence starts Ready. The first passing gate
+with an independent review makes it Approved. Repeating the gate for the same
+scope is idempotent. Moving to a new revision retires the previous candidate for
+that new head, even if its review is still in flight. A fresh run on the new head
+cannot authorize reuse of the old review. These states describe observations at
+command boundaries. They grant no lock over a mutable checkout.
+
+The Modelith relationships describe who built, predicted and decided, which
+obligations are required and which observations belong to the candidate.
+Alloy checks the registration of roles, scope and coverage under a finite bound.
+TLC checks ordering and concurrent attempts. A split authorization that ignores
+an intervening revision must yield a counterexample. Replay its interleaving
+against the CLI before recording a refutation.
+
+The root testscript command `observed <id> <observation> [effect ...]` records
+the effects asserted by a transition test. For a counterexample the command
+`replayed <id> <reproduced|refuted> <observation>` records the actual replay.
+Both belong to the enclosing run. `make self` verifies committed models with
+the real tools, runs the selected scripts and verifies every root obligation.
+The full inventory is critical. Without review the self-test must observe that
+the gate blocks solely on missing independent review. This refusal is a test
+of the gate, never acceptance. A real branch uses its own base and review.
+
 ## Repository assurance
 
 These targets cover this repository. They add no dependency to the Machinery CLI.
@@ -8292,7 +8318,7 @@ These targets cover this repository. They add no dependency to the Machinery CLI
   scan both Go modules for reachable known vulnerabilities, scan the history reachable
   from HEAD for secrets and build and vet both modules on Linux with Dagger. A missing
   tool, unavailable engine or unsuccessful check fails the target.
-- `make assurance` runs CI and `make verify` at one clean commit. The CRM uses a disposable
+- `make assurance` runs CI and `make verify` at one clean commit. The native verification also reproduces the root formal results. The CRM uses a disposable
   Postgres instance. Only a successful run with complete CLI and CRM evidence, a passing
   landing and a nonempty probe with no survivors can refresh `docs/assurance/report.json`
   and the two SVGs beside it. The report names the tested revision, platforms, Go version,

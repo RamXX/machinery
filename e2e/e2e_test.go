@@ -91,6 +91,7 @@ func TestScripts(t *testing.T) {
 		},
 		Cmds: map[string]func(ts *testscript.TestScript, neg bool, args []string){
 			"observed":  cmdObserved,
+			"replayed":  cmdReplayed,
 			"fixture":   cmdFixture,
 			"gitinit":   cmdGitInit,
 			"gitcommit": cmdGitCommit,
@@ -175,11 +176,19 @@ func cmdGitCommit(ts *testscript.TestScript, neg bool, args []string) {
 	git(ts, "commit", "-q", "-m", args[0])
 }
 
-// observed <id> <observation> records a completed assertion in the outer
+// observed <id> <observation> [effect ...] records a completed assertion in the outer
 // run. Inner fixture projects have their own isolated testscript environments.
 func cmdObserved(ts *testscript.TestScript, neg bool, args []string) {
-	if neg || len(args) != 2 {
-		ts.Fatalf("usage: observed <id> <observation>")
+	if neg || len(args) < 2 {
+		ts.Fatalf("usage: observed <id> <observation> [effect ...]")
 	}
-	ts.Check(receipt.Pass(args[0], "e2e/testdata/script/"+ts.Name()+".txtar", args[1]))
+	ts.Check(receipt.Pass(args[0], "e2e/testdata/script/"+ts.Name()+".txtar", args[1], args[2:]...))
+}
+
+// A replay has to distinguish a reproduced fault from a refuted assumption trace.
+func cmdReplayed(ts *testscript.TestScript, neg bool, args []string) {
+	if neg || len(args) != 3 || (args[1] != receipt.Refuted && args[1] != receipt.Reproduced) {
+		ts.Fatalf("usage: replayed <id> <reproduced|refuted> <observation>")
+	}
+	ts.Check(receipt.Replay(args[0], "e2e/testdata/script/"+ts.Name()+".txtar", args[1], args[2]))
 }

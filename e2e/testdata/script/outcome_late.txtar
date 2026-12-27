@@ -1,0 +1,57 @@
+# machinery:verifies cx:revision:late fm:late-review tc:CAND-6f100f inv:retired-stays-retired
+# Bind this concrete schedule to the actual TLC counterexample.
+exec node schedule.cjs $REPO/design/formal/traces/revision.late.trace.json
+fixture starter
+exec machinery gen
+gitinit
+exec git branch base
+exec sh -c 'echo "# first change" >> design/model/tickets.modelith.yaml'
+gitcommit candidate
+exec machinery run -- sh e2e/tickets_test.sh
+env MACHINERY_SESSION=build
+exec machinery outcome --base base --record build --actor builder
+cp stdout .machinery/build
+
+# Caller 1 starts checking the old revision in its own worktree.
+exec git worktree add --detach .machinery/verifier HEAD
+env MACHINERY_SESSION=review
+exec machinery -C .machinery/verifier outcome --base base --record predict --actor verifier --observation 'refused close' --expect 'content preserved'
+cp stdout .machinery/predict
+
+# Caller 2 starts and commits a revision change while prediction is outstanding.
+exec sh -c 'echo "# successor" >> bin/tickets'
+gitcommit advance
+exec mrun 1 outcome --base base --gate
+stdout 'no evidence at'
+exec machinery run -- sh e2e/tickets_test.sh
+exec machinery outcome --base base --record build --actor successor
+
+# Caller 1 finishes against the earlier checkout. Its bundle is valid there.
+exec machinery -C .machinery/verifier run -- sh e2e/tickets_test.sh
+exec machinery -C .machinery/verifier outcome --base base --record accept --actor verifier --observed 'refusal preserved the resolution'
+cp stdout .machinery/accept
+exec sh -c 'cat .machinery/build .machinery/predict .machinery/accept > .machinery/events'
+exec machinery -C .machinery/verifier outcome --base base --gate --review $WORK/.machinery/events
+stdout 'verdict: passed'
+exec mrun 1 outcome --base base --gate --review .machinery/events
+stdout 'different version or scope'
+stdout 'verdict: blocked'
+observed tc:CAND-6f100f 'The successor retired a candidate before its review returned' retireScope
+observed inv:retired-stays-retired 'The current head refused the old review after a successful rerun'
+observed fm:late-review 'An otherwise valid decision for the old worktree was refused at the successor'
+replayed cx:revision:late refuted 'A delayed decision passed on its original revision and failed after advance despite fresh evidence'
+
+-- schedule.cjs --
+const assert = require('node:assert/strict')
+const trace = require(process.argv[2])
+assert.equal(trace.id, 'cx:revision:late')
+assert.equal(trace.violates, 'NoRevival')
+assert.equal(trace.expect, 'refuted')
+const [review, advance] = trace.steps.map(s => s.caller)
+assert.notEqual(review, advance)
+assert.deepEqual(trace.steps.map(s => [s.caller, s.step, s.case, s.state[s.instance]]), [
+  [review, 'begin', 'tc:CAND-0d359b', 'Ready'],
+  [advance, 'begin', 'tc:CAND-6f100f', 'Ready'],
+  [advance, 'commit', 'tc:CAND-6f100f', 'Retired'],
+  [review, 'commit', 'tc:CAND-0d359b', 'Approved'],
+])

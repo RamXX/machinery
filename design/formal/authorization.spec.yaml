@@ -1,0 +1,26 @@
+version: 1
+spec: authorization
+tool: alloy
+areas: [authorization]
+questions: [structure]
+model: design/model/acceptance.modelith.yaml
+properties: acceptance_props
+sources:
+  read_at: fbfe9a1dd20b297463f41ea2913d681177545786
+  paths: [design/model/acceptance.modelith.yaml, internal/pm/attestation.go, internal/pm/gate.go, internal/pm/outcome.go, internal/evidence/evaluate.go, internal/cli/outcome.go]
+assumptions:
+  - {id: A1, text: "The caller cannot obtain credit for missing selected observations.", status: proven, evidence: "inv:complete-evidence"}
+  - {id: A2, text: "The verifier and the predictor agree in actor and context.", status: proven, evidence: "inv:same-verifier"}
+  - {id: A3, text: "The harness authenticates the actor identities supplied to the CLI.", status: unproven}
+runs:
+  - name: strict
+    constants: {scope: 4}
+    invariants: [Separation, PredictionBinds, ExactScope, RejectBlocks, Coverage]
+    reach: [TwoClaims, MixedHistory, ChangedIntent]
+    expect: pass
+mutations:
+  - {id: M1, file: acceptance_props.als, bug: "The author predicts for their own build.", from: "c.builder != c.predictor and ", to: " ", detects: Separation, run: strict}
+  - {id: M2, file: acceptance_props.als, bug: "A second verifier inherits a prediction.", from: "c.predictor = c.decider and", to: " ", detects: PredictionBinds, run: strict}
+  - {id: M3, file: acceptance_props.als, bug: "A review covers every intent at that revision.", from: "c.reviewed = c.current and", to: "c.reviewed.atRevision = c.current.atRevision and", detects: ExactScope, run: strict}
+  - {id: M4, file: acceptance_props.als, bug: "A rejection counts as a verdict of approval.", from: "and c.decision = Accept", to: " ", detects: RejectBlocks, run: strict}
+  - {id: M5, file: acceptance_props.als, bug: "Observations from previous revisions count toward coverage.", from: "(c.observations & observedAt.(c.current.atRevision))", to: "c.observations", detects: Coverage, run: strict}

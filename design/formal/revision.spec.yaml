@@ -1,0 +1,46 @@
+version: 1
+spec: revision
+tool: tla
+areas: [revision]
+questions: [ordering, concurrency]
+machine: Candidate
+properties: CandidateProps
+sources:
+  read_at: fbfe9a1dd20b297463f41ea2913d681177545786
+  paths: [design/machines/Candidate.machine.json, internal/pm/outcome.go, internal/pm/attestation.go, internal/cli/outcome.go]
+assumptions:
+  - id: A1
+    text: A gate invoked after the revision advances checks the old review against the new scope, even if prediction preceded the advance.
+    status: proven
+    evidence: "cx:revision:late"
+runs:
+  - name: strict
+    constants: {Instances: 2, Callers: 2, Atomic: true}
+    invariants: [TypeOK, NoRevival, ApprovalObserved]
+    properties: [RetirementPersists]
+    reach: [ApprovedTwice, RetiredBefore, RetiredAfter]
+    expect: pass
+  - name: late
+    constants: {Instances: 1, Callers: 2, Atomic: false}
+    invariants: [NoRevival]
+    expect: finding
+    assumption: A1
+mutations:
+  - id: M1
+    bug: A change of revision keeps a previous approval in force.
+    from: "Apply_CAND_ce55c2(i) ==\n    /\\ st' = [st EXCEPT ![i] = \"Retired\"]"
+    to: "Apply_CAND_ce55c2(i) ==\n    /\\ UNCHANGED st"
+    detects: NoRevival
+    run: strict
+  - id: M2
+    bug: A candidate is approved without observing a successful gate.
+    from: "Apply_CAND_0d359b(i) ==\n    /\\ st' = [st EXCEPT ![i] = \"Approved\"]\n    /\\ fx' = [fx EXCEPT ![i] = Bump(@, {\"passGate\"})]"
+    to: "Apply_CAND_0d359b(i) ==\n    /\\ st' = [st EXCEPT ![i] = \"Approved\"]\n    /\\ UNCHANGED fx"
+    detects: ApprovalObserved
+    run: strict
+  - id: M3
+    bug: A retry reopens the retired scope.
+    from: "Do_CAND_435824(i, c) ==\n    /\\ Atomic\n    /\\ st[i] \\in {\"Approved\"}"
+    to: "Do_CAND_435824(i, c) ==\n    /\\ Atomic\n    /\\ st[i] \\in {\"Approved\", \"Retired\"}"
+    detects: RetirementPersists
+    run: strict

@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "spec": "revision",
+  "tool": "tla",
+  "tool_version": "tla2tools v1.7.4",
+  "input_sha256": "c2fc0bd96b1a69722abfc4937fcf41b3e1918018fb74e28827f53fc48ac30600",
+  "runs": [
+    {
+      "name": "strict",
+      "outcome": "passed",
+      "violated": "",
+      "reach": {
+        "ApprovedTwice": true,
+        "RetiredAfter": true,
+        "RetiredBefore": true
+      }
+    },
+    {
+      "name": "late",
+      "outcome": "violated",
+      "violated": "NoRevival",
+      "reach": {},
+      "trace": "traces/revision.late.trace.json"
+    }
+  ],
+  "mutations": [
+    {
+      "id": "M1",
+      "outcome": "detected"
+    },
+    {
+      "id": "M2",
+      "outcome": "detected"
+    },
+    {
+      "id": "M3",
+      "outcome": "detected"
+    }
+  ]
+}
