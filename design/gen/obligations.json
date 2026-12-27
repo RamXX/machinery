@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "obligations": [
+    {
+      "id": "fm:false-refusal",
+      "kind": "fm",
+      "source": "design/failure-modes.yaml",
+      "title": "An example application refuses correctly but corrupts the stored record."
+    },
+    {
+      "id": "fm:grouped-risk",
+      "kind": "fm",
+      "source": "design/failure-modes.yaml",
+      "title": "An outcome combines routine and consequential obligations."
+    },
+    {
+      "id": "fm:indirect-change",
+      "kind": "fm",
+      "source": "design/failure-modes.yaml",
+      "title": "A helper changes outside the file that declares the action."
+    },
+    {
+      "id": "fm:missing-evidence",
+      "kind": "fm",
+      "source": "design/failure-modes.yaml",
+      "title": "Required IDs have no current execution evidence."
+    },
+    {
+      "id": "fm:unmapped-change",
+      "kind": "fm",
+      "source": "design/failure-modes.yaml",
+      "title": "A change includes a known action and a helper with no mapping."
+    }
+  ],
+  "served": []
+}

@@ -8,7 +8,7 @@ VERSION_PKG := github.com/RamXX/machinery/v2/internal/version
 TOOLS := $(CURDIR)/.bin
 export MACHINERY_TOOLS := $(TOOLS)
 
-.PHONY: help tools build check e2e e2e-one formal crm verify clean
+.PHONY: help tools build check e2e e2e-one formal crm self verify clean
 
 help: ## List the targets
 	@grep -E '^[a-zA-Z0-9_-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  %-10s %s\n", $$1, $$2}'
@@ -41,7 +41,14 @@ crm: build ## The reference project on a real Postgres: check, then its landing 
 	$(MAKE) -C examples/crm up
 	$(MAKE) -C examples/crm check verify; status=$$?; $(MAKE) -C examples/crm down; exit $$status
 
-verify: check e2e crm ## Full verification: check, the e2e suite, the reference project
+self: build ## Exercise the CLI's declared failure modes and verify their receipts
+	$(TOOLS)/machinery run -- $(MAKE) e2e-one S='(status_shop|affected_uncertain|affected_formal|plan_group|docs_ticket_refusal)'
+	$(TOOLS)/machinery verify
+
+verify: check ## Run the full suite once with receipts, then verify the reference project
+	$(TOOLS)/machinery run -- $(MAKE) e2e
+	$(TOOLS)/machinery verify
+	$(MAKE) crm
 
 # Only what a build or a run makes again. The backlog, the notes and the local
 # checker registry (.machinery/checkers.local.yaml) stay.

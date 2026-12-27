@@ -1,3 +1,4 @@
+# machinery:verifies fm:grouped-risk
 # Group the six IDs of the method example into one outcome. Tier follows the highest claim.
 fixture starter
 exec sh -c 'printf "backlog:\n  tool: bd\n" >> machinery.yaml'
@@ -48,6 +49,7 @@ stdout '^plan: 0 created, 1 existing'
 exec bd list --all --json
 stdout -count=1 '"title": "Outcome: Ticket lifecycle"'
 stdout 'tier:consequential'
+observed fm:grouped-risk 'One consequential story retained all six IDs and refused reassignment'
 
 -- risk-field --
   risk: design/risk.yaml

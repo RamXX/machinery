@@ -1,5 +1,18 @@
 # machinery checks itself: no unit tests, no test doubles, and the layering below.
 version: 2
+systems: [{name: cli}]
+design:
+  failure_modes: design/failure-modes.yaml
+trace:
+  code: ["cmd/**/*.go", "internal/**/*.go", "pkg/**/*.go"]
+  tests:
+    - e2e/testdata/script/status_shop.txtar
+    - e2e/testdata/script/affected_uncertain.txtar
+    - e2e/testdata/script/affected_formal.txtar
+    - e2e/testdata/script/plan_group.txtar
+    - e2e/testdata/script/docs_ticket_refusal.txtar
+commands:
+  e2e: ["make", "e2e"]
 scope: ["cmd/**", "internal/**", "pkg/**"]
 tests:
   e2e: ["e2e/*.go", "e2e/testdata/script/**", "examples/crm/e2e/**"]

@@ -1,3 +1,4 @@
+# machinery:verifies fm:unmapped-change
 # Each changed file must have a mapping. One known action cannot hide an unknown helper.
 fixture shop
 exec machinery gen
@@ -21,6 +22,7 @@ rm internal/api/helper.go
 exec mrun 0 affected --base base
 stdout -count=16 '^(inv|sc|tc|fm):'
 stderr 'uncertain impact of internal/api/helper.go'
+observed fm:unmapped-change 'An unmapped helper forced an unrestricted run alongside a mapped action'
 
 -- helper.in --
 package api

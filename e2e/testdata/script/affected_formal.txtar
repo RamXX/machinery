@@ -1,3 +1,4 @@
+# machinery:verifies fm:indirect-change
 # The changed helper has no tag. An area in a formal manifest links its source glob to cases.
 fixture shop
 fixture shop-formal
@@ -11,3 +12,4 @@ stdout -count=10 '^tc:ORDE-'
 stdout '^inv:paid-before-shipped$'
 ! stdout '^fv:order-ownership'
 ! stdout '^sc:'
+observed fm:indirect-change 'The formal source glob selected ten cases and the preserved invariant'

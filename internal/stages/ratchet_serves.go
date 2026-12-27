@@ -46,7 +46,7 @@ func ratchetServed(s *report.Stage, d *design.Design, base *project.Project, ref
 	}
 	for _, id := range unserved {
 		if baseServed[id] {
-			s.Errorf("ratchet: %s was served at %s and is owed now; restore the serving code and its machinery:serves marker (docs/formats.md section 8)", id, ref)
+			s.Errorf("ratchet: %s was served at %s and is owed now; restore the serving code and its machinery:%s marker (docs/formats.md section 8)", id, ref, tags.Serves)
 		}
 	}
 	return nil

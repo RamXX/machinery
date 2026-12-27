@@ -1,3 +1,4 @@
+# machinery:verifies fm:false-refusal
 # The starter must detect corruption even when the refusal, state and line count survive.
 fixture starter
 exec machinery gen
@@ -13,3 +14,4 @@ stdout 'no evidence at'
 exec mrun 1 landing --base HEAD^
 stderr 'FAIL: resolution changed on a refused close'
 stdout 'landing: failed'
+observed fm:false-refusal 'Landing failed on a blank resolution despite the expected refusal'

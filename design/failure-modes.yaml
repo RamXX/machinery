@@ -1,0 +1,27 @@
+version: 1
+failure_modes:
+  - id: missing-evidence
+    subject: system:cli
+    failure: Required IDs have no current execution evidence.
+    required: surface
+    behavior: Show commitments separately and report zero observed obligations on a fresh checkout.
+  - id: unmapped-change
+    subject: system:cli
+    failure: A change includes a known action and a helper with no mapping.
+    required: fail-closed
+    behavior: Select the full suite and report the helper even when the action selected some cases.
+  - id: indirect-change
+    subject: system:cli
+    failure: A helper changes outside the file that declares the action.
+    required: surface
+    behavior: Include cases and invariants linked by the formal source manifest.
+  - id: grouped-risk
+    subject: system:cli
+    failure: An outcome combines routine and consequential obligations.
+    required: fail-closed
+    behavior: Retain all obligations and the highest tier, and prevent duplicate assignments.
+  - id: false-refusal
+    subject: system:cli
+    failure: An example application refuses correctly but corrupts the stored record.
+    required: fail-closed
+    behavior: Reject the old evidence and fail a fresh landing on the corrupt record.

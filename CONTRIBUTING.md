@@ -64,3 +64,15 @@ changes the module path suffix (`/v2`) in `go.mod` and in every import.
 ## Layout
 
 See `CLAUDE.md`.
+
+## Check the tool against its own promises
+
+The root project starts with five failure modes in `design/failure-modes.yaml`. On a
+clean commit after `make tools`, run `make self` for these cases. Each testscript drives
+the real CLI, checks a specific result and emits a receipt through `pkg/receipt` with
+the script's own name. The receipt belongs to the outer run. The temporary project
+inside the script has its own independent ledger.
+
+`make self` exercises a subset. `make verify` collects the same evidence while running
+the whole suite once and also checks the CRM. See [the design direction](docs/autonomy.md)
+and [the evaluation plan](docs/autonomy-evaluation.md) for the reasoning behind this pilot.

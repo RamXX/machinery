@@ -1,3 +1,4 @@
+# machinery:verifies fm:missing-evidence
 # status prints a summary; it is a report, never a gate (section 14)
 fixture shop
 exec machinery gen
@@ -45,6 +46,7 @@ stdout '^evidence: none at [0-9a-f]{7}$'
 cp bad.yaml machinery.yaml
 exec mrun 2 status
 stderr '^config: '
+observed fm:missing-evidence '18 required IDs and zero proven obligations before the first run'
 
 -- want-none-shape.txt --
 obligations: 16 (tc 10, sc 2, inv 3, fm 1)

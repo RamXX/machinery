@@ -1,4 +1,4 @@
-// Package tags reads the machinery:serves and machinery:verifies comment tags
+// Package tags reads the serves and verifies comment tags
 // and a project's own trace markers (docs/formats.md sections 8 and 8.1).
 package tags
 

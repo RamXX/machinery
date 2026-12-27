@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/RamXX/machinery/v2/pkg/receipt"
 	"github.com/rogpeppe/go-internal/testscript"
 )
 
@@ -89,6 +90,7 @@ func TestScripts(t *testing.T) {
 			return nil
 		},
 		Cmds: map[string]func(ts *testscript.TestScript, neg bool, args []string){
+			"observed":  cmdObserved,
 			"fixture":   cmdFixture,
 			"gitinit":   cmdGitInit,
 			"gitcommit": cmdGitCommit,
@@ -171,4 +173,13 @@ func cmdGitCommit(ts *testscript.TestScript, neg bool, args []string) {
 	}
 	git(ts, "add", "-A")
 	git(ts, "commit", "-q", "-m", args[0])
+}
+
+// observed <id> <observation> records a completed assertion in the outer
+// run. Inner fixture projects have their own isolated testscript environments.
+func cmdObserved(ts *testscript.TestScript, neg bool, args []string) {
+	if neg || len(args) != 2 {
+		ts.Fatalf("usage: observed <id> <observation>")
+	}
+	ts.Check(receipt.Pass(args[0], "e2e/testdata/script/"+ts.Name()+".txtar", args[1]))
 }
