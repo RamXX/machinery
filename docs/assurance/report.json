@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "commit": "6fa94389ac084280eb4f0fc247e543056e1aabb8",
+  "go": "go1.27.5",
+  "build": "linux/arm64",
+  "verify": "darwin/arm64",
+  "cli": 14,
+  "crm": 60,
+  "mutations": 33,
+  "killed": 33,
+  "logSHA256": "4daacf07645007b45310ae51b2b3f2532b8b8da47852c557f40b9ed39c90f734"
+}
