@@ -55,6 +55,17 @@ stdout '"from_key":"prove-order-ship","to_key":"model-order-payment-tla","type":
 exec sh -c 'grep -c "\"from_key\":" plan.json'
 stdout '^7$'
 
+# Dependencies follow IDs even when the original transition group splits.
+exec machinery plan --group 'Recover=tc:ORDE-8bd6e7,inv:terminal-is-final' --json
+stdout '"to_key": "outcome-recover"'
+stdout '"to_key": "prove-order-internal-transitions"'
+stdout '"from_key": "outcome-recover"'
+stdout '"to_key": "model-order-payment-tla"'
+exec mrun 1 plan --group 'Combine=fv:order-payment,inv:terminal-is-final'
+stderr 'needs its own model'
+exec mrun 1 plan --group 'One=fm:payment-provider-down,tc:ORDE-2e883d' --group 'Two=cx:order-payment:race,tc:ORDE-8bd6e7'
+stderr 'dependency cycle'
+
 # an edge needs both stories in the plan: without the Model story there is none to it
 cp owed-nomodel.yaml design/owed.yaml
 exec machinery plan

@@ -42,6 +42,9 @@ func (s *Story) Wire() bool { return s.wire != "" }
 
 // Kind reports the obligation kind of the story, or wire for a wire-evidence story.
 func (s *Story) Kind() string {
+	if strings.HasPrefix(s.Title, outcomeTitle) {
+		return "outcome"
+	}
 	if s.Wire() {
 		return "wire"
 	}
@@ -139,7 +142,7 @@ const (
 )
 
 // BuildPlan groups the owed ids into stories and derives the edges.
-func BuildPlan(d *design.Design) (*Plan, error) {
+func BuildPlan(d *design.Design, groups ...string) (*Plan, error) {
 	if len(d.OwedProblems) > 0 {
 		return nil, fmt.Errorf("%s", d.OwedProblems[0])
 	}
@@ -166,23 +169,23 @@ func BuildPlan(d *design.Design) (*Plan, error) {
 			wired[o.ID] = files
 		}
 	}
-	plan := buildPlan(d, ids, nil, wired)
+	plan, err := buildPlan(d, ids, nil, wired, groups)
+	if err != nil {
+		return nil, err
+	}
 	plan.Supplied = kept
 	return plan, nil
-}
-
-// BuildPlanFor groups the given ids into stories and derives the edges. For
-// an intake every story also carries the intake's intent and tag (section
-// 15.7).
-func BuildPlanFor(d *design.Design, ids []string, in *Intake) *Plan {
-	return buildPlan(d, ids, in, nil)
 }
 
 // buildPlan groups the ids into stories. wired maps an id whose evidence is
 // only to be wired to the test files that claim it, sorted: it goes to the
 // story of the first, or of that file's directory when more test files would
 // get a story than plan.wire_max_files (section 15.2).
-func buildPlan(d *design.Design, ids []string, in *Intake, wired map[string][]string) *Plan {
+func buildPlan(d *design.Design, ids []string, in *Intake, wired map[string][]string, groups []string) (*Plan, error) {
+	assign, err := assignments(d, ids, wired, groups)
+	if err != nil {
+		return nil, err
+	}
 	byTitle := map[string]*Story{}
 	ids = append([]string(nil), ids...)
 	sort.Strings(ids)
@@ -196,7 +199,9 @@ func buildPlan(d *design.Design, ids []string, in *Intake, wired map[string][]st
 	}
 	for _, id := range ids {
 		title, wire := groupTitle(d, id), ""
-		if fs := wired[id]; len(fs) > 0 {
+		if assign[id] != "" {
+			title = assign[id]
+		} else if fs := wired[id]; len(fs) > 0 {
 			wire = fs[0]
 			if plan.WireBy == "directory" {
 				wire = path.Dir(wire) + "/"
@@ -225,11 +230,16 @@ func buildPlan(d *design.Design, ids []string, in *Intake, wired map[string][]st
 		s.Labels = []string{"machinery", "tier:" + s.Tier}
 	}
 	plan.edges(d)
+	if len(groups) > 0 {
+		if err := plan.checkGroups(d); err != nil {
+			return nil, err
+		}
+	}
 	for _, s := range plan.Stories {
 		s.Description = description(d, s, in)
 		s.Acceptance = acceptance(d, s)
 	}
-	return plan
+	return plan, nil
 }
 
 // groupTitle is the title of the story an owed id belongs to.
@@ -322,11 +332,15 @@ func areaTools(d *design.Design, area string) string {
 
 func (plan *Plan) edges(d *design.Design) {
 	byID := map[string]*Story{}
-	byTitle := map[string]*Story{}
+	internal := map[string][]*Story{}
 	for _, s := range plan.Stories {
-		byTitle[s.Title] = s
 		for _, id := range s.IDs {
 			byID[id] = s
+			if strings.HasPrefix(id, "tc:") && !s.Wire() {
+				if m, ev := caseGroup(d, id); m != nil && ev == "" {
+					internal[m.ID] = append(internal[m.ID], s)
+				}
+			}
 		}
 	}
 	type pair struct{ from, to string }
@@ -340,7 +354,7 @@ func (plan *Plan) edges(d *design.Design) {
 		plan.Edges = append(plan.Edges, backlog.Edge{FromKey: from.Key, ToKey: to.Key, Type: "blocks"})
 	}
 	for _, s := range plan.Stories {
-		if !strings.HasPrefix(s.Title, "Prove ") && !s.Wire() {
+		if !strings.HasPrefix(s.Title, "Prove ") && !s.Wire() && s.Kind() != "outcome" {
 			continue
 		}
 		for _, area := range CriticalAreas(d, s.IDs) {
@@ -350,7 +364,9 @@ func (plan *Plan) edges(d *design.Design) {
 			switch {
 			case strings.HasPrefix(id, "fm:"):
 				if mid := invokeMachine(d, strings.TrimPrefix(id, "fm:")); mid != "" {
-					add(s, byTitle["Prove "+mid+" "+internalEvt], needInvoke)
+					for _, prereq := range internal[mid] {
+						add(s, prereq, needInvoke)
+					}
 				}
 			case strings.HasPrefix(id, "cx:"):
 				for _, c := range traceCases(d, id) {
@@ -496,6 +512,8 @@ func storyText(intent string, acceptance, tags, excludes []string, needs []need,
 func storyIntent(d *design.Design, s *Story) string {
 	title := s.Title
 	switch {
+	case strings.HasPrefix(title, outcomeTitle):
+		return strings.TrimPrefix(title, outcomeTitle)
 	case s.wireDir:
 		return "The tests under " + s.wire + " emit a receipt for each id they already claim."
 	case s.Wire():
@@ -705,6 +723,7 @@ func Apply(c *backlog.Client, d *design.Design, plan *Plan, parent string) (Appl
 	}
 	owed := d.OwedSet()
 	keep := map[string]bool{}
+	existing := map[string]bool{}
 	for _, s := range plan.Stories {
 		linked := true
 		for _, id := range s.IDs {
@@ -713,11 +732,14 @@ func Apply(c *backlog.Client, d *design.Design, plan *Plan, parent string) (Appl
 			}
 		}
 		if linked {
-			res.Existing++
+			for _, id := range s.IDs {
+				existing[owed[id].Story] = true
+			}
 			continue
 		}
 		keep[s.Key] = true
 	}
+	res.Existing = len(existing)
 	if len(keep) == 0 {
 		return res, nil
 	}

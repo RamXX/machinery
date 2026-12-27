@@ -17,6 +17,8 @@ func runPlan(e *Env, args []string) int {
 	fs := e.Flags("plan")
 	asJSON := fs.Bool("json", false, "print a bd create --graph plan")
 	summary := fs.Bool("summary", false, "print only story counts")
+	var groups StringList
+	fs.Var(&groups, "group", "group exact IDs into an outcome: title=id,id,... (repeatable)")
 	apply := fs.Bool("apply", false, "create the stories and edges in the backlog")
 	parent := fs.String("parent", "", "parent of the created stories (with --apply)")
 	link := fs.String("link", "", "attach the ids given as arguments to this existing story")
@@ -25,7 +27,7 @@ func runPlan(e *Env, args []string) int {
 		return 2
 	}
 	switch {
-	case *link != "" && (*apply || *asJSON || *summary || *parent != ""):
+	case *link != "" && (*apply || *asJSON || *summary || *parent != "" || len(groups) > 0):
 		return e.Usage("machinery plan --link takes no other flag")
 	case *link != "" && len(pos) == 0:
 		return e.Usage("machinery plan --link <story> needs at least one id")
@@ -56,7 +58,7 @@ func runPlan(e *Env, args []string) int {
 	if *link != "" {
 		return runLink(e, d, *link, pos)
 	}
-	plan, err := pm.BuildPlan(d)
+	plan, err := pm.BuildPlan(d, groups...)
 	if err != nil {
 		return e.Fail(err)
 	}

@@ -99,6 +99,8 @@ func runIntakeStatus(e *Env, args []string) int {
 
 func runIntakePlan(e *Env, args []string) int {
 	fs := e.Flags("intake plan")
+	var groups StringList
+	fs.Var(&groups, "group", "group exact IDs into an outcome: title=id,id,... (repeatable)")
 	apply := fs.Bool("apply", false, "create the stories and edges in the backlog")
 	pos, ok := parseMixed(e, fs, args)
 	if !ok {
@@ -151,7 +153,10 @@ func runIntakePlan(e *Env, args []string) int {
 			}
 		}
 	}
-	plan := st.Plan(ds.D)
+	plan, err := st.Plan(ds.D, groups)
+	if err != nil {
+		return e.Fail(err)
+	}
 	line, err := pm.LearningsReminder(p.Root, issues)
 	if err != nil {
 		return e.Fail(err)

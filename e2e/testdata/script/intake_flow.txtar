@@ -81,6 +81,16 @@ stdout '"next": "planned"'
 # the plan: one story per group of new ids, and the capstone, in the story form
 exec sh -c '. ./lib.sh; machinery intake plan $(iid) | sed "s/$(iid)/INTAKE/g"'
 cmp stdout want-plan.md
+
+# Grouping the action and both cases preserves the design dependency and capstone.
+exec sh -c '. ./lib.sh; machinery intake plan $(iid) --group "Refund=act:Order.refund,tc:ORDE-10c92a,tc:ORDE-28f78c"'
+stdout -count=3 '^## '
+stdout '^## Outcome: Refund$'
+stdout '^machinery:ids act:Order.refund tc:ORDE-10c92a tc:ORDE-28f78c$'
+stdout '^- Outcome: Refund: '
+stdout -count=2 '^- Land the design: Refund a paid order: '
+stdout 'machinery:capstone'
+stdout 'machinery:intake-design'
 exec git status --short
 ! stdout .
 

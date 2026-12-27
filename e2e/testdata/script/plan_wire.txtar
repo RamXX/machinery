@@ -13,6 +13,9 @@ exec sh -c 'sed "/^design:/r r.tmp" machinery.yaml > c.tmp && mv c.tmp machinery
 rm r.tmp
 exec machinery gen
 
+exec mrun 1 plan --group 'Ship=inv:paid-before-shipped,tc:ORDE-e6d28f'
+stderr 'wire-evidence story'
+
 # three test files claim: one story each; an id two files claim goes to the first, and its line names both
 exec machinery plan
 stdout -count=7 '^## '

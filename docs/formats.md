@@ -4944,6 +4944,25 @@ Groups:
 - one story per owed `fv` id, titled `Model <area> (<tool>)`;
 - one story `Serve <Entity> actions` per entity with owed `act` ids.
 
+**Optional grouping by outcome.** Both `plan` and `intake plan` accept a repeatable
+`--group "title=id,id,..."`. Preview before applying. Each group replaces the default
+assignment for exactly the listed IDs. Remaining IDs follow the default rules. No
+design, evidence, debt or tier is changed by preview. Supply the same flags to apply.
+The title is a unique nonempty single line without control characters or the reserved text `machinery:`. List at least
+two distinct exact IDs from the plan, each at most once across all groups. Formal model
+and wire-evidence stories retain their own assignments. An ID with an existing story
+cannot be reassigned. Project-supplied IDs are outside the plan. Invalid groups and
+dependency cycles fail before writes (exit 1). Grouping cannot combine with `--link`.
+
+A grouped story has title `Outcome: <title>`, intent `<title>`, summary kind `outcome`,
+and the highest tier and priority of its members. Each ID retains its acceptance line.
+Dependencies follow the IDs, including every group holding internal transitions needed by
+a failure mode. Collapse duplicate edges and omit edges within an outcome. Keep design
+and capstone stories separate. An ordinary grouped apply refuses to split existing
+ownership or drop a dependency between a new story and an already linked one.
+Reapplying a completed plan without the grouping flags skips existing assignments.
+The `existing` count is the number of distinct linked backlog stories skipped.
+
 **Wire evidence.** An id a test already claimed when the project was adopted needs no story of
 its own: its test exists, and what is missing is the receipt. An owed entry whose reason begins
 `claimed at adoption` (section 11.1), and whose id a test file still claims (read as stage
@@ -5398,7 +5417,7 @@ stories written, all at once, from what the design now owes.
 ```
 machinery intake new "<title>" --intent "<who needs what, and the observable result>" [--refuses "<what must be refused>"]... [--parent <id>]
 machinery intake status <id> [--json]
-machinery intake plan <id> [--apply]
+machinery intake plan <id> [--group "title=id,id"...] [--apply]
 ```
 
 **The intake item.** `intake new` creates one backlog item, the record of one requirement, of
@@ -5485,7 +5504,7 @@ every step is done:
  "done": 6, "next": "planned"}
 ```
 
-**Plan.** `machinery intake plan <id> [--apply]` refuses (exit 1) while a wave is frozen
+**Plan.** `machinery intake plan <id> [--group "title=id,id"...] [--apply]` refuses (exit 1) while a wave is frozen
 (section 15.4): `machinery: a wave is frozen: land or thaw it; a contract change lands alone`. It
 refuses unless the steps `design changed`, `design sound`, `generated`, `new ids`, `tiers` and
 `formal` are done, with one line per missing step:

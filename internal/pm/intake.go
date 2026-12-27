@@ -664,8 +664,11 @@ func (st *IntakeStatus) addDesignStory(d *design.Design, plan *Plan) {
 // Plan builds the stories an intake still owes: the design story when the
 // design changed and the intake has none, one story per group of new ids
 // without a story, and the capstone when the intake has none (section 15.7).
-func (st *IntakeStatus) Plan(d *design.Design) *Plan {
-	plan := BuildPlanFor(d, st.without, st.In)
+func (st *IntakeStatus) Plan(d *design.Design, groups []string) (*Plan, error) {
+	plan, err := buildPlan(d, st.without, st.In, nil, groups)
+	if err != nil {
+		return nil, err
+	}
 	if st.designChanged() && st.DesignStory == nil {
 		st.addDesignStory(d, plan)
 	}
@@ -674,7 +677,7 @@ func (st *IntakeStatus) Plan(d *design.Design) *Plan {
 			plan.Edges = append(plan.Edges, backlog.Edge{FromID: st.Capstone.ID, ToKey: s.Key, Type: "blocks"})
 		}
 		sortEdges(plan.Edges)
-		return plan
+		return plan, nil
 	}
 	used := map[string]bool{}
 	for _, s := range plan.Stories {
@@ -713,7 +716,7 @@ func (st *IntakeStatus) Plan(d *design.Design) *Plan {
 		"- Every other story of the intake is closed.",
 		"- machinery story passes for this story."), "\n") + "\n"
 	plan.Stories = append(plan.Stories, c)
-	return plan
+	return plan, nil
 }
 
 // IntakeResult counts what ApplyIntake did.

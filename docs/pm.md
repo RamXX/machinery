@@ -95,6 +95,21 @@ area's formal model; a failure-mode story needs the invoke path it is induced on
 claimed at adoption gets no story of its own: it joins one `Wire evidence <test file>` story, which
 makes that test emit receipts (`docs/brownfield.md`).
 
+### Choose the unit of work
+
+When one change demonstrates several IDs, preview a group. For example, in a shop with
+both IDs owed and unassigned, one builder can implement the refusal and check finality.
+
+```
+machinery plan --group "Preserve a cancelled order=inv:terminal-is-final,sc:cancelled-order-refuses-payment"
+```
+
+Repeat the flag for independent outcomes. The same option works on `intake plan` for
+new IDs. Check the remaining stories, highest tier and prerequisites, then repeat the
+command with `--apply`. Once linked, inspect the assigned stories through the backlog.
+Grouping changes neither the evidence each ID needs nor the independent review required
+by the strongest claim.
+
 ## Waves
 
 ```
