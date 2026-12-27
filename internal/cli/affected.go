@@ -29,11 +29,11 @@ func runAffected(e *Env, args []string) int {
 	if !e.CheckRef(p, *base) {
 		return 2
 	}
-	ids, err := affected.Compute(p, design.Load(p), *base)
+	selection, err := selectAffected(e, p, design.Load(p), *base)
 	if err != nil {
 		return e.Fail(err)
 	}
-	for _, id := range ids {
+	for _, id := range selection.IDs {
 		fmt.Fprintln(e.Stdout, id)
 	}
 	return 0
@@ -50,4 +50,12 @@ func (e *Env) CheckRef(p *project.Project, ref string) bool {
 		e.Usage("unknown git ref %s; use a Git ref that names a commit for --base (docs/formats.md section 11.3)", ref)
 	}
 	return err == nil && known
+}
+
+func selectAffected(e *Env, p *project.Project, d *design.Design, base string) (affected.Selection, error) {
+	sel, err := affected.Compute(p, d, base)
+	if sel.Uncertain != "" {
+		fmt.Fprintf(e.Stderr, "affected: uncertain impact of %s, selecting the full suite\n", sel.Uncertain)
+	}
+	return sel, err
 }

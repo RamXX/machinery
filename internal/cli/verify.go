@@ -49,7 +49,7 @@ func runVerify(e *Env, args []string) int {
 			return 2
 		}
 		d := ctx.Design()
-		ids, err := affected.Compute(p, d, *base)
+		selection, err := selectAffected(e, p, d, *base)
 		if err != nil {
 			return e.Fail(err)
 		}
@@ -57,6 +57,7 @@ func runVerify(e *Env, args []string) int {
 		if err != nil {
 			return e.Fail(err)
 		}
+		ids := selection.IDs
 		only := map[string]bool{}
 		for _, id := range ids {
 			only[id] = true

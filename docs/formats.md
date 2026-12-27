@@ -4396,7 +4396,20 @@ the difference between `<ref>` and the working tree: what is committed or staged
    every `tc` id of
    the entity's lifecycle machine whose trigger is that action's event, and every `inv` id the
    action `preserves`;
-4. every `tc` id of a machine whose file changed.
+4. every `tc` id of a machine whose file changed,
+5. for each formal manifest whose `sources.paths` globs match a changed path, every
+   obligation in its areas (including the model and its replays), obligations derived
+   from actions in those areas by rule 3, and its assumption evidence IDs.
+
+When a changed file in scope under `trace.code` or under `trace.tests` contributes no
+obligation, widen to all obligations. This applies per file even when another file has a
+known mapping, including removed files. With no trace block use the project scope.
+A change to `machinery.yaml` or a formal manifest also widens selection. The first such path in lexical order
+prints on stderr as `affected: uncertain impact of <path>, selecting the full suite`.
+The same selection applies to listing, running and verifying. A full selection runs the
+command without `MACHINERY_ONLY`, even with zero known obligations. A missing or malformed
+formal manifest cannot establish a narrower selection. These mappings are conservative
+hints for iteration and do not establish completeness.
 
 Rule 1 compares the design as it is now with `obligations.json` at the base, so it is right
 before `machinery gen` ran. In rule 3 the cases of an action are its `on:<action>` transitions,
@@ -4405,7 +4418,7 @@ their guard-clause cases and the `ignore:<action>` cases.
 With nothing touched it prints nothing and exits 0.
 
 `machinery run --affected --base <ref> -- <command>` computes the same list and exports it as
-`MACHINERY_ONLY`; when the list is empty it runs nothing and exits 0. `--affected` and `--base`
+`MACHINERY_ONLY`. Outside the full-suite fallback an empty list runs nothing and exits 0. `--affected` and `--base`
 go together. `machinery verify --affected --base <ref>` reports `unproven`, `partly run`,
 `no claimant can run here`, `not on every platform`, `partial` (section 10.4), `settling`
 (section 10.5) and `run missing` (section 10.2) as ERRORs only for those ids, prints the `inconsistent` lines of those ids only,

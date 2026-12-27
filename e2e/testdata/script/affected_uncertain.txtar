@@ -1,0 +1,26 @@
+# Each changed file must have a mapping. One known action cannot hide an unknown helper.
+fixture shop
+exec machinery gen
+gitinit
+exec git branch base
+exec sh -c 'echo "// machinery:serves act:Order.ship" >> internal/api/handlers.go'
+cp helper.in internal/api/helper.go
+exec mrun 0 affected --base base
+stdout -count=16 '^(inv|sc|tc|fm):'
+stderr '^affected: uncertain impact of internal/api/helper.go, selecting the full suite$'
+gitcommit 'add a helper and a known action'
+env MACHINERY_ONLY=leaked
+exec machinery run --affected --base base -- sh -c 'test -z "${MACHINERY_ONLY+x}" && echo ran'
+stdout '^ran$'
+stderr 'uncertain impact of internal/api/helper.go'
+exec mrun 1 verify --affected --base base
+stderr 'uncertain impact of internal/api/helper.go'
+stdout 'unproven: sc:customer-pays-and-the-order-ships'
+exec git branch -f base HEAD
+rm internal/api/helper.go
+exec mrun 0 affected --base base
+stdout -count=16 '^(inv|sc|tc|fm):'
+stderr 'uncertain impact of internal/api/helper.go'
+
+-- helper.in --
+package api

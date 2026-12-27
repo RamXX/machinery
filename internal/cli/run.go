@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/RamXX/machinery/v2/internal/affected"
 	"github.com/RamXX/machinery/v2/internal/design"
 	"github.com/RamXX/machinery/v2/internal/evidence"
 )
@@ -78,15 +77,17 @@ func runRun(e *Env, args []string) int {
 		if !e.CheckRef(p, *base) {
 			return 2
 		}
-		ids, err := affected.Compute(p, design.Load(p), *base)
+		selection, err := selectAffected(e, p, design.Load(p), *base)
 		if err != nil {
 			return e.Fail(err)
 		}
-		if len(ids) == 0 {
+		if selection.Uncertain == "" && len(selection.IDs) == 0 {
 			fmt.Fprintf(e.Stderr, "machinery run: nothing affected since %s; no command run\n", *base)
 			return 0
 		}
-		opts.Only = ids
+		if selection.Uncertain == "" {
+			opts.Only = selection.IDs
+		}
 	}
 	var goTest *evidence.GoTest
 	var junit *evidence.JUnit

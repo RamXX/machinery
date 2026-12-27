@@ -1,0 +1,17 @@
+# A project with scope alone still gets its real test command on a code change.
+cp config.yaml machinery.yaml
+gitinit
+exec sh -c 'echo hello > app'
+gitcommit 'add implementation'
+exec mrun 0 affected --base HEAD^
+! stdout .
+stderr 'uncertain impact of app'
+exec machinery run --affected --base HEAD^ -- sh -c 'test -z "${MACHINERY_ONLY+x}" && grep hello app'
+stdout 'hello'
+stderr 'selecting the full suite'
+exec mrun 0 affected --base HEAD
+! stdout .
+! stderr .
+-- config.yaml --
+version: 2
+scope: ["app"]

@@ -4,10 +4,12 @@ package affected
 
 import (
 	"encoding/json"
+	"slices"
 	"sort"
 	"strings"
 
 	"github.com/RamXX/machinery/v2/internal/design"
+	"github.com/RamXX/machinery/v2/internal/formal"
 	"github.com/RamXX/machinery/v2/internal/gitx"
 	"github.com/RamXX/machinery/v2/internal/project"
 	"github.com/RamXX/machinery/v2/internal/tags"
@@ -19,13 +21,21 @@ type baseEntry struct {
 	Effects []string `json:"effects"`
 }
 
+// Selection distinguishes an empty diff from an impact we cannot bound.
+// In the latter case the suite must run even if the design has no IDs.
+type Selection struct {
+	IDs       []string
+	Uncertain string
+}
+
 // Compute returns the sorted obligation ids touched by the difference between
-// ref and the working tree. The four rules of section 12.1 apply in order.
-func Compute(p *project.Project, d *design.Design, ref string) ([]string, error) {
+// ref and the working tree. The rules of section 12.1 apply in order.
+func Compute(p *project.Project, d *design.Design, ref string) (Selection, error) {
 	changed, err := gitx.ChangedSince(p.Root, ref)
 	if err != nil {
-		return nil, err
+		return Selection{}, err
 	}
+	sort.Strings(changed)
 	changedSet := map[string]bool{}
 	var existing []string
 	for _, f := range changed {
@@ -35,6 +45,7 @@ func Compute(p *project.Project, d *design.Design, ref string) ([]string, error)
 		}
 	}
 	hit := map[string]bool{}
+	mapped := map[string]bool{}
 	add := func(id string) {
 		if d.Obligation(id) != nil {
 			hit[id] = true
@@ -45,7 +56,7 @@ func Compute(p *project.Project, d *design.Design, ref string) ([]string, error)
 	base := map[string]baseEntry{}
 	data, ok, err := gitx.Show(p.Root, ref, strings.TrimSuffix(p.Cfg.Design.Gen, "/")+"/obligations.json")
 	if err != nil {
-		return nil, err
+		return Selection{}, err
 	}
 	if ok {
 		var doc struct {
@@ -67,17 +78,23 @@ func Compute(p *project.Project, d *design.Design, ref string) ([]string, error)
 	// 2 and 3. tags in changed files
 	tg, err := tags.Scan(p, existing)
 	if err != nil {
-		return nil, err
+		return Selection{}, err
 	}
 	ids, scenarios := d.AllIDs(), d.ScenarioIDs()
 	for _, t := range tg {
+		record := func(id string) {
+			if d.Obligation(id) != nil {
+				hit[id] = true
+				mapped[t.File] = true
+			}
+		}
 		for _, tok := range t.IDs {
 			for _, id := range tags.Resolve(t, tok, ids, scenarios) {
 				switch {
 				case t.Kind == tags.Verifies:
-					add(id) // add keeps obligations only
+					record(id)
 				case d.IsAct(id):
-					servedBy(d, id, add)
+					servedBy(d, id, record)
 				}
 			}
 		}
@@ -88,16 +105,94 @@ func Compute(p *project.Project, d *design.Design, ref string) ([]string, error)
 		if changedSet[m.Path] {
 			for _, c := range m.Table.Cases() {
 				add(c.ID)
+				if hit[c.ID] {
+					mapped[m.Path] = true
+				}
 			}
 		}
 	}
 
+	// 5. An untagged helper may be an explicit dependency of a model.
+	if len(changed) > 0 && p.Exists(formal.Dir(p)) {
+		if err := formalImpact(p, d, changed, ids, mapped, add); err != nil {
+			return Selection{}, err
+		}
+	}
+	var uncertain string
+	for _, f := range changed {
+		tr := p.Cfg.Trace
+		tracked := p.InScope(f)
+		if tr != nil {
+			tracked = (tracked && project.Match(tr.Code, f)) || project.Match(tr.Tests, f)
+		}
+		if f == project.ConfigName || (strings.HasPrefix(f, formal.Dir(p)+"/") && strings.HasSuffix(f, formal.Suffix)) || (tracked && !mapped[f]) {
+			uncertain = f
+			for _, o := range d.Obligations {
+				add(o.ID)
+			}
+			break
+		}
+	}
 	res := make([]string, 0, len(hit))
 	for id := range hit {
 		res = append(res, id)
 	}
 	sort.Strings(res)
-	return res, nil
+	return Selection{IDs: res, Uncertain: uncertain}, nil
+}
+
+// A manifest links source files to areas. Resolve each matching spec once,
+// including actions whose derived cases and invariants live outside its area.
+func formalImpact(p *project.Project, d *design.Design, changed, ids []string, mapped map[string]bool, add func(string)) error {
+	specs, err := formal.Load(p)
+	if err != nil {
+		return err
+	}
+	for _, sp := range specs {
+		if len(sp.Problems) > 0 {
+			continue
+		}
+		var files []string
+		for _, f := range changed {
+			if project.Match(sp.Sources.Paths, f) {
+				files = append(files, f)
+			}
+		}
+		if len(files) == 0 {
+			continue
+		}
+		observed := false
+		include := func(id string) {
+			if d.Obligation(id) != nil {
+				add(id)
+				if !strings.HasPrefix(id, "fv:") {
+					observed = true
+				}
+			}
+		}
+		for _, id := range ids {
+			_, areas := d.Tier(id)
+			for _, a := range areas {
+				if slices.Contains(sp.Areas, a.Name) {
+					if d.IsAct(id) {
+						servedBy(d, id, include)
+					} else {
+						include(id)
+					}
+					break
+				}
+			}
+		}
+		for _, a := range sp.Assumptions {
+			include(a.Evidence)
+		}
+		if observed {
+			for _, f := range files {
+				mapped[f] = true
+			}
+		}
+	}
+	return nil
 }
 
 // servedBy adds what a changed serves tag for an act id can break: the cases

@@ -1,4 +1,4 @@
-# affected: the ids a change touches, by the four rules of section 12.1
+# affected: the ids a change touches, by the rules of section 12.1
 fixture shop
 cp refund.sh.in e2e/refund.sh
 cp ship.go.in internal/api/ship.go
@@ -64,10 +64,11 @@ cmp stdout want_cancel.txt
 gitcommit 'touch the cancel code'
 exec git branch -f base HEAD
 
-# an action no machine event answers and no invariant is preserved by touches nothing
+# an action no machine event answers and no invariant is preserved by has unknown impact
 exec sh -c 'echo "// touched" >> internal/api/place.go'
 exec mrun 0 affected --base base
-! stdout .
+stdout -count=17 '^(inv|sc|tc|fm):'
+stderr 'uncertain impact of internal/api/place.go'
 gitcommit 'touch the place code'
 exec git branch -f base HEAD
 
@@ -78,10 +79,11 @@ cmp stdout want_rule4.txt
 gitcommit 'touch the machine file'
 exec git branch -f base HEAD
 
-# a deleted test file is not read
+# a deleted test file cannot supply a mapping
 rm e2e/refund.sh
 exec mrun 0 affected --base base
-! stdout .
+stdout -count=17 '^(inv|sc|tc|fm):'
+stderr 'uncertain impact of e2e/refund.sh'
 
 # usage
 exec mrun 2 affected

@@ -1,0 +1,13 @@
+# The changed helper has no tag. An area in a formal manifest links its source glob to cases.
+fixture shop
+fixture shop-formal
+exec machinery gen
+gitinit
+exec sh -c 'echo "// touched" >> internal/api/handlers.go'
+exec mrun 0 affected --base HEAD
+! stderr .
+stdout '^fv:order-payment$'
+stdout -count=10 '^tc:ORDE-'
+stdout '^inv:paid-before-shipped$'
+! stdout '^fv:order-ownership'
+! stdout '^sc:'
