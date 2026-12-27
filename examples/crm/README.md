@@ -167,3 +167,12 @@ engine. The admin role is not restricted, which is how the tests arrange data.
 ## Clean up
 
 `make down`. Afterwards `docker ps -a --filter name=machinery-crm` prints no container.
+
+## Why the risk areas differ
+
+Run `machinery assess` here and inspect the tiers section. The eight abuse
+cases and two audit invariants require independent review. A denied request can
+still change data or erase its own audit trail. Inspect both the stored state
+and the audit rows. The deal win and ownership rules also carry critical
+obligations. Their ordering and authorization questions have separate formal
+models. A story combining these IDs inherits the highest applicable tier.

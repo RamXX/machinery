@@ -4,9 +4,9 @@ areas:
     tier: critical
     why: A delayed acceptance can clear the wrong revision.
     questions: [ordering, concurrency]
-    ids: ["act:Candidate.advance", "inv:retired-stays-retired", "fm:late-review"]
+    ids: ["act:Candidate.advance", "inv:retired-stays-retired", "fm:late-review", "sc:review-expires-on-advance", "tc:CAND-6f100f", "tc:CAND-ce55c2"]
   - name: authorization
     tier: critical
     why: The author could approve a change or hide a missing obligation.
     questions: [structure]
-    ids: ["act:Candidate.authorize", "inv:independent-review", "inv:same-verifier", "inv:complete-evidence", "inv:exact-review", "fm:outcome-review", "fm:outcome-scope", "fm:borrowed-verdict"]
+    ids: ["act:Candidate.authorize", "inv:independent-review", "inv:same-verifier", "inv:complete-evidence", "inv:exact-review", "fm:outcome-review", "fm:outcome-scope", "fm:borrowed-verdict", "tc:CAND-0d359b", "tc:CAND-435824", "fm:revised-test", "fm:guarded-assertion"]

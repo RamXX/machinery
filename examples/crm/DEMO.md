@@ -100,7 +100,7 @@ The receipts count grows with each run at the same commit.
 $ machinery status
 project: crm
 obligations: 60 (tc 32, sc 4, inv 11, fm 10, fv 2, cx 1)
-tiers: routine 47, consequential 0, critical 13
+tiers: routine 37, consequential 10, critical 13
 proven: 60  partial: 0  failed: 0  owed: 0  unproven and not owed: 0
 owed without a story: 0
 evidence: <sha> clean, 1 run(s), 76 receipt(s)
@@ -293,7 +293,7 @@ $ make verify
 .../.bin/machinery landing --base HEAD~1 --probe --workers 2 --stack "postgres 17 in docker, crm over http" -- env GOMAXPROCS=2 go test ./e2e/... -count=1 -p 1
 ...
 == ratchet ==
-checked: 60 obligations, 1 scope globs, 18 tiered ids, 0 baseline entries
+checked: 60 obligations, 1 scope globs, 28 tiered ids, 0 baseline entries
 passed
 machinery check: 14 passed, 0 failed, 0 not demonstrated, 3 not applicable
 == formal-verify ==

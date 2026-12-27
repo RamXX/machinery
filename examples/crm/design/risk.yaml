@@ -23,9 +23,21 @@ areas:
       - "inv:task-assignee-or-admin-writes"
   - name: permissions
     tier: consequential
-    why: "authorization of every other write"
+    why: "authorization of other writes and observable refusals of unauthorized requests"
     ids:
       - "act:Deal.lose"
       - "act:Deal.qualify"
       - "act:Deal.reopen"
       - "act:Task.*"
+      - "fm:deal-qualify-by-non-owner"
+      - "fm:deal-win-by-non-owner"
+      - "fm:deal-lose-by-non-owner"
+      - "fm:deal-reopen-by-rep"
+      - "fm:task-create-without-user"
+      - "fm:task-start-by-non-assignee"
+      - "fm:task-complete-by-non-assignee"
+      - "fm:task-cancel-by-non-assignee"
+  - name: audit
+    tier: consequential
+    why: "losing the evidence of an attempted or completed change prevents investigation"
+    ids: ["inv:audit-append-only", "inv:refusals-are-audited"]
