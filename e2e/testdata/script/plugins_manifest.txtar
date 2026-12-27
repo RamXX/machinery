@@ -66,8 +66,12 @@ for (const f of [".claude-plugin/plugin.json", ".claude-plugin/marketplace.json"
   if (!who || who.name !== authors.name || who.url !== authors.url || Object.keys(who).length !== 2) throw new Error(f + ": author " + JSON.stringify(who));
   if (m.interface && m.interface.developerName !== authors.name) throw new Error(f + ": developerName " + m.interface.developerName);
   if (f.endsWith("plugin.json") && m.version !== "2.5.1") throw new Error(f + ": version");
-  for (const k of ["skills", "agents"]) {
-    if (m[k] && !fs.existsSync(path.join(repo, m[k]))) throw new Error(f + ": missing " + m[k]);
+  if (f.endsWith("plugin.json") && m.skills !== "./skills/") throw new Error(f + ": missing skills directory");
+  if (f === ".claude-plugin/plugin.json") {
+    const files = fs.readdirSync(path.join(repo, "agents")).filter(n => n.endsWith(".md")).sort();
+    const expected = files.map(n => "./agents/" + n);
+    if (!Array.isArray(m.agents) || JSON.stringify(m.agents.slice().sort()) !== JSON.stringify(expected))
+      throw new Error(f + ": list each agent by its Markdown file");
   }
   if (m.hooks) throw new Error(f + ": the plugin's hooks live in hooks/hooks.json, loaded without a manifest key");
 }

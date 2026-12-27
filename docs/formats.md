@@ -7588,7 +7588,7 @@ which command to run and reads its findings, and is never asked to remember a ru
 | Skill | `skills/machinery/SKILL.md` | The entry point: which role a context is in and the command whose output says what to do next. At most 120 lines. Route design questions to Modelith, XState, TLA+/TLC, Alloy, external checks or runtime experiments. Load the relevant guide from `skills/machinery/references/` on demand. Commands and flags there have the same contract as those in the prompts. |
 | Agent prompts | `agents/machinery-pm.md` (the planner), `agents/machinery-modeler.md`, `agents/machinery-builder.md`, `agents/machinery-verifier.md`, `agents/machinery-checker.md`, `agents/machinery-delegate.md` (experimental, section 15.9) | One role each, at most 60 lines: the role's goal, what it may and may not write, the gates the tool holds on it, and the rules that are judgment, each with the failure it prevents. |
 | Roles | `docs/roles.md` | Who may write what, what the tool verifies about each role, when the checker and the delegate are called, and the judgment rules with the failure each prevents. At most 120 lines. |
-| Plugin manifests | `.claude-plugin/plugin.json`, `.codex-plugin/plugin.json` | Name, version, and the paths above. |
+| Plugin manifests | `.claude-plugin/plugin.json`, `.codex-plugin/plugin.json` | Name, version and skill directory. The Claude plugin lists each of the six agent Markdown files explicitly. |
 | Hooks | `hooks/hooks.json` (the Claude Code plugin) | Three hook events, each running `machinery hook <event>` (section 21.1). |
 
 The hooks put the checks in front of an agent at the points where it acts: the status when a

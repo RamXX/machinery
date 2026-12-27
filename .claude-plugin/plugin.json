@@ -22,5 +22,12 @@
     "brownfield"
   ],
   "skills": "./skills/",
-  "agents": "./agents/"
+  "agents": [
+    "./agents/machinery-builder.md",
+    "./agents/machinery-checker.md",
+    "./agents/machinery-delegate.md",
+    "./agents/machinery-modeler.md",
+    "./agents/machinery-pm.md",
+    "./agents/machinery-verifier.md"
+  ]
 }
