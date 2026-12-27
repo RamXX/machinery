@@ -30,10 +30,19 @@ func (o *Outcome) OK() bool {
 }
 
 // Run runs the command of one checker against the projection (whose bytes are
-// on disk at the projection path), validates its evidence and installs it.
-func Run(d *design.Design, ck project.Checker, entry Entry, proj *Projection, projBytes []byte) *Outcome {
+// on disk at the projection path), validates its evidence and installs or compares it.
+func Run(d *design.Design, ck project.Checker, entry Entry, proj *Projection, projBytes []byte, compare bool) *Outcome {
 	p := d.P
 	out := &Outcome{Checker: ck.ID}
+	var recorded []byte
+	if compare {
+		var err error
+		recorded, err = p.Read(ck.Evidence)
+		if err != nil {
+			out.Problems = []string{"no readable evidence to compare"}
+			return out
+		}
+	}
 	dir, err := os.MkdirTemp("", "machinery-checker-")
 	if err != nil {
 		out.DidNotRun = err.Error()
@@ -84,6 +93,14 @@ func Run(d *design.Design, ck project.Checker, entry Entry, proj *Projection, pr
 	}
 	if len(problems) > 0 {
 		out.Problems = problems
+		return out
+	}
+	if compare {
+		if !bytes.Equal(recorded, data) {
+			out.Problems = []string{"checker output differs from recorded evidence"}
+			return out
+		}
+		out.Evidence = ev
 		return out
 	}
 	if err := p.WriteAtomic(ck.Evidence, data); err != nil {

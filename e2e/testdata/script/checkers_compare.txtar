@@ -1,0 +1,59 @@
+# machinery:verifies fm:checker-drift
+fixture shop
+exec sh -c 'cat checker-config >> machinery.yaml'
+fixture checkerprog .machinery/src/checkerprog
+mkdir .machinery/bin
+exec go build -C .machinery/src/checkerprog -o $WORK/.machinery/bin/checkerprog .
+cp registry .machinery/checkers.local.yaml
+exec machinery gen
+exec mrun 1 checkers run --compare
+stdout 'no readable evidence to compare'
+! exists design/checkers/rules.evidence.json
+exec machinery checkers run
+gitinit
+exec machinery checkers run rules --compare
+stdout 'checker rules: pass'
+exec git status --porcelain
+! stdout .
+
+# The projection has not changed and both reports pass. The new requirement matters.
+cp design/checkers/rules.evidence.json .machinery/before
+exec sh -c 'echo "detect a rewrite" >> design/gen/obligations.json'
+cp design/gen/obligations.json .machinery/inventory
+exec mrun 1 checkers run --compare --registry changed
+stdout 'ERROR  design/checkers/rules.evidence.json: checker output differs from recorded evidence'
+cmp .machinery/before design/checkers/rules.evidence.json
+cmp .machinery/inventory design/gen/obligations.json
+exec mrun 1 checkers run --compare --registry broken
+stdout 'checker rules did not run'
+cmp .machinery/before design/checkers/rules.evidence.json
+exec mrun 1 checkers run --registry failing
+exec mrun 1 checkers run --registry failing --compare
+stdout 'checker rules: fail'
+observed fm:checker-drift 'A different passing report failed comparison without replacing the evidence or inventory. Matching failures stayed red.'
+
+-- checker-config --
+
+checkers:
+  - id: rules
+    covers: ["act:Order.pay"]
+-- registry --
+version: 1
+checkers:
+  rules:
+    command: ["./.machinery/bin/checkerprog", "{projection}", "{evidence}"]
+-- changed --
+version: 1
+checkers:
+  rules:
+    command: ["./.machinery/bin/checkerprog", "-obligation=new-rule", "{projection}", "{evidence}"]
+-- broken --
+version: 1
+checkers:
+  rules:
+    command: ["./.machinery/bin/checkerprog", "-exit=2", "{projection}", "{evidence}"]
+-- failing --
+version: 1
+checkers:
+  rules:
+    command: ["./.machinery/bin/checkerprog", "-finding=error", "{projection}", "{evidence}"]

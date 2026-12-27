@@ -71,6 +71,7 @@ func ScopeOutcome(d *design.Design, base, intent string, requested []string) (*O
 			return nil, fmt.Errorf("outcome: unknown or inactive id %s", id)
 		}
 	}
+	affected.IncludeChecks(d, ids, nil)
 	for _, path := range sel.Paths {
 		contract := path == project.ConfigName || path == project.AdoptionName || path == project.ExcusedName ||
 			p.Cfg.DesignSource(path) || strings.HasPrefix(path, formal.Dir(p)+"/")

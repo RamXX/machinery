@@ -19,6 +19,7 @@ func init() {
 
 func runCheckersRun(e *Env, args []string) int {
 	fs := e.Flags("checkers run")
+	compare := fs.Bool("compare", false, "require identical evidence without installing output")
 	registry := fs.String("registry", "", "registry file (default "+checkers.DefaultRegistry+")")
 	ids, ok := parseInterspersed(e, fs, args)
 	if !ok {
@@ -60,7 +61,7 @@ func runCheckersRun(e *Env, args []string) int {
 	}
 	failed := false
 	for i, ck := range selected {
-		out := checkers.Run(d, ck, entries[i], proj, data)
+		out := checkers.Run(d, ck, entries[i], proj, data, *compare)
 		switch {
 		case out.DidNotRun != "":
 			fmt.Fprintf(e.Stdout, "ERROR  checker %s did not run: %s\n", ck.ID, out.DidNotRun)
@@ -84,8 +85,10 @@ func runCheckersRun(e *Env, args []string) int {
 			failed = failed || ev.Verdict != "pass"
 		}
 	}
-	if err := refreshObligations(p); err != nil {
-		return e.Fail(err)
+	if !*compare {
+		if err := refreshObligations(p); err != nil {
+			return e.Fail(err)
+		}
 	}
 	if failed {
 		return 1

@@ -64,3 +64,27 @@ other obligation.
 
 The scripts `checkers_*.txtar` show every case with a small stand-in checker
 (`e2e/testdata/fixtures/checkerprog`).
+
+## Acceptance with a trusted checker
+
+Ordinary development and `machinery check` work from the recorded evidence. For a
+release that requires independent reproduction, run the following in a clean
+checkout with the integration job's own registry and pinned tools.
+
+```
+machinery checkers run --compare --registry "$TRUSTED_REGISTRY"
+machinery check --base "$BASE"
+```
+
+Require both commands to succeed. Run the end-to-end tests and the usual acceptance
+gate at that revision. Keep timestamps and other changing data out of deterministic
+reports. Include stable fingerprints of the rules and inputs in `details` when a
+change of rules matters even if the verdict is unchanged. Keep sensitive inputs
+outside the checkout. A repeatable report can establish what a rule concluded
+about supplied facts. A test of the running system still has to establish each
+behavior. Missing information that prevents a decision should produce an error.
+
+Choose the most precise subject each obligation concerns. Targeted runs follow
+that subject and its risk areas. A system-wide obligation follows every nonempty
+selection. A changed report requires independent review even if its title stays
+the same.

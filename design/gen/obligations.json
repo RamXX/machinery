@@ -2,6 +2,18 @@
   "version": 1,
   "obligations": [
     {
+      "id": "fm:checker-drift",
+      "kind": "fm",
+      "source": "design/failure-modes.yaml",
+      "title": "Updated checker rules give a different answer on the same inputs."
+    },
+    {
+      "id": "fm:external-obligation",
+      "kind": "fm",
+      "source": "design/failure-modes.yaml",
+      "title": "A requirement from a checker loses the impact or risk of its subject."
+    },
+    {
       "id": "fm:false-refusal",
       "kind": "fm",
       "source": "design/failure-modes.yaml",

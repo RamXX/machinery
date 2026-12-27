@@ -5,6 +5,9 @@ Notable changes to machinery, newest first. v1, the 0.x releases, keeps its hist
 
 ## [Unreleased]
 
+- Follow checker obligations through impact selection, risk and contract review.
+  Use `checkers run --compare` to reproduce a report without replacing it.
+
 - Preview and gate autonomous outcomes without reading a tracker. Independent review
   records bind the intent, IDs, contract and exact revision. Removing or replacing
   lines in a previously tagged test also requires review.

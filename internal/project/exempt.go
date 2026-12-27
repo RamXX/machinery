@@ -115,7 +115,19 @@ func (c *Config) Protected(rel string) string {
 // DesignSource reports a path of a design source (section 15.4): a file the
 // configuration names as one, a file of the machines directory, or a file
 // the globs of the imported machines match.
-func (c *Config) DesignSource(rel string) bool { return Match(c.designSourceGlobs(), rel) }
+func (c *Config) DesignSource(rel string) bool {
+	return c.CheckerEvidence(rel) || Match(c.designSourceGlobs(), rel)
+}
+
+// CheckerEvidence matches the exact report path, including a custom location.
+func (c *Config) CheckerEvidence(rel string) bool {
+	for _, ck := range c.Checkers {
+		if ck.Evidence == rel {
+			return true
+		}
+	}
+	return false
+}
 
 // VerdictFile reports a file whose change can change a verdict that owed
 // sync writes (section 11.2): machinery.yaml, the adoption file, the excused

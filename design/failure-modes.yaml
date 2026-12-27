@@ -55,3 +55,13 @@ failure_modes:
     failure: A change weakens the test that supplies its own passing evidence.
     required: fail-closed
     behavior: Require independent review when lines disappear from a previously tagged test.
+  - id: external-obligation
+    subject: system:cli
+    failure: A requirement from a checker loses the impact or risk of its subject.
+    required: fail-closed
+    behavior: Follow the subject when selecting checks and reject silent risk reductions.
+  - id: checker-drift
+    subject: system:cli
+    failure: Updated checker rules give a different answer on the same inputs.
+    required: surface
+    behavior: Compare the new report with the original and preserve the evidence under review.

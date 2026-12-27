@@ -6,6 +6,8 @@ design:
 trace:
   code: ["cmd/**/*.go", "internal/**/*.go", "pkg/**/*.go"]
   tests:
+    - e2e/testdata/script/checkers_compare.txtar
+    - e2e/testdata/script/checkers_impact.txtar
     - e2e/testdata/script/status_shop.txtar
     - e2e/testdata/script/affected_uncertain.txtar
     - e2e/testdata/script/affected_formal.txtar

@@ -175,7 +175,15 @@ func Ratchet(ctx *Context) *report.Stage {
 			lowered = design.ParseLowered(now)
 		}
 	}
-	tiered := ratchetTiers(s, d, base, lowered, inv)
+	subjects := map[string]string{}
+	for _, ck := range bcfg.Checkers {
+		if data, ok := show(s, p.Root, ref, ck.Evidence); ok {
+			for _, o := range design.CheckerObligations(ck, data) {
+				subjects[o.ID] = o.Subject
+			}
+		}
+	}
+	tiered := ratchetTiers(s, d, base, lowered, inv, subjects)
 	ratchetDeclaration(s, d, base, ref)
 	vital := ratchetVital(s, d, base, lowered, inv)
 
@@ -355,13 +363,13 @@ func baseIDs(inv baseInventory) []string {
 
 // ratchetTiers reports lowered tiers and returns how many ids had a tier above
 // routine at the base.
-func ratchetTiers(s *report.Stage, d *design.Design, base baseRisk, lowered []design.Lowering, inv baseInventory) int {
+func ratchetTiers(s *report.Stage, d *design.Design, base baseRisk, lowered []design.Lowering, inv baseInventory, subjects map[string]string) int {
 	if len(base.areas) == 0 {
 		return 0
 	}
 	tiered := 0
 	for _, id := range baseIDs(inv) {
-		old, in := design.TierOf(base.areas, id)
+		old, _ := design.TierWithSubject(base.areas, id, subjects[id])
 		if old == design.Routine {
 			continue
 		}
@@ -380,7 +388,6 @@ func ratchetTiers(s *report.Stage, d *design.Design, base baseRisk, lowered []de
 				break
 			}
 		}
-		_ = in
 		if reason != "" {
 			s.Warnf("ratchet: tier lowered: %s %s -> %s (%s)", id, old, cur, strings.TrimSpace(reason))
 		} else {

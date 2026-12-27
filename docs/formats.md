@@ -4408,7 +4408,12 @@ the difference between `<ref>` and the working tree: what is committed or staged
 4. every `tc` id of a machine whose file changed,
 5. for each formal manifest whose `sources.paths` globs match a changed path, every
    obligation in its areas (including the model and its replays), obligations derived
-   from actions in those areas by rule 3, and its assumption evidence IDs.
+   from actions in those areas by rule 3, and its assumption evidence IDs,
+6. checker obligations whose subject is selected by these rules, or shares a declared
+   risk area with a selected ID. Include system and entity subjects on any nonempty
+   selection, since the design has no narrower dependency for them. Apply this
+   expansion once to the original selection, including actions. An outcome expands
+   explicit IDs the same way. Each checker obligation still needs its own observation.
 
 When a changed file in scope under `trace.code` or under `trace.tests` contributes no
 obligation, widen to all obligations. This applies per file even when another file has a
@@ -4416,7 +4421,8 @@ known mapping, including removed files. With no trace block use the project scop
 For a changed file still carrying mappings, include the IDs from its trace tags
 at the base too, resolved against the active design. Removing the last mapping still
 widens selection. A change to `machinery.yaml`, the adoption or excused file, a build
-manifest or a formal manifest also widens selection. The first such path in lexical order
+manifest, a formal manifest, declared facts or a configured checker evidence file
+also widens selection. The first such path in lexical order
 prints on stderr as `affected: uncertain impact of <path>, selecting the full suite`.
 The same selection applies to listing, running and verifying. A full selection runs the
 command without `MACHINERY_ONLY`, even with zero known obligations. A missing or malformed
@@ -5265,7 +5271,10 @@ Parallel work is safe only against one contract. The **contract hash** is the sh
 sorted list of `<path> <sha256 of the file>` lines of the design sources: the model files, every
 `*.machine.json` or imported machine source, the register of the imported machines, the
 failure-mode file, the imported failure-mode catalog and its links file, the risk file, the status
-file (section 4.1), the facts file and the contract files.
+file (section 4.1), the facts file, the contract files and every configured checker
+evidence file. Include the latter even when missing. A checker can change the
+obligation inventory without changing the input projection. Changes to its report
+require review in section 12.3 and cannot be exempted from evidence freshness.
 Generated files, the owed list and formal models are not part of it, and neither are
 `machinery.yaml`, `design/adoption.yaml` (section 2.1) and `design/excused.yaml` (section 2.2): they are configuration, and the hash
 covers the model, machine and contract files they name.
@@ -7828,6 +7837,13 @@ there it is an obligation like any other: it appears in `obligations.json`, a te
 `machinery:verifies`, a receipt proves it, and until then it is in `owed.yaml`. This is how a
 requirement that comes from outside the design reaches the same proof loop as the rest.
 
+A checker obligation inherits the risk areas of its subject in addition to those
+declared directly for its ID. Use the higher tier, including for planning, proof,
+review, parallel work and the base comparison in section 11.3. Read the subject
+from the corresponding evidence at each revision. A change to the subject cannot
+silently lower an established tier. System and entity subjects have no implicit
+risk area. Give such obligations their own tier when appropriate.
+
 ### 22.6 The registry and `machinery checkers run`
 
 `.machinery/checkers.local.yaml`, or the file named by `--registry` or by the environment variable
@@ -7859,6 +7875,17 @@ directly, without a shell.
 
 After the last checker it regenerates `obligations.json`, so new `ck` obligations appear at once.
 Exit 1 when any checker has an ERROR or the verdict `fail`, else 0.
+
+**Compare an independent rerun.** `machinery checkers run [<id>...] --compare`
+uses the same registry and validation. Instead of installing anything it requires
+the exact bytes of each fresh report to match the existing evidence file. It leaves
+the inventory alone. A missing or unreadable file prints
+`ERROR  <path>: no readable evidence to compare`. A difference prints
+`ERROR  <path>: checker output differs from recorded evidence`. Either exits 1.
+Matching reports print the usual summary and a matching failure still exits 1.
+Use deterministic adapters and a trusted registry in a clean, isolated checkout.
+The command runs local programs with the caller's privileges. It does not sandbox
+them. Always run the ordinary check too for coverage and generation drift.
 
 ### 22.7 Stage `checkers`
 

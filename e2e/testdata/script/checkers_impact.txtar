@@ -1,0 +1,65 @@
+# machinery:verifies fm:external-obligation
+# Two obligations, one tied to an action and the other to the whole system.
+fixture shop
+fixture shop-formal
+exec sh -c 'cat checker-config >> machinery.yaml'
+fixture checkerprog .machinery/src/checkerprog
+mkdir .machinery/bin
+exec go build -C .machinery/src/checkerprog -o $WORK/.machinery/bin/checkerprog .
+cp registry .machinery/checkers.local.yaml
+cp pay.in internal/api/pay.go
+exec sh -c 'echo "# machinery:verifies inv:customer-email-unique" > e2e/other.sh'
+exec machinery gen
+exec machinery checkers run
+exec machinery check --stage checkers
+gitinit
+
+# A targeted check follows the obligation even when selected via the same risk area.
+exec machinery outcome --base HEAD --ids tc:ORDE-2e883d
+stdout '^ck:orders:record-charge '
+stdout '^ck:global:retain-report '
+exec machinery outcome --base HEAD --ids ck:orders:record-charge
+stdout '^tier: critical, independent review: true$'
+exec sh -c 'echo "# more assertions" >> e2e/other.sh'
+exec machinery affected --base HEAD
+stdout '^ck:global:retain-report$'
+! stdout 'ck:orders:'
+exec sh -c 'echo "// changed" >> internal/api/pay.go'
+exec machinery affected --base HEAD
+stdout '^ck:orders:record-charge$'
+! stderr .
+gitcommit 'extend coverage'
+
+# Change only which subject is protected, leaving the name and title identical.
+exec machinery checkers run orders --registry changed
+exec machinery check --stage checkers
+exec machinery outcome --base HEAD
+stdout 'contract changed: reports/orders.json'
+stdout 'full selection: reports/orders.json'
+exec mrun 1 check --stage ratchet --base HEAD
+stdout 'tier lowered: ck:orders:record-charge critical -> routine'
+observed fm:external-obligation 'A checker claim followed its action and area. Reassigning it to a routine subject was detected.'
+
+-- checker-config --
+
+checkers:
+  - id: orders
+    covers: ["act:Order.pay"]
+    evidence: reports/orders.json
+  - id: global
+    covers: ["act:Order.pay"]
+-- registry --
+version: 1
+checkers:
+  orders:
+    command: ["./.machinery/bin/checkerprog", "-id=orders", "-subject=act:Order.pay", "-obligation=record-charge", "{projection}", "{evidence}"]
+  global:
+    command: ["./.machinery/bin/checkerprog", "-id=global", "-obligation=retain-report", "{projection}", "{evidence}"]
+-- changed --
+version: 1
+checkers:
+  orders:
+    command: ["./.machinery/bin/checkerprog", "-id=orders", "-subject=system", "-obligation=record-charge", "{projection}", "{evidence}"]
+-- pay.in --
+package api
+// machinery:serves act:Order.pay

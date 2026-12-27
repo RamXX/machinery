@@ -394,9 +394,15 @@ func MatchAny(patterns []string, id string) bool {
 
 // TierOf returns the highest tier among the areas an id belongs to, and those areas.
 func TierOf(areas []Area, id string) (tier string, in []Area) {
+	return TierWithSubject(areas, id, "")
+}
+
+// TierWithSubject includes direct and inherited areas once, in declaration order.
+func TierWithSubject(areas []Area, id, subject string) (tier string, in []Area) {
+	inherit := subject != "" && subject != "system" && !strings.HasPrefix(subject, "entity:")
 	tier = Routine
 	for _, a := range areas {
-		if MatchAny(a.IDs, id) {
+		if MatchAny(a.IDs, id) || (inherit && MatchAny(a.IDs, subject)) {
 			in = append(in, a)
 			if TierRank(a.Tier) > TierRank(tier) {
 				tier = a.Tier

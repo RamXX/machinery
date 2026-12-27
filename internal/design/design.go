@@ -19,6 +19,7 @@ type Obligation struct {
 	Source  string   `json:"source"`
 	Title   string   `json:"title"`
 	Effects []string `json:"-"`
+	Subject string   `json:"-"` // checker subject, read from the evidence
 	// HasEffects is true for tc ids: effects is then always written, even when empty.
 	HasEffects bool `json:"-"`
 }
@@ -136,9 +137,25 @@ func loadTraces(p *project.Project) []TraceRef {
 type checkerEvidence struct {
 	Checker     string `json:"checker"`
 	Obligations []struct {
-		Name  string `json:"name"`
-		Title string `json:"title"`
+		Name    string `json:"name"`
+		Title   string `json:"title"`
+		Subject string `json:"subject"`
 	} `json:"obligations"`
+}
+
+// CheckerObligations reads the same subject links for the local and base
+// inventories. Stage checkers validates the complete report separately.
+func CheckerObligations(ck project.Checker, data []byte) []Obligation {
+	var ev checkerEvidence
+	if json.Unmarshal(data, &ev) != nil {
+		return nil
+	}
+	var out []Obligation
+	for _, o := range ev.Obligations {
+		out = append(out, Obligation{ID: "ck:" + ck.ID + ":" + o.Name, Kind: "ck",
+			Source: ck.Evidence, Title: o.Title, Subject: o.Subject})
+	}
+	return out
 }
 
 func (d *Design) inventory() {
@@ -196,12 +213,8 @@ func (d *Design) inventory() {
 		if err != nil {
 			continue
 		}
-		var ev checkerEvidence
-		if json.Unmarshal(data, &ev) != nil {
-			continue
-		}
-		for _, o := range ev.Obligations {
-			add(Obligation{ID: "ck:" + ck.ID + ":" + o.Name, Kind: "ck", Source: ck.Evidence, Title: o.Title})
+		for _, o := range CheckerObligations(ck, data) {
+			add(o)
 		}
 	}
 	sort.Slice(d.Obligations, func(i, j int) bool { return d.Obligations[i].ID < d.Obligations[j].ID })
@@ -314,6 +327,10 @@ func (d *Design) AllIDs() []string {
 func (d *Design) Tier(id string) (string, []Area) {
 	var names []string
 	switch {
+	case strings.HasPrefix(id, "ck:"):
+		if o := d.Obligation(id); o != nil {
+			return TierWithSubject(d.Areas, id, o.Subject)
+		}
 	case strings.HasPrefix(id, "fv:"):
 		names = []string{strings.TrimPrefix(id, "fv:")}
 	case strings.HasPrefix(id, "pf:"):
@@ -446,6 +463,9 @@ func (d *Design) ContractFiles() []string {
 	}
 	for _, ct := range c.Contracts {
 		set[ct.Path] = true
+	}
+	for _, ck := range c.Checkers {
+		set[ck.Evidence] = true
 	}
 	var res []string
 	for f := range set {

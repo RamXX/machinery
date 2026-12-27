@@ -155,7 +155,7 @@ func Compute(p *project.Project, d *design.Design, ref string) (Selection, error
 		if tr != nil {
 			tracked = (tracked && project.Match(tr.Code, f)) || project.Match(tr.Tests, f)
 		}
-		if f == project.ConfigName || f == project.AdoptionName || f == project.ExcusedName || project.BuildManifest(f) || (strings.HasPrefix(f, formal.Dir(p)+"/") && strings.HasSuffix(f, formal.Suffix)) || (tracked && !mapped[f]) {
+		if f == project.ConfigName || f == project.AdoptionName || f == project.ExcusedName || f == p.Cfg.Design.Facts || p.Cfg.CheckerEvidence(f) || project.BuildManifest(f) || (strings.HasPrefix(f, formal.Dir(p)+"/") && strings.HasSuffix(f, formal.Suffix)) || (tracked && !mapped[f]) {
 			uncertain = f
 			for _, o := range d.Obligations {
 				add(o.ID)
@@ -163,6 +163,7 @@ func Compute(p *project.Project, d *design.Design, ref string) (Selection, error
 			break
 		}
 	}
+	IncludeChecks(d, hit, actions)
 	res := make([]string, 0, len(hit))
 	for id := range hit {
 		res = append(res, id)
@@ -174,6 +175,39 @@ func Compute(p *project.Project, d *design.Design, ref string) (Selection, error
 	}
 	sort.Strings(acts)
 	return Selection{IDs: res, Actions: acts, Paths: changed, Mapped: mapped, RevisedTests: revised, Uncertain: uncertain}, nil
+}
+
+// IncludeChecks expands the original IDs once. A checker must not acquire
+// new dependencies merely because another checker was visited first.
+func IncludeChecks(d *design.Design, ids, actions map[string]bool) {
+	if len(d.P.Cfg.Checkers) == 0 || len(ids)+len(actions) == 0 {
+		return
+	}
+	areas := map[string]bool{}
+	for _, selected := range []map[string]bool{ids, actions} {
+		for id := range selected {
+			_, in := d.Tier(id)
+			for _, a := range in {
+				areas[a.Name] = true
+			}
+		}
+	}
+	for _, o := range d.Obligations {
+		if o.Kind != "ck" {
+			continue
+		}
+		if ids[o.Subject] || actions[o.Subject] || o.Subject == "system" || strings.HasPrefix(o.Subject, "entity:") {
+			ids[o.ID] = true
+			continue
+		}
+		_, in := design.TierOf(d.Areas, o.Subject)
+		for _, a := range in {
+			if areas[a.Name] {
+				ids[o.ID] = true
+				break
+			}
+		}
+	}
 }
 
 // Scan only the corresponding regular files, in one git batch even on
