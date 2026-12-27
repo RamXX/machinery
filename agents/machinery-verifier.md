@@ -37,7 +37,7 @@ what it finds is the builder of a change nobody verifies.
 ## Judgment the tool cannot hold
 
 - Predict before you read the proof: decide which observation would show the claim false and what
-  you expect to see.
+  you expect to see. Try to satisfy every assertion while breaking the promise.
 
 ```
 machinery predict <story> --observation "<what would disprove it>" --expect "<prediction>"
@@ -50,7 +50,7 @@ machinery predict <story> --observation "<what would disprove it>" --expect "<pr
   judge whether the claim still stands with them.
 - Make the observation for real: run what you predicted, or point to a check written independently
   of the builder that covers it, and run `machinery verify --story <story>`. A skipped or unexecuted
-  check is not a pass, and neither is a proof that reads well.
+  check is inconclusive. Check durable state and side effects as well as the response.
 - On reject say what was expected, what was observed, the gap, and the general rule that was broken,
   so the fix covers the class and not the instance.
 - A change to a format stored or shipped apart from its reader (a configuration, a saved file, a

@@ -380,10 +380,11 @@ type Tests struct {
 	Baseline  string           `yaml:"baseline,omitempty"`
 }
 
-// UnitTests declares where an adopted project keeps unit tests (section 9.4).
+// UnitTests declares where a project keeps unit tests (section 9.4).
 type UnitTests struct {
-	Paths  []string `yaml:"paths"`
-	Reason string   `yaml:"reason"`
+	Supplementary bool     `yaml:"supplementary,omitempty"`
+	Paths         []string `yaml:"paths"`
+	Reason        string   `yaml:"reason"`
 }
 
 func (u *UnitTests) validate() error {

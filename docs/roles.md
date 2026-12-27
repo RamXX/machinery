@@ -5,13 +5,17 @@ keeps six roles apart. Each has a prompt under `agents/`; `skills/machinery/SKIL
 point. This page says who may write what, what the tool verifies about each role, and which rules
 are judgment. The contract is `docs/formats.md`, sections 15, 21 and 23.
 
+For a local change under an existing commitment, a single builder may explore and
+implement in one context (section 19). Keep independent acceptance separate. The
+coordinated roles below apply when scheduling shared work.
+
 ## The roles
 
 | Role | Prompt | Goal | May write | Never |
 |---|---|---|---|---|
 | Planner | `agents/machinery-pm.md` | The owner's goal, observed on the running system. | The backlog: intake, stories, decisions, questions, the wave freeze, the landing. It chooses tiers and statuses. | Code, tests, design sources. |
 | Modeler | `agents/machinery-modeler.md` | A design that states the requirement, all of it and no more. | Design sources: model, machines, failure modes, the risk and status files, formal models. | Code, tests, stories. |
-| Builder | `agents/machinery-builder.md` | The ids of one story observed on the real system. | Code and end-to-end tests in the story's scope, in one worktree; its proof. | The design, generated files, other stories' paths. |
+| Builder | `agents/machinery-builder.md` | The ids of one story observed on the real system. | Code and permitted tests in the story's scope, in one worktree; its proof. | The design, generated files, other stories' paths. |
 | Verifier | `agents/machinery-verifier.md` | A verdict from its own observation. | Its prediction and its verdict. | Anything else. It did not build the story. |
 | Checker | `agents/machinery-checker.md` | Pass or fail on a backlog, a design change, or drift. | Its review, with `machinery review`. | Fixes. |
 | Delegate | `agents/machinery-delegate.md` | The owner's written answer to a question, or a hold. | An answer under a clause of the owner's policy. | Building, verifying, planning; the policy file. |
@@ -80,7 +84,7 @@ here and in the prompt, when the failure is no longer seen, or when a command co
 | Settles the riskiest shared premise before fan-out. | Modeler | One wrong assumption built into every worktree at once. |
 | Every id has a sentence of the requirement behind it. | Modeler | Invented scope that becomes owed stories and looks legitimate from then on. |
 | Never changes the design; a design change is an intake. | Builder | The design follows the code; the contract moves under parallel work. |
-| Sees the check fail first. | Builder | A test that observes nothing. |
+| Demonstrates the regression check catches the fault. | Builder | A test that observes nothing. |
 | Posts limits, learnings and observations. See something, say something. | Builder | A proof read as more than it shows; a defect fixed silently out of scope, or not reported at all. |
 | Predicts before reading the proof. | Verifier | Agreement with the builder's framing in place of a test of the claim. |
 | Writes nothing. | Verifier, Checker | A change that no one verified, made by the one who was to verify. |

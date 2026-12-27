@@ -87,11 +87,11 @@ Coverage tells you which lines ran. machinery asks which stated behaviors were o
 `machinery probe` tests the tests: it hands the system a wrong transition table and expects the
 suite to notice.
 
-TDD with unit tests and mocks is where people usually object. machinery has no unit tests, in
-itself or in projects that use it, and no test doubles. Evidence has to come from the real system:
-a real database, a real process, the real binary. A mock proves that the code agrees with the
-author's idea of its neighbors, and that idea is exactly what an agent gets wrong. The suite is
-slower for it. We kept the rule anyway.
+Real-system tests earn evidence. For a parser, a calculation or a tricky boundary, a small
+isolated check may find an error more cheaply. Projects can opt into supplementary tests
+with `tests.unit.supplementary: true`, explicit paths and a reason
+([test policy](docs/formats.md#94-stage-tests-end-to-end-roots-and-unit-test-policy)).
+These checks cannot discharge end-to-end obligations. Machinery itself uses real CLI tests.
 
 And for anyone coming from machinery v1: v1 generated a large build document and gated on it with
 reviews that the tool recorded. v2 drops the build document and the ritual. The design is smaller,
@@ -217,6 +217,13 @@ The plugin ships one small skill (`skills/machinery/SKILL.md`), one prompt per r
 [docs/hooks.md](docs/hooks.md)): the status when a session starts, the static check before
 `git commit` and `git push`, and after a turn that changed files. Checks are commands, not prose;
 the hooks only call them. Workers are briefed by pointer with `machinery brief <story>`.
+
+## Exploring autonomous development
+
+Read [the rationale](docs/autonomy.md) and [the evaluation plan](docs/autonomy-evaluation.md).
+An agent can choose its local experiments and group related obligations with
+[`plan --group`](docs/pm.md#choose-the-unit-of-work). Each claim still needs evidence.
+Use `make self` on a clean commit to check the CLI against its own declared failure modes.
 
 ## Development
 

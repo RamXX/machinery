@@ -37,7 +37,7 @@ Three rules shape everything below:
   assumptions that core makes, each with its evidence).
 - **Evidence comes from the real system.** End-to-end tests use real dependencies and no test
   doubles (section 9.4).
-  An adopted project can keep unit tests in declared paths. Test quality is measured by probing
+  A project can opt into supplementary tests in declared paths. Test quality is measured by probing
   (section 20).
 - **A blocking check protects a named product behavior.** Every finding names a design id or a
   file that carries one. No check exists only to confirm that a sequence of steps was followed
@@ -131,7 +131,8 @@ tests:                          # optional: the test policy (section 9.4)
       contains: ["pytest.mark.e2e"]
   files: []                     # optional: replaces the default test-file patterns
   doubles: []                   # optional: replaces the default test-double markers
-  unit:                         # optional: where an adopted project keeps unit tests
+  unit:                         # optional: where the project keeps unit tests
+    supplementary: true          # explicit opt-in, default false
     paths: ["kernel/**", "service/**"]   # required: globs inside the project
     reason: "the project's own gate checks unit test coverage"   # required: one line
   baseline: design/tests-baseline.yaml   # optional
@@ -735,7 +736,7 @@ configuration file is the versioned declaration; this command renders it.
 | `formal` | The formal model of a critical area is current, not vacuous and not weakened. |
 | `checkers` | Verdicts of external checkers are for this exact design. |
 | `arch` | The layering the design declares holds in the code. |
-| `tests` | End-to-end tests use the real system; unit tests follow the adopted project's policy. |
+| `tests` | End-to-end tests use the real system; supplementary tests supply no evidence. |
 | `trace` | Every action is served by code and every obligation is claimed by a test or owed. |
 | `contract` | Stories running in parallel build against the same design. |
 | `intake` | A requirement reaches the backlog only through the design it changed, and is closed once delivered; a closed story the story gate would not accept at HEAD is seen. |
@@ -2200,10 +2201,15 @@ The line leaves the stage result unchanged.
 | `unit-test` | A test file outside the e2e roots is a unit test. If the project's `tests.unit.paths` allows it, it has no finding. An unbaselined violation in an adopted project prints `ERROR  unit-test: <file>; move it under an e2e root (tests.e2e) or under a path of tests.unit (docs/formats.md section 9.4)`. In a project that was not adopted (section 14), it prints `ERROR  unit-test: <file>; tests are end to end: move it under an e2e root (tests.e2e) or delete it (docs/formats.md section 9.4)`. |
 | `test-double` | A test file under the e2e roots must not contain a test-double marker: `ERROR  test-double: <file>: <marker>`. |
 | `tests.e2e_marked` | An entry that matches no file by both path and text gives `ERROR  tests.e2e_marked: entry <n> marks no file; remove it`. |
-| `tests.unit` | In an adopted project, each declared glob must match a unit test file: `ERROR  tests.unit: "<glob>" matches no unit test file; remove the glob (docs/formats.md section 9.4)`. In a project that was not adopted (section 14) the setting takes no effect: `ERROR  tests.unit: this setting is for a project brought in by machinery adopt; a project started with machinery keeps no unit tests: remove tests.unit and write the test end to end under an e2e root`. |
+| `tests.unit` | With supplementary tests enabled or in an adopted project, each declared glob must match a unit test file: `ERROR  tests.unit: "<glob>" matches no unit test file; remove the glob (docs/formats.md section 9.4)`. Without either condition the setting takes no effect: `ERROR  tests.unit: set tests.unit.supplementary to true to opt in, or remove tests.unit and exercise the real system`. |
 
 With at least one `tests.e2e_marked` entry, the `unit-test` and `outside-e2e` remedies show
 `(tests.e2e or tests.e2e_marked)` in place of `(tests.e2e)`.
+
+Any project may set `tests.unit.supplementary: true`. This allows fast, isolated checks in
+the declared paths. It grants no receipt or adapter credit and changes no end-to-end root.
+A unit path never turns a test into a claimant. Leave the setting absent or false to retain
+the adopted-only policy. A project may still choose to run only end-to-end tests.
 
 `tests.unit` belongs in `machinery.yaml` only. It requires at least one project-relative glob
 in `paths` (`config: tests.unit.paths is required: list the globs where unit tests are allowed`)
@@ -4095,7 +4101,8 @@ that was established at the base may quietly stop being established:
 | `tier-lowered` | An id has a lower tier than at the base: `ERROR  ratchet: tier lowered: <id> <old> -> <new>`, unless the risk file records the lowering under `lowered:` (section 23), which prints as `warn` with the recorded reason. |
 | `baseline-grew` | The file configured by `constraints.baseline` or `tests.baseline` has an entry the base did not have, unless the entry's file is newly in scope (it matches a scope glob the base did not have and was outside the base's scope). For `unit-test` the finding is `ERROR  ratchet: baseline grew: unit-test <subject>; remove the new baseline entry: the baseline holds the tests the project had at adoption; a new unit test goes under a path of tests.unit, or end to end under an e2e root (docs/formats.md section 11.3)`. For other rules it is `ERROR  ratchet: baseline grew: <rule> <subject>; remove the new baseline entry (docs/formats.md section 11.3)`. |
 | `unit-allowed` | Each distinct `tests.unit.paths` glob the base did not list, compared as written, prints `warn   ratchet: unit tests allowed since <ref>: "<glob>" (<reason>)`. Dropping globs or changing only the reason prints nothing. |
-| `unit-not-inherited` | With `tests.unit` set, at least one unit test file committed at `<ref>` must match the current `tests.unit.paths`. The base's scope, test-file patterns and e2e roots classify its files as in section 9.4. If no unit test file matches, `ERROR  ratchet: unit tests allowed in a project that had none at <ref>; a project without unit tests keeps none: write the test end to end under an e2e root and remove tests.unit` replaces all `unit-allowed` warnings. This applies even when the project records its first baseline in the change. |
+| `supplementary` | Switching on `tests.unit.supplementary` prints `warn   ratchet: supplementary tests enabled since <ref> (<reason>)`. The new path warnings and the protections against promoting a unit test by widening roots still apply. |
+| `unit-not-inherited` | With `tests.unit` set and supplementary tests disabled, at least one unit test file committed at `<ref>` must match the current `tests.unit.paths`. The base's scope, test-file patterns and e2e roots classify its files as in section 9.4. If no unit test file matches, `ERROR  ratchet: unit tests allowed in a project that had none at <ref>; a project without unit tests keeps none: write the test end to end under an e2e root and remove tests.unit` replaces all `unit-allowed` warnings. This applies even when the project records its first baseline in the change. |
 | `e2e-widened` | Each effective e2e path glob or marked glob and text pair added since the base is reported, as is a unit test that became end to end by a retained marker. See below. |
 | `spec-weakened` | A formal baseline acceptance (section 16.6) that the base did not have prints as `warn   ratchet: weakened since <ref>: <spec>: <change> (<reason>)`. |
 | `waiver-added` | A waiver (section 6.7) whose rule and id pair the base's merged `machinery.yaml` and `design/adoption.yaml` did not have prints as `warn   ratchet: waiver added since <ref>: <rule> <id> (<reason>)`, one warning line per added waiver, sorted by rule then id. An added `unlinked` waiver whose `fm:<id>` is absent from the base's generated obligation list is `ERROR  ratchet: unlinked waiver for a new failure mode since <ref>: fm:<id>; link it or declare it with no_subject and a reason: only a failure mode the base already had may be waived`. With no generated obligation list at the base it is the usual warning. Line breaks within a value print as `\n` or `\r`. A waiver records a reviewed decision with its reason. Moving a waiver between the files, removing it, or changing only its reason prints nothing. With no configuration at the base, the ratchet stage is not applicable, so this rule prints nothing. |
@@ -7307,6 +7314,13 @@ no `checked:` part. The out path is the only absolute path assess prints.
 
 ## 19. The order of work this supports
 
+**Local execution.** For a bounded change under existing promises, a builder may
+investigate, prototype and revise an implementation in one context. Choose the order
+of experiments and edits. Keep the assigned scope, frozen contracts, evidence and tier
+gates. A new promise or a conflict with another writer goes back to planning. Projects
+without a backlog may directly run the verification commands. A passing local check
+alone cannot certify independent acceptance.
+
 **Intake.** Every new requirement starts as an intake item (section 15.7), before any story and
 before any code. The tool holds the order:
 
@@ -7333,9 +7347,10 @@ requirement behind them (the skeleton of a new project, an adoption) become stor
 
 **Build.** One story, one builder, one worktree, briefed with `machinery brief <story>`:
 
-1. Write the end-to-end check for the story's ids, run it against the real stack, see it fail for
-   the right reason.
-2. Change the code until it passes. Per change: `machinery check --base <base> --story <id>`
+1. Exercise the story's IDs on the real stack. For a new regression check, show that
+   the original fault or a controlled change fails the intended assertion. Test-first
+   development is one way to do this.
+2. Iterate on implementation and tests. Per change: `machinery check --base <base> --story <id>`
    (stage `scope` holds the story to its paths) and a targeted run
    (`machinery run --affected`, `machinery verify --story <id>`).
 3. `machinery owed sync --prune-only`, commit, `machinery proof --story <id> --post`, with a

@@ -153,16 +153,16 @@ func Inspect(p *project.Project) (Inspection, error) {
 	if err != nil {
 		return Inspection{}, err
 	}
-	adopted := projectAdopted(p)
+	allowedUnits := projectAdopted(p) || (p.Cfg.Tests != nil && p.Cfg.Tests.Unit != nil && p.Cfg.Tests.Unit.Supplementary)
 	rootRemedy := "under an e2e root (" + roots.ConfigKeys() + ")"
 	unitErrorSuffix := "; tests are end to end: move it " + rootRemedy + " or delete it (docs/formats.md section 9.4)"
-	if adopted {
+	if allowedUnits {
 		unitErrorSuffix = "; move it " + rootRemedy + " or under a path of tests.unit (docs/formats.md section 9.4)"
 	}
 	result := Inspection{Markers: len(markers), MarkedRootUsed: make([]bool, len(roots.Marked))}
 	var globs []string
 	if t := p.Cfg.Tests; t != nil && t.Unit != nil {
-		if adopted {
+		if allowedUnits {
 			globs = t.Unit.Paths
 		} else {
 			result.UnitRefused = true

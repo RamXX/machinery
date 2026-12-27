@@ -23,7 +23,10 @@ func ratchetUnit(s *report.Stage, p, base *project.Project, ref string) {
 		s.Errorf("ratchet: cannot list test files at %s: %v", ref, err)
 		return
 	}
-	if len(inherited) == 0 {
+	if unit.Supplementary && (base.Cfg.Tests == nil || base.Cfg.Tests.Unit == nil || !base.Cfg.Tests.Unit.Supplementary) {
+		s.Warnf("ratchet: supplementary tests enabled since %s (%s)", ref, unit.Reason)
+	}
+	if !unit.Supplementary && len(inherited) == 0 {
 		s.Errorf("ratchet: unit tests allowed in a project that had none at %s; a project without unit tests keeps none: write the test end to end under an e2e root and remove tests.unit", ref)
 		return
 	}
@@ -89,7 +92,7 @@ func baseUnitFiles(base *project.Project, ref string, baseTests []baseline.Entry
 			unitFiles[e.Subject] = true
 		}
 	}
-	if t := base.Cfg.Tests; baseAdopted && t != nil && t.Unit != nil {
+	if t := base.Cfg.Tests; t != nil && t.Unit != nil && (baseAdopted || t.Unit.Supplementary) {
 		allowed, err := unitTestsAt(base, ref, t.Unit.Paths)
 		if err != nil {
 			return nil, err

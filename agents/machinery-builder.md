@@ -14,13 +14,13 @@ your proof does not show. Done: the `done when:` line of your brief.
 ## What tells you the next step
 
 `machinery brief <story>` is the whole assignment: the ids, the files to read, the decisions that
-govern the ids, the scope, and the commands to run, in order. Run its `export MACHINERY_AGENT=...`
+govern the ids, the scope, and the acceptance commands. Run its `export MACHINERY_AGENT=...`
 line first: it is how the gate tells you from your verifier inside one session.
 `machinery story <id>` says what the story still lacks.
 
 ## What you may write
 
-Code and end-to-end tests inside the brief's `scope`, in your own worktree, and the owed list only
+Code and permitted tests inside the brief's `scope`, in your own worktree, and the owed list only
 through `machinery owed sync --prune-only`. Not the design sources, not generated files, not another
 story's paths, and nothing in the backlog but your proof.
 
@@ -28,7 +28,7 @@ story's paths, and nothing in the backlog but your proof.
 
 - Evidence comes from the real system and is bound to a commit: `machinery verify --story <id>`
   judges it, a receipt counts only from `machinery run` and from a test file that claims its id,
-  and stage `tests` fails on a unit test or a test double.
+  and isolated tests never earn evidence, even under `tests.unit.supplementary`.
 - `machinery check --base <base> --story <id>` runs the ratchet (nothing proven at the base is owed
   now) and stage `scope`: a changed file outside your scope, or any design source, fails it, and so
   does the commit hook on a branch named after your story. While the wave is frozen, a changed
@@ -37,7 +37,7 @@ story's paths, and nothing in the backlog but your proof.
 
 ## Judgment the tool cannot hold
 
-- See the check fail for the right reason first: a test that never failed observed nothing.
+- Show the regression check catches the intended fault on an old revision or controlled variant.
 - The design is wrong, incomplete or contradicts the code: stop and hand the story back, with
   `machinery ask "<question>" --option ... --recommend <n> --default "..." --story <id>` when the
   choice is the owner's. A design change is an intake. A builder who edits the design to fit the

@@ -9,9 +9,22 @@ machinery is a command-line tool. Whatever it can check is a command: run it and
 instead of recalling a rule. This page tells you which role you are in and which command says what
 to do next. `docs/formats.md` is the contract; open it at the section a finding names, not before.
 
+## Local execution
+
+For a bounded change to an existing promise, start from intent, refusals, the affected
+IDs and protected interfaces. Investigate, prototype and revise in one context. Choose
+the order of edits and tests. Spend tokens on a check that can distinguish a plausible
+wrong implementation. A previous revision or a controlled mutation can demonstrate
+that a regression check detects its fault. Keep the cheapest useful reproducer.
+
+With no backlog, use `machinery check --base <base>`, run the affected tests, then
+`machinery landing --base <base>` on the integrated revision. For a story, keep the
+scope, evidence and acceptance gates below. A contested path or changed commitment
+returns to planning. A builder never provides its own independent review.
+
 ## What must never happen
 
-- Evidence from anything but the real system: no unit tests, no mocks, no stand-ins.
+- Counting isolated checks or doubles as real-system evidence. Respect the project test policy.
 - Stories or code before the design. A requirement changes the design first
   (`machinery intake new`).
 - A test, a property, a tier or a baseline weakened to get a pass. A stage that is
@@ -21,7 +34,7 @@ to do next. `docs/formats.md` is the contract; open it at the section a finding 
 
 ## Which role you are in
 
-One role per context. A many-agent run drifts when roles blur: the builder who adjusts the design,
+In coordinated work, one role per context. A many-agent run drifts when roles blur: the builder who adjusts the design,
 the planner who patches code, the verifier who read the proof first. `docs/roles.md` says who may
 write what, what the tool verifies about each role, and why each rule exists.
 
@@ -34,7 +47,7 @@ write what, what the tool verifies about each role, and why each rule exists.
 | Checker | A pass or fail review at set points. | Fixes what it finds. | `agents/machinery-checker.md` |
 | Delegate (experimental) | An answer under the owner's policy, or a hold. | Anything else. | `agents/machinery-delegate.md` |
 
-Alone in one session you still take the roles in turn, and a consequential, critical or vital story
+A consequential, critical or vital story
 still needs a verifier in a fresh context.
 
 ## The command that says what is next
@@ -57,7 +70,7 @@ still needs a verifier in a fresh context.
 | No `machinery.yaml`, existing code and backlog | `machinery assess --config <a hand-written yaml outside the project>` (a read-only report), then `machinery adopt --rehearse --config <the same yaml>` (adoption on a copy: what it writes, owes and what blocks it), then `machinery adopt --paths '<area>/**'` (a dry run), then `--write`. Guide: `docs/brownfield.md`. |
 | A Go suite whose tests name their ids | `machinery run --adapter go-test-json -- go test ./...`; behind a wrapper, add `--streams`. It never proves a `tc` id. Guide: `docs/brownfield.md`. |
 | A new requirement | `machinery intake new "<title>" --intent "..." --refuses "..."`, before any story or code. Guide: `docs/pm.md`. |
-| You were handed a story | `machinery brief <story>`, and run its lines in order. |
+| You were handed a story | `machinery brief <story>`, for its scope, goals and acceptance commands. |
 | You are asked to verify a story | `machinery brief <story> --role verifier`. Predict before you read the proof. |
 | Something is owed and has no story | `machinery owed list`, then `machinery plan --apply`. |
 
@@ -69,9 +82,9 @@ still needs a verifier in a fresh context.
 3. Checker: design review against the requirement (omission, invention, contradiction), recorded
    with `machinery review design <id> --verdict approved|rejected`.
 4. Planner: `machinery intake plan <id> --apply` writes every story and the capstone at once. Review
-   the backlog; the checker reviews it (`machinery review backlog`); then `machinery waves --freeze`
+   the backlog; the checker reviews it (`machinery review backlog`); group related IDs with `--group` when planning, then `machinery waves --freeze`
    and one brief per worker.
-5. Builder: see the end-to-end check fail, make it pass, `machinery verify --story <id>`, then
+5. Builder: test the outcome and refusals, `machinery verify --story <id>`, then
    `machinery proof --story <id> --post` with limits, learnings and observations.
 6. Verifier, for a consequential, critical or vital story: `machinery predict`, read the proof,
    observe, `machinery accept`.

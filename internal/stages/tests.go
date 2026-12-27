@@ -28,7 +28,7 @@ func Tests(ctx *Context) *report.Stage {
 	}
 	baseline.Apply(s, entries, inspection.Violations)
 	if inspection.UnitRefused {
-		s.Errorf("tests.unit: this setting is for a project brought in by machinery adopt; a project started with machinery keeps no unit tests: remove tests.unit and write the test end to end under an e2e root")
+		s.Errorf("tests.unit: set tests.unit.supplementary to true to opt in, or remove tests.unit and exercise the real system")
 	}
 	for _, glob := range inspection.UnusedUnitPaths {
 		s.Errorf("tests.unit: %q matches no unit test file; remove the glob (docs/formats.md section 9.4)", glob)
