@@ -79,8 +79,8 @@ func runStatus(e *Env, args []string) int {
 		}
 		fmt.Fprintln(w, line)
 	}
-	proposed, owed, proven, retired := d.StatusCounts()
-	fmt.Fprintf(w, "ids: %d proposed, %d owed, %d proven, %d retired\n", proposed, owed, proven, retired)
+	proposed, owed, required, retired := d.StatusCounts()
+	fmt.Fprintf(w, "ids: %d proposed, %d owed, %d required, %d retired\n", proposed, owed, required, retired)
 	ev, err := evidence.Evaluate(p, d, true)
 	if err != nil {
 		return e.Fail(err)

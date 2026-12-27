@@ -41,7 +41,7 @@ grep '^\| model \| failed \| 1 models, 1 entities, 3 actions, 2 invariants, 2 sc
 grep '^- 1 drift: model: missing$' out/report.md
 grep '^design: 1 model\(s\), 2 machine\(s\), 0 contract\(s\)$' out/report.md
 grep '^checked: 8 stages, 2 bound machines, 0 unbound machines$' out/report.md
-grep '^ids: 0 proposed, 1 owed, 21 proven, 0 retired$' out/report.md
+grep '^ids: 0 proposed, 1 owed, 21 required, 0 retired$' out/report.md
 grep '^owed, claimed by a test, no receipt yet: 0$' out/report.md
 grep '^owed, no test names it: 1 \(fm 1\)$' out/report.md
 ! grep 'act 3' out/report.md
@@ -64,6 +64,8 @@ grep '"code_files": 1,' out/report.json
 grep '"bound_machines": 2,' out/report.json
 grep '"unbound_machines": 0' out/report.json
 grep '"statuses": \{$' out/report.json
+grep '"required": 21,' out/report.json
+grep '"proven": 21,' out/report.json
 grep '"distinct": 4,' out/report.json
 grep '"unnamed": \{\n          "by_kind": \{\n            "fm": 1\n          \},\n          "total": 1\n        \}' out/report.json
 grep '^    "sections": 11$' out/report.json
@@ -126,7 +128,7 @@ cp $WORK/status.yaml design/status.yaml
 gitcommit 'statuses'
 cd $WORK
 exec machinery -C proj assess --out out5
-grep '^ids: 1 proposed, 1 owed, 19 proven, 1 retired$' out5/report.md
+grep '^ids: 1 proposed, 1 owed, 19 required, 1 retired$' out5/report.md
 grep '"retired": 1$' out5/report.json
 -- status.yaml --
 version: 1

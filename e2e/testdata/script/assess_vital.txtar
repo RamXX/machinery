@@ -1,4 +1,4 @@
-# assess on a project with a vital area: proofs awaiting, ids proven by test and model, what is
+# assess on a project with a vital area: proofs awaiting, required ids, what is
 # assumed, and the candidates, in the design section (docs/formats.md sections 18.3 and 23)
 fixture shop proj
 fixture shop-formal proj
@@ -10,9 +10,9 @@ cd $WORK
 exec machinery -C proj assess --out out
 stdout '^design: '
 grep '^proofs awaiting: 2$' out/report.md
-grep '^vital: act:Order.pay proven \(by test and model; proof awaited\)$' out/report.md
-grep '^vital: inv:paid-before-shipped proven \(by test and model; proof awaited\)$' out/report.md
-grep '^vital: tc:ORDE-e6d28f proven \(by test and model; proof awaited\)$' out/report.md
+grep '^vital: act:Order.pay required \(proof awaited\)$' out/report.md
+grep '^vital: inv:paid-before-shipped required \(proof awaited\)$' out/report.md
+grep '^vital: tc:ORDE-e6d28f required \(proof awaited\)$' out/report.md
 ! grep '^vital: tc:ORDE-8bd6e7' out/report.md
 grep '^assumed, unproven: order-payment provider-charges-once: The payment provider charges a payment at most once, however often it is asked\.$' out/report.md
 grep '^vital candidates: 2, dismissed: 0$' out/report.md

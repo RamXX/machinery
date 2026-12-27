@@ -15,7 +15,7 @@ env CLAUDE_ENV_FILE=$WORK/claude-env.sh
 # the cwd of the input names the project; the summary is the lines of status that matter at a start
 stdin start.json
 exec machinery hook session-start
-stdout '^\{"hookSpecificOutput":\{"hookEventName":"SessionStart","additionalContext":"machinery: proj is a machinery project; machinery status prints the full summary\.\\nids: 0 proposed, [0-9]+ owed, [0-9]+ proven, 0 retired\\nproofs awaiting: 2"\}\}$'
+stdout '^\{"hookSpecificOutput":\{"hookEventName":"SessionStart","additionalContext":"machinery: proj is a machinery project; machinery status prints the full summary\.\\nids: 0 proposed, [0-9]+ owed, [0-9]+ required, 0 retired\\nproofs awaiting: 2"\}\}$'
 exists proj/.git/machinery/sessions/sess-1.json
 grep '^\{"version": 1, "session": "sess-1", "head": "[0-9a-f]{40}"\}$' proj/.git/machinery/sessions/sess-1.json
 grep '^export MACHINERY_SESSION=sess-1$' claude-env.sh

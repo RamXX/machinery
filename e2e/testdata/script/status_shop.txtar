@@ -48,7 +48,7 @@ stderr '^config: '
 
 -- want-none-shape.txt --
 obligations: 16 (tc 10, sc 2, inv 3, fm 1)
-ids: 0 proposed, 2 owed, 18 proven, 0 retired
+ids: 0 proposed, 2 owed, 18 required, 0 retired
 proven: 0  partial: 0  failed: 0  owed: 2  unproven and not owed: 14
 owed without a story: 2
 -- owed-story.yaml --

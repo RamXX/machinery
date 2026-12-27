@@ -5,7 +5,7 @@ exec sh -c 'printf "backlog:\n  tool: bd\n" >> machinery.yaml'
 exec machinery gen
 gitinit
 exec machinery status
-stdout '^ids: 0 proposed, 2 owed, 18 proven, 0 retired$'
+stdout '^ids: 0 proposed, 2 owed, 18 required, 0 retired$'
 
 # a story that is not valid YAML, as a careless hand edit leaves it
 cp broken.yaml design/owed.yaml

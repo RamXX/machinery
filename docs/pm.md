@@ -29,7 +29,7 @@ dismissed. Record each as `{area, what, reason}`, `what` being the ratchet findi
 
 ## Statuses: proposed and retired
 
-An id of the design is owed or proven, unless `design/status.yaml` says otherwise
+An active design ID is owed or required. Check current execution evidence separately. Other statuses apply when `design/status.yaml` says otherwise
 (`docs/formats.md` section 4.1):
 
 ```yaml
@@ -44,7 +44,7 @@ retired:
   intake lists it apart and plans none of it. Commit it by removing its entry.
 - A retired id is no longer promised; the entry stays as the record. Un-retire it by removing
   the entry.
-- The ratchet refuses moving an owed or proven id to proposed, and reports retiring a proven one.
+- The ratchet refuses moving an owed or required id to proposed, and reports retiring a required one.
 
 ## A new requirement: intake
 

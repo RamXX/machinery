@@ -70,7 +70,7 @@ exec git status --porcelain
 
 # status counts the owed ids by claim; a planned id is planned even though a test claims it
 exec machinery status
-stdout '^ids: 0 proposed, 19 owed, 3 proven, 0 retired$'
+stdout '^ids: 0 proposed, 19 owed, 3 required, 0 retired$'
 stdout '^owed without a story: 15$'
 stdout '^owed, claimed by a test, no receipt yet: 14 \(tc 11, sc 1, fm 2\)$'
 stdout '^owed, no test names it: 2 \(sc 1, fm 1\)$'

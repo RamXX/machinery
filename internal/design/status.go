@@ -9,7 +9,7 @@ import (
 )
 
 // The statuses design/status.yaml gives (section 4.1). An id without one is
-// owed or proven, which the owed list decides.
+// owed or required, which the owed list decides.
 const (
 	Proposed = "proposed"
 	Retired  = "retired"
@@ -138,7 +138,7 @@ func resolveStatus(rel string, l StatusList, declared []string) (map[string]Stat
 }
 
 // Status returns the status the status file gives an id: Proposed, Retired
-// or "" for an id that is owed or proven.
+// or "" for an id that is owed or required.
 func (d *Design) Status(id string) string { return d.statuses[id].Status }
 
 // StatusEntryOf returns the entry that gives an id its status.
@@ -167,17 +167,17 @@ func (d *Design) Declared(id string) bool {
 }
 
 // StatusCounts counts every declared id by status (section 4.1): owed is an
-// id the owed list holds, proven every other id that yields an obligation.
-func (d *Design) StatusCounts() (proposed, owed, proven, retired int) {
+// id the owed list holds, required every other id that yields an obligation.
+func (d *Design) StatusCounts() (proposed, owed, required, retired int) {
 	owedSet := d.OwedSet()
 	for _, id := range d.AllIDs() {
 		if _, ok := owedSet[id]; ok {
 			owed++
 		} else {
-			proven++
+			required++
 		}
 	}
-	return len(d.WithStatus(Proposed)), owed, proven, len(d.WithStatus(Retired))
+	return len(d.WithStatus(Proposed)), owed, required, len(d.WithStatus(Retired))
 }
 
 // OwedIssues lists the problems of the owed entries that the design gives

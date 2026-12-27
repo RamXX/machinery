@@ -63,9 +63,9 @@ func (a *assessment) design(s *section) {
 	for _, msg := range a.ctx.Design().OwedProblems {
 		s.own.Errorf("%s", msg)
 	}
-	proposed, owed, proven, retired := a.ctx.Design().StatusCounts()
-	s.lines = append(s.lines, fmt.Sprintf("ids: %d proposed, %d owed, %d proven, %d retired", proposed, owed, proven, retired))
-	s.facts = map[string]any{"statuses": map[string]any{"proposed": proposed, "owed": owed, "proven": proven, "retired": retired}}
+	proposed, owed, required, retired := a.ctx.Design().StatusCounts()
+	s.lines = append(s.lines, fmt.Sprintf("ids: %d proposed, %d owed, %d required, %d retired", proposed, owed, required, retired))
+	s.facts = map[string]any{"statuses": map[string]any{"proposed": proposed, "owed": owed, "required": required, "proven": required, "retired": retired}}
 	a.vitalLines(s)
 	if len(a.ctx.Design().Machines) > 0 {
 		bound, unbound := stages.BindingCounts(a.ctx)
@@ -84,7 +84,7 @@ func (a *assessment) vitalLines(s *section) {
 		s.lines = append(s.lines, fmt.Sprintf("proofs awaiting: %d", len(proofs)))
 		for _, id := range design.OverIDs(vas) {
 			if d.Known(id) && d.CommittedStatus(id) == "proven" {
-				s.lines = append(s.lines, evidence.ProvenLine(id))
+				s.lines = append(s.lines, "vital: "+id+" required (proof awaited)")
 			}
 		}
 		for _, u := range d.Unevidenced(vas) {

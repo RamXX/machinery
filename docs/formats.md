@@ -784,10 +784,12 @@ Every `act` and obligation id the design declares has one of four statuses:
 |---|---|---|
 | `proposed` | A candidate. The design declares it; nobody is committed to deliver it. | No |
 | `owed` | Committed and not proven yet: listed in `owed.yaml` (section 11). | Yes |
-| `proven` | Committed and not owed: `verify` holds it proven (section 12). | Yes |
+| `required` | Committed and outside the owed list. Verification requires current evidence (section 12). | Yes |
 | `retired` | No longer promised. The design still declares it; its entry is the record. | No |
 
-Owed and proven are what every id was before statuses existed. Proposed and retired are data in an
+Earlier v2 output called the required design bucket `proven`. Existing serialized design
+records keep that spelling. Neither spelling on a design record certifies execution.
+A run can also cover an owed id before its removal from the list. Proposed and retired are data in an
 optional file, `design.status` (default `design/status.yaml`), read when it exists:
 
 ```yaml
@@ -811,11 +813,11 @@ retired:
   `xref-failure` ask an operation, a failure mode or an abuse case of every action that yields an
   obligation, so a proposed or retired action needs none.
 - Committing a proposed id, and un-retiring a retired one, is removing its entry: the id becomes an
-  obligation again, owed or proven like any other.
+  obligation again, owed or required like any other.
 - The file is a design source: it is part of the contract hash (section 15.4), and a change to it
   changes `obligations.json`.
-- The ratchet (section 11.3) holds the move between statuses: what was owed or proven at the base
-  is never demoted to proposed, and retiring what was proven is reported.
+- The ratchet (section 11.3) holds the move between statuses: what was owed or required at the base
+  is never demoted to proposed, and retiring what was required is reported.
 
 Stage `risk` (section 23) checks the file. Each of these is an ERROR, `<file>: <message>`: a file
 that does not parse or has an unknown key; `version must be 1`; `proposed entry <n>: id is
@@ -4565,7 +4567,7 @@ red: since <short sha> (<stages>): repair or revert first
 project: <root directory name>
 obligations: <n> (tc <n>, sc <n>, inv <n>, fm <n>)
 tiers: routine <n>, consequential <n>, critical <n>, vital <n>
-ids: <n> proposed, <n> owed, <n> proven, <n> retired
+ids: <n> proposed, <n> owed, <n> required, <n> retired
 proven: <n> (<n> by adapter at function granularity, <n> by adapter at file granularity)  partial: <n>  failed: <n>  owed: <n>  unproven and not owed: <n>
 adapter, not counted: <n> (<kind> <n>, ...)
 partly run: <n> (<kind> <n>, ...): <n> of <n> claimants passed
@@ -4595,8 +4597,9 @@ check: passed at <short sha>, valid at HEAD through <n> commit(s)
 The `red` line prints only while the integration branch is red (section 12.2). The first count
 line lists only kinds that occur, in the order `tc, sc, inv, fm, fv, cx, ck`. The `ids` line
 counts every `act` and obligation id by its status (section 4.1): `owed` the ids the owed list
-holds, `proven` the other ids that yield an obligation, which is what `verify` holds them to; the
-next line says what the evidence shows. After its count of the proven it says, in parentheses,
+holds, `required` the remaining active ids, including actions. Only the next line
+counts current evidence for obligations. Its `proven` count uses the evidence rules of
+section 12 and makes no claim of mathematical proof. After its count of the proven it says, in parentheses,
 how many of them are proven by adapter (section 10.3), by granularity, each part only when it
 counts something and no parentheses when neither does. The line `adapter, not counted` prints
 only when it counts something: the ids that are not proven and have an adapter pass the policy
@@ -7008,7 +7011,7 @@ each section is saved under `<out>/stages/`.
 | Section | What runs | Saved as |
 |---|---|---|
 | `inventory` | The facts of the adopt report (section 17.2) for the snapshot: scope, languages, code files, test files (under e2e roots, elsewhere, with test doubles), design sources. The test-file line includes the path and marker breakdown of section 17.2 when marked roots are configured. When the snapshot has excluded test files (section 9.4), the inventory includes `test files outside scope: <n>; add their directories to scope so they are judged`. This line also prints after the inventory summary on stdout. `checked:` counts the files. | `inventory.txt` |
-| `design` | The stages of `machinery lint` (section 3.1), and one ERROR of the section's own per problem of the owed file (section 11.1). When at least one machine was read, `checked:` adds the machines bound to the model and those unbound (section 6.4): `checked: 8 stages, 1 bound machines, 1 unbound machines`. The line `ids: <n> proposed, <n> owed, <n> proven, <n> retired` counts the ids by status (section 14). When the risk file has a vital area, `proofs awaiting: <n>` follows, then `vital: <id> proven (by test and model; proof awaited)` for every id a property is over that is not owed, and `assumed, unproven: <area> <name>: <statement>` for every assumption whose evidence is owed (section 23.2). Then the candidates of section 23.3, always: `vital candidates: <n>, dismissed: <n>`, and one line `  <id>  <reason>` per candidate. | `<stage>.txt` each |
+| `design` | The stages of `machinery lint` (section 3.1), and one ERROR of the section's own per problem of the owed file (section 11.1). When at least one machine was read, `checked:` adds the machines bound to the model and those unbound (section 6.4): `checked: 8 stages, 1 bound machines, 1 unbound machines`. The line `ids: <n> proposed, <n> owed, <n> required, <n> retired` counts the ids by status (section 14). When the risk file has a vital area, `proofs awaiting: <n>` follows, then `vital: <id> required (proof awaited)` for every id a property is over that is not owed, and `assumed, unproven: <area> <name>: <statement>` for every assumption whose evidence is owed (section 23.2). Then the candidates of section 23.3, always: `vital candidates: <n>, dismissed: <n>`, and one line `  <id>  <reason>` per candidate. | `<stage>.txt` each |
 | `tiers` | The tier declaration and the candidates of section 23.5. Lines: `tiers: <n> area(s) in <risk file>`, `tiers: <risk file> states that no area is tiered: <reason>` or `tiers: none declared`; then `tier candidates: <n>` and one line `  <id>  <evidence>` per candidate. Before them, `tier vocabulary: <word>, <word>, ... (<n> words)`, the vocabulary of section 23.5 in its order. `checked:` counts the candidates and the areas, and when the risk file lists an area and a candidate is in none, `<n> in no area` after them: `checked: 8 tier candidates, 1 areas, 8 in no area`, the warn line of stage `risk` (section 23) following among the findings. With `design.risk` set the section passes (an ERROR of the risk file is stage `risk`'s, in the section `design`): a candidate in no area is the project's recorded choice to leave it routine, and the count and the warn line keep it in view. Without it, the section is not demonstrated when there is a candidate, with the warn line and the reason of stage `formal` (section 16.9), and `not applicable: no tier declared and no tier candidate` when there is none. | `tiers.txt` |
 | `generation` | `machinery gen` (section 7). When gen refuses, not demonstrated: `gen refused: <stages> have errors`. | `generation.txt` |
 | `trace` | The stage of that name. With a `trace` block, the `owed,` lines of `machinery status` (section 14) follow, counting the owed ids of the snapshot the same way, whether or not the project is adopted: `owed, claimed by a test, no receipt yet: <n> (<kind> <n>, ...)`, `owed, no test names it: <n> (...)` and the others when they count something. | `trace.txt` |
@@ -7240,7 +7243,7 @@ A stage entry has `checked`, `findings`, `name`, `output`, `reason` and `result`
 | Section | Keys of `facts` |
 |---|---|
 | `inventory` | `code_files`, `contracts`, `double_test_files`, `e2e_test_files`, `languages`, `machines`, `models`, `scope`, `unit_test_files` |
-| `design` | `statuses`: `{owed, proposed, proven, retired}`; `bound_machines`, `unbound_machines` (when at least one machine was read); `proofs_awaiting`; `vital_candidates`: `{id, reason}`; `vital_dismissed` |
+| `design` | `statuses`: `{owed, proposed, required, retired, proven}` (`proven` is a deprecated alias of `required` for existing readers); `bound_machines`, `unbound_machines` (when at least one machine was read); `proofs_awaiting`; `vital_candidates`: `{id, reason}`; `vital_dismissed` |
 | `tiers` | `areas` (the number of areas), `candidates`: `{id, reason}`, `in_no_area` (the candidates in no area when the risk file lists an area, else 0), `none` (the reason of the statement, else empty), `risk` (the risk file, else empty), `vocabulary` (the words of section 23.5, in order) |
 | `generation` | `files` (generated files), `written` |
 | `trace` | `claimed`, `unnamed`, `planned`, `proven`: each `{by_kind, total}`; `actions`: `{served, unserved}` (with a `trace` block) |

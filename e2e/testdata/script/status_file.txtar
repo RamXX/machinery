@@ -7,7 +7,7 @@ gitinit
 exec machinery lint --stage risk
 stdout '^not applicable: no design.risk configured$'
 exec machinery status
-stdout '^ids: 0 proposed, 2 owed, 18 proven, 0 retired$'
+stdout '^ids: 0 proposed, 2 owed, 18 required, 0 retired$'
 
 # a proposed invariant and a retired action: stage risk checks the file
 cp status.yaml design/status.yaml
@@ -46,7 +46,7 @@ stdout '^passed$'
 # status prints the four counts
 exec machinery status
 stdout '^obligations: 14 \(tc 9, sc 2, inv 2, fm 1\)$'
-stdout '^ids: 2 proposed, 2 owed, 15 proven, 1 retired$'
+stdout '^ids: 2 proposed, 2 owed, 15 required, 1 retired$'
 
 # verify judges no proposed id: a receipt that names one is a finding
 exec machinery run -- sh e2e/orders.sh
