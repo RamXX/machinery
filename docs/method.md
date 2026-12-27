@@ -152,9 +152,11 @@ TICKETS_DIR=$tickets bin/tickets open T9
 TICKETS_DIR=$tickets bin/tickets close T9
 ! TICKETS_DIR=$tickets bin/tickets close T9 2> "$tickets/err"
 grep TICKET_ALREADY_CLOSED "$tickets/err"
+test "$(TICKETS_DIR=$tickets bin/tickets show T9)" = Closed
+printf 'resolution\n' | cmp - "$tickets/T9.log"
 machinery run -- sh e2e/tickets_test.sh
 machinery verify --story desk-1
-machinery accept desk-1 --verdict accept --observed "the second close was refused with TICKET_ALREADY_CLOSED; the suite passed at this commit"
+machinery accept desk-1 --verdict accept --observed "the second close returned TICKET_ALREADY_CLOSED and preserved both the closed state and the exact resolution record"
 ```
 
 A rejection names what was expected, what was observed and the rule broken. The next pass gets a

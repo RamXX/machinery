@@ -34,6 +34,8 @@ receipt inv:closed-has-resolution '[]' 'the closed ticket has a resolution line'
 $t close T1 2>err.txt && fail "second close was accepted"
 grep -q TICKET_ALREADY_CLOSED err.txt || fail "close refusal code"
 [ "$(wc -l < "$TICKETS_DIR/T1.log" | tr -d ' ')" = 1 ] || fail "an effect ran on a refused close"
+[ "$($t show T1)" = Closed ] || fail "state changed on a refused close"
+printf 'resolution\n' | cmp - "$TICKETS_DIR/T1.log" || fail "resolution changed on a refused close"
 receipt tc:TICK-484ed2 '[]' 'close refused with TICKET_ALREADY_CLOSED, still Closed'
 
 # Closed on:reopen -> Open, effect recordReopen

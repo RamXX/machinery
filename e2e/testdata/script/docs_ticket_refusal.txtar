@@ -1,0 +1,15 @@
+# The starter must detect corruption even when the refusal, state and line count survive.
+fixture starter
+exec machinery gen
+gitinit
+exec machinery run -- sh e2e/tickets_test.sh
+exec mrun 0 verify
+stdout '6 obligations, 6 proven'
+exec sed -i.bak 's/echo "TICKET_ALREADY_CLOSED"/echo "" > "$file.log"; echo "TICKET_ALREADY_CLOSED"/' bin/tickets
+rm bin/tickets.bak
+gitcommit 'erase the resolution on a refused close'
+exec mrun 1 verify
+stdout 'no evidence at'
+exec mrun 1 landing --base HEAD^
+stderr 'FAIL: resolution changed on a refused close'
+stdout 'landing: failed'
