@@ -5,6 +5,9 @@ Notable changes to machinery, newest first. v1, the 0.x releases, keeps its hist
 
 ## [Unreleased]
 
+- Replace hosted CI with local scans, a disposable Dagger Linux build and revision-specific
+  assurance badges. Root verification gives the CRM its own temporary Postgres instance.
+
 - Require review at outcome and landing when an implementation changes alongside
   an existing tagged test, including insertions that can disable assertions.
 

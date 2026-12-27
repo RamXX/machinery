@@ -37,18 +37,21 @@ help: ## List the targets
 	@grep -E '^[a-zA-Z0-9_-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  %-8s %s\n", $$1, $$2}'
 
 up: ## Start Postgres (empty, on 127.0.0.1:15432) and wait until it is healthy
-	@docker inspect $(PG_CONTAINER) >/dev/null 2>&1 || docker run -d --name $(PG_CONTAINER) \
+	@docker inspect $(PG_CONTAINER) >/dev/null 2>&1 || docker run -d --name $(PG_CONTAINER) --label machinery.crm=manual \
 		-p 127.0.0.1:$(PG_PORT):5432 --tmpfs /var/lib/postgresql/data \
 		-e POSTGRES_DB=crm -e POSTGRES_USER=$(PG_ADMIN) -e POSTGRES_PASSWORD=$(PG_ADMIN) \
 		--health-cmd "pg_isready -h 127.0.0.1 -U $(PG_ADMIN) -d crm" \
 		--health-interval 1s --health-timeout 2s --health-retries 60 \
 		$(PG_IMAGE) >/dev/null
+	@test "$$(docker inspect -f '{{index .Config.Labels "machinery.crm"}}' $(PG_CONTAINER))" = manual || { echo "up: refusing to reuse unrelated container $(PG_CONTAINER)"; exit 1; }
 	@i=0; while [ "$$(docker inspect -f '{{.State.Health.Status}}' $(PG_CONTAINER))" != healthy ]; do \
 		i=$$((i+1)); if [ $$i -gt 60 ]; then echo "up: $(PG_CONTAINER) not healthy after 60s"; exit 1; fi; sleep 1; done
 	@echo "up: $(PG_CONTAINER) healthy on 127.0.0.1:$(PG_PORT)"
 
 down: ## Stop Postgres and remove its container and data
-	@docker rm -f -v $(PG_CONTAINER) >/dev/null 2>&1 || true
+	@id=$$(docker container inspect -f '{{if eq (index .Config.Labels "machinery.crm") "manual"}}{{.Id}}{{end}}' $(PG_CONTAINER) 2>/dev/null) || exit 0; \
+		test -n "$$id" || { echo "down: refusing to remove unrelated container $(PG_CONTAINER)"; exit 1; }; \
+		docker rm -fv "$$id" >/dev/null
 	@echo "down: $(PG_CONTAINER) removed"
 
 build: ## Build the service into .bin/crm

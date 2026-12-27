@@ -8283,3 +8283,21 @@ recorded, and reviewed, in the risk file. The candidates show in four places:
   the vocabulary, so that a word added or removed shows in the report;
 - the last line of `machinery adopt --write` in a project without `design.risk` (section 17.2),
   as a count.
+
+## Repository assurance
+
+These targets cover this repository. They add no dependency to the Machinery CLI.
+
+- `make ci` requires a clean commit and full history. Run the native checks, vet the CRM,
+  scan both Go modules for reachable known vulnerabilities, scan the history reachable
+  from HEAD for secrets and build and vet both modules on Linux with Dagger. A missing
+  tool, unavailable engine or unsuccessful check fails the target.
+- `make assurance` runs CI and `make verify` at one clean commit. The CRM uses a disposable
+  Postgres instance. Only a successful run with complete CLI and CRM evidence, a passing
+  landing and a nonempty probe with no survivors can refresh `docs/assurance/report.json`
+  and the two SVGs beside it. The report names the tested revision, platforms, Go version,
+  obligation and mutation counts, and SHA-256 of the local log.
+- `make assurance-check` checks the report and rendered badges against the checkout.
+  The tested commit must be an ancestor of HEAD or HEAD itself. Only those three generated
+  files may differ from it. Stale, dirty, malformed or missing evidence fails. This checks
+  consistency of a published snapshot. Reproducing the observations requires a new run.

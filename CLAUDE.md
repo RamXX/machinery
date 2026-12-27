@@ -34,6 +34,9 @@ behavior the contract does not describe is not built: change the contract first.
 | `make e2e` | The whole suite. Run it once, at the end, not per change. |
 | `make formal` | The `formal_` scripts, TLC and Alloy for real. |
 | `make verify` | Full verification, including the reference project (needs Docker). |
+| `make ci` | Native checks, security scans and Linux build and vet in a disposable Dagger engine. |
+| `make assurance` | Run CI and verify on a clean commit, then refresh the snapshot. |
+| `make assurance-check` | Check the snapshot against the checkout without Docker. |
 | `make clean` | Removes build output, installed tools, run receipts and the example database. |
 
 ## Testing

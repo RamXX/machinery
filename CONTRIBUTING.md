@@ -43,9 +43,12 @@ throwaway database in its own work directory. The nd migration scripts also use 
 
 ## What CI runs
 
-One job of a few minutes: `make check`, `go vet` of the reference project, govulncheck and
-gitleaks, on each push and pull request to `main` and weekly. It does not run the end-to-end
-suite. Run `make verify` before you merge a change to the code, and at every release commit.
+Run `make ci` locally on a clean commit for native checks, security scans and a Linux
+build and vet in Dagger. Run `make assurance` before integration to include `make verify`.
+Inspect the result, commit only the three generated snapshot files and run
+`make assurance-check`. The [assurance guide](docs/assurance.md) explains the Docker
+boundary and how to reproduce a snapshot. There is no hosted or scheduled CI job.
+Run the scans again when the vulnerability database changes.
 
 ## Releasing
 
@@ -59,7 +62,8 @@ changes the version, in all of these at once:
 - `CHANGELOG.md`: the `[Unreleased]` section becomes `## [X.Y.Z] - YYYY-MM-DD`, with an empty
   `## [Unreleased]` above it.
 
-`make verify` passes at the release commit. The tag goes on the commit `main` points to, and the
+Run `make assurance` on the release candidate and check the snapshot commit. Run
+`make verify` at the exact commit to tag. The tag goes on the commit `main` points to, and the
 GitHub release notes are that version's section of the changelog. A new major version also
 changes the module path suffix (`/v2`) in `go.mod` and in every import.
 

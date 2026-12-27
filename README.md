@@ -1,6 +1,7 @@
 # Machinery v2
 
-[![CI](https://github.com/RamXX/machinery/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/RamXX/machinery/actions/workflows/ci.yml)
+[![Local CI snapshot](docs/assurance/ci.svg)](docs/assurance/report.json)
+[![Verification snapshot](docs/assurance/verify.svg)](docs/assurance.md)
 [![Go Reference](https://pkg.go.dev/badge/github.com/RamXX/machinery/v2.svg)](https://pkg.go.dev/github.com/RamXX/machinery/v2)
 
 Machinery is verification infrastructure for autonomous software engineering.
@@ -19,7 +20,11 @@ Give a coding agent a goal and room to solve it. Use the CLI to answer three que
 Start with [the ticket example](#ten-minutes) or read
 [why the design separates work from evidence](docs/autonomy.md).
 
-This is **machinery 2.5.1**. The 2.x line is a rewrite of the 0.x line. v1 lives on branch
+The badges name the last [locally verified revision](docs/assurance.md). Run
+`make assurance-check` to see whether its inputs still match this checkout.
+
+**2.5.1** is the latest tag. The outcome workflow, checker comparison and local
+assurance targets described here are on `main` and still unreleased. v1 lives on branch
 [`v1`](https://github.com/RamXX/machinery/tree/v1), and [CHANGELOG.md](CHANGELOG.md), "Upgrading
 from v1", says how to move a project.
 
@@ -130,7 +135,12 @@ Go test suite you already have produce evidence without rewriting its tests.
 
 ## Install
 
-With Go 1.27.5 and git:
+For the features on this branch, use Go 1.27.5 and Git in this checkout. Run
+`make tools && make build`, then put `$PWD/.bin` first on PATH and set
+`MACHINERY_TOOLS=$PWD/.bin` before changing directories. Check the revision with
+`machinery --version`. The version number stays at the latest release until tagging.
+
+To install the tagged release instead, run these commands.
 
 ```
 go install github.com/RamXX/machinery/v2/cmd/machinery@v2.5.1
@@ -240,8 +250,8 @@ Use `make self` on a clean commit to check the CLI against its own declared fail
 
 ## Development
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). `make` lists the targets; `make verify` is the full
-verification.
+Use `make check` while editing, `make ci` on a clean commit and `make assurance` to
+include the full suite and refresh the badges. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 

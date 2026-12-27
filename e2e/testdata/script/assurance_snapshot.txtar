@@ -1,0 +1,44 @@
+# Exercise the repository targets without starting Docker or altering published files.
+mkdir ci
+cp $REPO/Makefile Makefile
+cp $REPO/ci/assurance.cjs ci/assurance.cjs
+cp $REPO/ci/check.sh ci/check.sh
+cp $REPO/ci/container.sh ci/container.sh
+cp $REPO/ci/linux.sh ci/linux.sh
+gitinit
+! exec make assurance-check
+stderr 'report.json'
+env DOCKER_HOST=tcp://example.invalid:1234
+! exec sh ci/linux.sh
+stderr 'local Docker socket'
+
+mkdir docs/assurance
+exec sh -c 'echo "{}" > docs/assurance/report.json'
+! exec make assurance-check
+stderr 'incomplete assurance report'
+! exec make assurance
+stderr 'one clean commit'
+! exec make ci
+stderr 'one clean commit'
+grep '^\{\}$' docs/assurance/report.json
+! exists docs/assurance/ci.svg docs/assurance/verify.svg
+
+exec node fixture.cjs
+! exec make assurance-check
+stderr 'ci.svg'
+exec sh -c 'echo invalid > docs/assurance/ci.svg'
+! exec make assurance-check
+stderr 'badge differs'
+exec sh -c 'echo change > source'
+! exec make assurance-check
+stderr 'stale assurance report'
+gitcommit changed
+! exec make assurance-check
+stderr 'stale assurance report'
+
+-- fixture.cjs --
+const commit = require('node:child_process').execFileSync('git', ['rev-parse','HEAD']).toString().trim()
+require('node:fs').writeFileSync('docs/assurance/report.json', JSON.stringify({
+  version:1, commit, go:'go1.27.5', build:'linux/amd64', verify:'darwin/arm64',
+  cli:1, crm:1, mutations:1, killed:1, logSHA256:'0'.repeat(64)
+}))

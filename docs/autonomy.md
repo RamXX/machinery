@@ -1,7 +1,8 @@
 # More freedom to build, stronger evidence to land
 
-Design direction for the v2 exploration, starting from 2.5.1. This is a proposal and a
-record of the reasoning behind it. [The contract](formats.md) defines implemented behavior.
+This records the reasoning behind the work since 2.5.1. The [outcome workflow](outcomes.md),
+[external checks](external-checkers.md) and [local assurance](assurance.md) are implemented
+on main. The broader claims about model performance remain hypotheses. [The contract](formats.md) defines implemented behavior.
 [The evaluation plan](autonomy-evaluation.md) gives the experiments and rollout criteria.
 
 ## What should a better model be free to do?

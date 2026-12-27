@@ -31,6 +31,16 @@ Run destructive examples only in disposable repositories. Use the real binary.
    of 60 obligations proven. The first count included actions and meant committed without
    an entry in the debt file. The second described evidence. Give the counts distinct names.
 
+## What has been exercised since the baseline
+
+On main, run `make self` to exercise the CLI failure modes, including uncertain impact,
+grouping, checker comparison and review of changes to existing tests. A product change
+paired with insertions that bypassed an assertion once passed with fresh receipts.
+That case now requires independent review at both outcome and landing. See
+[local assurance](assurance.md) for the broader verification run. These results
+establish behavior on specific cases. Measuring model cost and defect rates across
+projects remains open.
+
 ## Priorities and release criteria
 
 | Order | Experiment | Observable success |

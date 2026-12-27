@@ -8,7 +8,7 @@ VERSION_PKG := github.com/RamXX/machinery/v2/internal/version
 TOOLS := $(CURDIR)/.bin
 export MACHINERY_TOOLS := $(TOOLS)
 
-.PHONY: help tools build check e2e e2e-one formal crm self compare verify clean
+.PHONY: help tools build check e2e e2e-one formal crm self compare verify ci assurance assurance-check clean
 
 help: ## List the targets
 	@grep -E '^[a-zA-Z0-9_-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  %-10s %s\n", $$1, $$2}'
@@ -38,8 +38,7 @@ formal: build ## The formal_ scripts: TLC and Alloy run for real (needs make too
 	GOMAXPROCS=$(JOBS) go test ./e2e/... -count=1 -run 'TestScripts/^formal_' -p $(JOBS) -parallel $(JOBS) -timeout 20m
 
 crm: build ## The reference project on a real Postgres: check, then its landing with the probe (needs Docker)
-	$(MAKE) -C examples/crm up
-	$(MAKE) -C examples/crm check verify; status=$$?; $(MAKE) -C examples/crm down; exit $$status
+	sh ci/crm.sh
 
 ROUNDS ?= 3
 compare: build ## Compare local execution costs on the same six obligations
@@ -54,6 +53,15 @@ verify: check ## Run the full suite once with receipts, then verify the referenc
 	$(TOOLS)/machinery run -- $(MAKE) e2e
 	$(TOOLS)/machinery verify
 	$(MAKE) crm
+
+ci: ## Run local checks, scanners and a disposable Dagger Linux build
+	sh ci/check.sh
+
+assurance: ## Run CI and full verification, then refresh the evidence snapshot
+	node ci/assurance.cjs run
+
+assurance-check: ## Check the recorded revision and both badges without running Docker
+	node ci/assurance.cjs check
 
 # Only what a build or a run makes again. The backlog, the notes and the local
 # checker registry (.machinery/checkers.local.yaml) stay.

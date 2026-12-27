@@ -8,6 +8,12 @@ yet. The service takes every transition from the generated tables (`internal/fsm
 `MACHINERY_TABLES_DIR` when set, else `CRM_TABLES_DIR`, else `design/gen/tables`; a table that
 names a unit the service does not implement stops it at start.
 
+From the repository root, `make crm` and `make verify` allocate a disposable database
+on a random loopback port. The manual targets below use a separate named database.
+They refuse to reuse or remove a container without their ownership label, including
+an older instance created before the label was added. Inspect that instance first
+or choose another `PG_CONTAINER` and `PG_PORT`.
+
 ## Commands
 
 | Command | Does |
