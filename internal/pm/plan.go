@@ -225,9 +225,6 @@ func buildPlan(d *design.Design, ids []string, in *Intake, wired map[string][]st
 	sort.Slice(plan.Stories, func(i, j int) bool { return plan.Stories[i].Title < plan.Stories[j].Title })
 	for _, s := range plan.Stories {
 		s.Key = uniqueKey(slug(s.Title), keys)
-		s.Tier, _ = StoryTier(d, &backlog.Issue{}, s.IDs)
-		s.Priority = Priority(s.Tier)
-		s.Labels = []string{"machinery", "tier:" + s.Tier}
 	}
 	plan.edges(d)
 	if len(groups) > 0 {
@@ -236,10 +233,17 @@ func buildPlan(d *design.Design, ids []string, in *Intake, wired map[string][]st
 		}
 	}
 	for _, s := range plan.Stories {
-		s.Description = description(d, s, in)
-		s.Acceptance = acceptance(d, s)
+		s.describe(d, in)
 	}
 	return plan, nil
+}
+
+func (s *Story) describe(d *design.Design, in *Intake) {
+	s.Tier, _ = StoryTier(d, &backlog.Issue{}, s.IDs)
+	s.Priority = Priority(s.Tier)
+	s.Labels = []string{"machinery", "tier:" + s.Tier}
+	s.Description = description(d, s, in)
+	s.Acceptance = acceptance(d, s)
 }
 
 // groupTitle is the title of the story an owed id belongs to.
@@ -725,17 +729,27 @@ func Apply(c *backlog.Client, d *design.Design, plan *Plan, parent string) (Appl
 	keep := map[string]bool{}
 	existing := map[string]bool{}
 	for _, s := range plan.Stories {
-		linked := true
+		var pending []string
 		for _, id := range s.IDs {
-			if st := owed[id].Story; st == "" || !exists[st] {
-				linked = false
+			if st := owed[id].Story; st != "" && exists[st] {
+				existing[st] = true
+			} else {
+				pending = append(pending, id)
 			}
 		}
-		if linked {
-			for _, id := range s.IDs {
-				existing[owed[id].Story] = true
-			}
+		if len(pending) == 0 {
 			continue
+		}
+		if len(pending) != len(s.IDs) {
+			// A default group may span an earlier outcome and new debt.
+			// Never recreate a live assignment or guess which side owns an edge.
+			for _, edge := range plan.Edges {
+				if edge.FromKey == s.Key || edge.ToKey == s.Key {
+					return res, fmt.Errorf("plan: splitting %s could change dependencies: use plan --link to assign %s", s.Title, strings.Join(pending, " "))
+				}
+			}
+			s.IDs = pending
+			s.describe(d, nil)
 		}
 		keep[s.Key] = true
 	}

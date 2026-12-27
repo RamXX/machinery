@@ -67,7 +67,7 @@ See `CLAUDE.md`.
 
 ## Check the tool against its own promises
 
-The root project starts with five failure modes in `design/failure-modes.yaml`. On a
+The root project declares selected failure modes in `design/failure-modes.yaml`. On a
 clean commit after `make tools`, run `make self` for these cases. Each testscript drives
 the real CLI, checks a specific result and emits a receipt through `pkg/receipt` with
 the script's own name. The receipt belongs to the outer run. The temporary project

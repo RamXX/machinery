@@ -1,0 +1,33 @@
+# machinery:verifies fm:reassigned-work
+# New debt can share a default event with an ID in an existing outcome.
+fixture starter
+exec sh -c 'printf "backlog:\n  tool: bd\n" >> machinery.yaml'
+exec machinery gen
+cp initial.yaml design/owed.yaml
+gitinit
+exec bd init --stealth --non-interactive -p desk
+exec machinery plan --group 'Lifecycle=inv:closed-has-resolution,tc:TICK-484ed2' --apply
+stdout '^plan: 1 created, 0 existing'
+cp design/owed.yaml initial-links
+exec sh -c 'cat later.yaml >> design/owed.yaml'
+exec machinery plan --apply
+stdout '^plan: 1 created, 1 existing'
+exec sh -c 'head -n 8 design/owed.yaml'
+cmp stdout initial-links
+exec bd list --all --json
+stdout -count=1 'machinery:ids inv:closed-has-resolution tc:TICK-484ed2'
+stdout -count=1 'machinery:ids tc:TICK-837662'
+exec machinery plan --apply
+stdout '^plan: 0 created, 2 existing'
+observed fm:reassigned-work 'The two original assignments stayed intact and a second story claimed only the new ID'
+
+-- initial.yaml --
+version: 1
+owed:
+  - id: inv:closed-has-resolution
+    reason: initial
+  - id: tc:TICK-484ed2
+    reason: initial
+-- later.yaml --
+  - id: tc:TICK-837662
+    reason: introduced

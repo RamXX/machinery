@@ -25,3 +25,8 @@ failure_modes:
     failure: An example application refuses correctly but corrupts the stored record.
     required: fail-closed
     behavior: Reject the old evidence and fail a fresh landing on the corrupt record.
+  - id: reassigned-work
+    subject: system:cli
+    failure: A later plan moves a previously grouped ID to a new story when new debt appears.
+    required: fail-closed
+    behavior: Preserve live assignments and create a story only for the independent new debt.

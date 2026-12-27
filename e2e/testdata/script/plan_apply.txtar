@@ -56,6 +56,18 @@ stdout '^plan: 0 created, 12 existing, 0 edge\(s\)$'
 exec sh -c 'bd list --all --json --limit 0 | grep -c "^    \"title\":"'
 stdout '^13$'
 
+# A partially missing group has incoming replay and outgoing model dependencies.
+cp design/owed.yaml complete.yaml
+exec sh -c 'sed "/id: tc:ORDE-2e883d$/ { n; n; s/story: shop-.*/story: shop-gone/; }" complete.yaml > design/owed.yaml'
+grep -count=1 'story: shop-gone$' design/owed.yaml
+cp design/owed.yaml partial.yaml
+exec mrun 1 plan --apply
+stderr 'splitting Prove order pay could change dependencies: use plan --link to assign tc:ORDE-2e883d'
+cmp design/owed.yaml partial.yaml
+exec sh -c 'bd list --all --json --limit 0 | grep -c "^    \"title\":"'
+stdout '^13$'
+cp complete.yaml design/owed.yaml
+
 # --link attaches ids to an existing story
 exec sh -c 'printf "  - id: inv:paid-before-shipped\n    reason: \"new\"\n" >> design/owed.yaml'
 exec bd create --id shop-l1 --title 'Prove the shipping invariant' --silent

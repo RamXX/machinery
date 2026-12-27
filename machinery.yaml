@@ -10,6 +10,7 @@ trace:
     - e2e/testdata/script/affected_uncertain.txtar
     - e2e/testdata/script/affected_formal.txtar
     - e2e/testdata/script/plan_group.txtar
+    - e2e/testdata/script/plan_incremental.txtar
     - e2e/testdata/script/docs_ticket_refusal.txtar
 commands:
   e2e: ["make", "e2e"]

@@ -5064,6 +5064,11 @@ is also blocked by the stories its intake already has (section 15.7).
 `machinery plan --apply [--parent <id>]` creates the stories and edges in the backlog, skips a
 group whose ids all carry a `story` that exists in the backlog, writes the new story ids into the
 `story` field of the owed entries, and prints `plan: <n> created, <n> existing, <n> edge(s)`.
+On later applies, new debt can fall into the same default group as an ID that already
+has a live story. Preserve the existing assignments. For an independent group create a
+story for the remaining IDs alone, deriving its tier and acceptance criteria from those IDs.
+If splitting the group could change a dependency, fail before writes and name the group
+so the planner can explicitly link the remaining IDs. Preview does not query live stories.
 The Markdown plan ends with the same count lines that `--apply` prints after its
 created/existing/edges line. The first is `stories by kind: <kind>: <n>, ...`, sorted by kind
 and listing only the kinds with stories, by obligation prefix or `wire` for wire-evidence

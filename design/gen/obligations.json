@@ -26,6 +26,12 @@
       "title": "Required IDs have no current execution evidence."
     },
     {
+      "id": "fm:reassigned-work",
+      "kind": "fm",
+      "source": "design/failure-modes.yaml",
+      "title": "A later plan moves a previously grouped ID to a new story when new debt appears."
+    },
+    {
       "id": "fm:unmapped-change",
       "kind": "fm",
       "source": "design/failure-modes.yaml",
