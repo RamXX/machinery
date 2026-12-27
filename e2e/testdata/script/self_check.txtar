@@ -1,17 +1,32 @@
-# Machinery checks its own failure modes, generated obligations, trace, layers and tests.
+# Exercise every active root design stage and the independent checks on its inputs.
 exec machinery -C $REPO check
+stdout '== model =='
+stdout 'checked: 1 models, 6 entities, 2 actions, 5 invariants, 1 scenarios'
+stdout '== machines =='
+stdout 'checked: 1 machines, 3 states, 4 transitions'
 stdout '== failure-modes =='
-stdout 'checked: [1-9][0-9]* failure modes, 0 abuse cases'
+stdout 'checked: 16 failure modes, 2 abuse cases'
+stdout '== risk =='
+stdout 'checked: 2 areas, 0 consequential ids, 18 critical ids'
+stdout '== xref-model-machine =='
+stdout '1 lifecycle machines, 0 operational machines'
 stdout '== xref-failure =='
+stdout '2 tiered actions'
+stdout '== xstate =='
+stdout 'checked: 1 machines, 4 cases'
 stdout '== gen-drift =='
-stdout 'checked: 1 generated files'
+stdout 'checked: 3 generated files'
+stdout '== formal =='
+stdout 'checked: 2 specs, 3 runs, 6 reach predicates, 8 mutations, 4 assumptions'
+stdout 'authorization: assumption A3 unproven'
+stdout 'finding: revision run late: NoRevival violated'
 stdout '== arch =='
 stdout 'checked: [0-9]+ files, [0-9]+ imports, 0 functions'
 stdout '== tests =='
 stdout 'checked: [0-9]+ test files, [0-9]+ files under e2e roots, 12 markers'
 stdout '== trace =='
-stdout 'checked: [0-9]+ code files, [1-9][0-9]* test files, 0 act ids, [1-9][0-9]* obligations'
-stdout 'machinery check: 6 passed, 0 failed, 0 not demonstrated, 10 not applicable'
+stdout 'checked: [0-9]+ code files, [1-9][0-9]* test files, 2 act ids, 29 obligations'
+stdout 'machinery check: 12 passed, 0 failed, 0 not demonstrated, 4 not applicable'
 
 # the rule it holds itself to: a unit test in the tool's own tree fails the gate
 mkdir copy/internal/report copy/e2e

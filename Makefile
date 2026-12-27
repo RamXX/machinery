@@ -46,7 +46,7 @@ compare: build ## Compare local execution costs on the same six obligations
 
 self: check ## Reproduce the models, verify CLI evidence and exercise the review boundary
 	$(TOOLS)/machinery formal check --verify
-	$(TOOLS)/machinery run -- $(MAKE) e2e-one S='(checkers_compare|checkers_impact|status_shop|affected_uncertain|affected_formal|plan_group|plan_incremental|probe_control|outcome_late|outcome_local|outcome_review|outcome_revised_test|landing_revised_test|overlap_worktrees|docs_ticket_refusal)'
+	$(TOOLS)/machinery run -- $(MAKE) e2e-one S='(self_check|checkers_compare|checkers_impact|status_shop|affected_uncertain|affected_formal|plan_group|plan_incremental|probe_control|outcome_late|outcome_local|outcome_review|outcome_revised_test|landing_revised_test|overlap_worktrees|docs_ticket_refusal)'
 	$(TOOLS)/machinery verify
 	node ci/review-boundary.cjs
 
