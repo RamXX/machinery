@@ -1,10 +1,17 @@
-# machinery checks itself: its own layering, and end-to-end tests only.
+# Machinery checks its own failure modes, generated obligations, trace, layers and tests.
 exec machinery -C $REPO check
+stdout '== failure-modes =='
+stdout 'checked: [1-9][0-9]* failure modes, 0 abuse cases'
+stdout '== xref-failure =='
+stdout '== gen-drift =='
+stdout 'checked: 1 generated files'
 stdout '== arch =='
 stdout 'checked: [0-9]+ files, [0-9]+ imports, 0 functions'
 stdout '== tests =='
 stdout 'checked: [0-9]+ test files, [0-9]+ files under e2e roots, 12 markers'
-stdout 'machinery check: 2 passed, 0 failed, 0 not demonstrated, 14 not applicable'
+stdout '== trace =='
+stdout 'checked: [0-9]+ code files, [1-9][0-9]* test files, 0 act ids, [1-9][0-9]* obligations'
+stdout 'machinery check: 6 passed, 0 failed, 0 not demonstrated, 10 not applicable'
 
 # the rule it holds itself to: a unit test in the tool's own tree fails the gate
 mkdir copy/internal/report copy/e2e
