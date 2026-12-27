@@ -14,6 +14,12 @@
       "title": "An outcome combines routine and consequential obligations."
     },
     {
+      "id": "fm:inconclusive-probe",
+      "kind": "fm",
+      "source": "design/failure-modes.yaml",
+      "title": "A probe mistakes a skipped case or a broken control for a detected mutation."
+    },
+    {
       "id": "fm:indirect-change",
       "kind": "fm",
       "source": "design/failure-modes.yaml",

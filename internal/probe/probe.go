@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/RamXX/machinery/v2/internal/design"
@@ -34,6 +35,7 @@ type Mutation struct {
 	Case    string
 	Kind    string // retarget | drop-effect
 	Change  string // what was changed, for the report
+	dropped string
 	Machine *machine.Machine
 	apply   func(t *machine.Transition)
 }
@@ -72,7 +74,7 @@ func Mutations(d *design.Design, ev *evidence.Evaluation, opts Options) []Mutati
 		}
 		if len(tr.Actions) > 0 {
 			name := tr.Actions[0]
-			res = append(res, Mutation{Case: o.ID, Kind: "drop-effect", Machine: m,
+			res = append(res, Mutation{Case: o.ID, Kind: "drop-effect", Machine: m, dropped: name,
 				Change: "dropped " + name,
 				apply: func(t *machine.Transition) {
 					t.Actions = without(t.Actions, name, true)
@@ -136,41 +138,103 @@ func Stage(p *project.Project, d *design.Design, opts Options) *report.Stage {
 		return s.NotDemonstrated("nothing to check")
 	}
 	killed, survived := 0, 0
+	var control trial
+	var last string
 	for _, m := range muts {
-		res, err := runOne(p, d, m, opts)
-		switch {
-		case err != nil:
-			s.Errorf("probe run failed: %s %s: %v", m.Case, m.Kind, err)
-		case res == "none":
-			s.Errorf("probe run produced no receipts: %s %s", m.Case, m.Kind)
-		case res == "killed":
+		if m.Case != last {
+			control = runOne(p, d, m, opts, false)
+			last = m.Case
+		}
+		if !control.usable(s, m) {
+			continue
+		}
+		if control.exit != 0 {
+			s.Errorf("inconclusive: %s %s: control exited %d", m.Case, m.Kind, control.exit)
+			continue
+		}
+		if control.state != evidence.Proven {
+			s.Errorf("inconclusive: %s %s: control did not prove the selected case", m.Case, m.Kind)
+			continue
+		}
+		changed := runOne(p, d, m, opts, true)
+		if !changed.usable(s, m) {
+			continue
+		}
+		switch compare(d.Obligation(m.Case), m, control, changed) {
+		case "killed":
 			killed++
-		default:
+		case "survived":
 			survived++
 			s.Errorf("survived: %s %s (%s)", m.Case, m.Kind, m.Change)
+		default:
+			s.Errorf("inconclusive: %s %s: no matching observation from a passing control test", m.Case, m.Kind)
 		}
 	}
 	s.Count(len(muts), "mutations").Count(killed, "killed").Count(survived, "survived")
 	return s
 }
 
-// runOne runs the tests against one mutated copy of the tables and returns
-// killed, survived or none (no receipt at all).
-func runOne(p *project.Project, d *design.Design, m Mutation, opts Options) (string, error) {
+type trial struct {
+	exit, total int
+	state       string
+	receipts    []evidence.Receipt
+	err         error
+}
+
+func (t trial) usable(s *report.Stage, m Mutation) bool {
+	switch {
+	case t.err != nil:
+		s.Errorf("probe run failed: %s %s: %v", m.Case, m.Kind, t.err)
+	case t.total == 0:
+		s.Errorf("probe run produced no receipts: %s %s", m.Case, m.Kind)
+	default:
+		return true
+	}
+	return false
+}
+
+// A missing observation says nothing about the case. Require a test that
+// observed all effects in the control to distinguish the changed behavior.
+func compare(o *design.Obligation, m Mutation, control, changed trial) string {
+	tests := map[string]bool{}
+	for _, r := range control.receipts {
+		if evidence.FullyObserved(o, r) {
+			tests[r.Test] = true
+		}
+	}
+	for _, r := range changed.receipts {
+		if !tests[r.Test] {
+			continue
+		}
+		switch {
+		case r.Outcome == evidence.Fail:
+			return "killed"
+		case changed.state == evidence.Partial && r.Outcome == evidence.Pass && m.Kind == "drop-effect" && !slices.Contains(r.Effects, m.dropped):
+			return "killed"
+		case changed.state == evidence.Proven && evidence.FullyObserved(o, r):
+			return "survived"
+		}
+	}
+	return "inconclusive"
+}
+
+func runOne(p *project.Project, d *design.Design, m Mutation, opts Options, changed bool) trial {
 	tmp, err := os.MkdirTemp("", "machinery-probe-")
 	if err != nil {
-		return "", err
+		return trial{err: err}
 	}
 	defer os.RemoveAll(tmp)
 	tables := filepath.Join(tmp, "tables")
 	if err := copyTables(p, gen.Dir(d)+"/tables", tables); err != nil {
-		return "", err
+		return trial{err: err}
 	}
-	if err := mutate(filepath.Join(tables, m.Machine.ID+".table.json"), m); err != nil {
-		return "", err
+	if changed {
+		if err := mutate(filepath.Join(tables, m.Machine.ID+".table.json"), m); err != nil {
+			return trial{err: err}
+		}
 	}
 	file := filepath.Join(tmp, "receipts.jsonl")
-	_, _, err = evidence.Run(p, evidence.RunOptions{
+	exit, _, err := evidence.Run(p, evidence.RunOptions{
 		Stack:        opts.Stack,
 		Env:          []string{"MACHINERY_TABLES_DIR=" + tables, "MACHINERY_PROBE_CASE=" + m.Case},
 		ReceiptsFile: file,
@@ -178,19 +242,13 @@ func runOne(p *project.Project, d *design.Design, m Mutation, opts Options) (str
 		Stderr:       opts.Stderr,
 	}, opts.Argv)
 	if err != nil {
-		return "", err
+		return trial{err: err}
 	}
 	j, n, err := evidence.JudgeFile(d, file)
 	if err != nil {
-		return "", err
+		return trial{err: err}
 	}
-	switch {
-	case n == 0:
-		return "none", nil
-	case j.States[m.Case] == evidence.Proven:
-		return "survived", nil
-	}
-	return "killed", nil
+	return trial{exit: exit, total: n, state: j.States[m.Case], receipts: j.Receipts[m.Case]}
 }
 
 func copyTables(p *project.Project, rel, dst string) error {

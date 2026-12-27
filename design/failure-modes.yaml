@@ -30,3 +30,8 @@ failure_modes:
     failure: A later plan moves a previously grouped ID to a new story when new debt appears.
     required: fail-closed
     behavior: Preserve live assignments and create a story only for the independent new debt.
+  - id: inconclusive-probe
+    subject: system:cli
+    failure: A probe mistakes a skipped case or a broken control for a detected mutation.
+    required: fail-closed
+    behavior: Require a passing control and a matching observation of the changed case.

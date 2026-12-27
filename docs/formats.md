@@ -7415,19 +7415,27 @@ For every selected `tc` id of kind `transition` that is `proven` by the current 
 | `drop-effect` | The first name is removed from the transition's `actions` and from its `effects`. | The transition has at least one action. |
 
 With no selector every proven transition case is probed; `--max <n>` keeps the first `n`
-mutations. For each mutation, `machinery probe`:
+mutations. For each case, first run a control with an unchanged temporary copy of the committed
+tables. Reuse this control across that case's mutations in this invocation. The command,
+working directory and case selection are the same for both arms. Each run gets a separate
+temporary copy via `MACHINERY_TABLES_DIR`, its case ID via `MACHINERY_PROBE_CASE` and a
+temporary `MACHINERY_RECEIPTS` outside the evidence directory. Remove each copy after use.
 
-1. copies the committed tables directory to a temporary directory and applies the one change
-   there; nothing in the project is modified;
-2. runs the command as `machinery run` does, with three variables: `MACHINERY_TABLES_DIR` (the
-   temporary directory), `MACHINERY_PROBE_CASE` (the case id, so a project may run only the tests
-   that matter) and `MACHINERY_RECEIPTS` (a temporary file outside the receipts directory);
-3. judges the mutation from that run's receipts alone: it is **killed** when the case id is not
-   `proven` in that run (a `fail` receipt, a `pass` that did not observe every effect, or no
-   receipt for that id), and it **survived** when the case id is still `proven`. A run that wrote
-   no receipt at all proves nothing either way: `ERROR  probe run produced no receipts: <id>
-   <mutation>`, counted neither as killed nor as survived;
-4. removes the temporary directory and file.
+The control must exit zero and prove the selected case. Otherwise report each of its
+mutations as inconclusive and skip the changed runs. For each changed run, apply exactly
+one mutation. Judge the selected case using the same test identity as a full control pass.
+
+- A failure receipt from that test kills the mutation. For a dropped effect, a partial pass
+  by that test missing the dropped effect also kills it when the case is partial overall.
+- A full pass from the control test with the case still proven is a survivor.
+- Missing or skipped cases, unrelated receipts, a changed test identity or an unexplained
+  result are inconclusive. Report `ERROR  inconclusive: <id> <mutation>: <reason>`.
+  A completely silent run keeps `ERROR  probe run produced no receipts: <id> <mutation>`.
+  Neither counts as a kill or survivor. Either fails the gate.
+
+A matching failure is evidence that the test distinguished these runs. It cannot establish
+why the assertion failed or guarantee that the service loaded the tables. Inspect the
+observation and repeat suspect results before attributing a defect.
 
 `<what was changed>` is `target <old> -> <new>` or `dropped <name>`. The command's output goes to
 stderr.
@@ -7439,7 +7447,7 @@ as evidence: a probe run has no entry in the run ledger, and its receipts are ju
 without the claim rule of section 10.2, which the evidence that selected the case has already
 passed.
 
-The probe is expensive: one test run per mutation. It is run per batch and at the end of an epic,
+The probe is expensive: one control per case plus one run per mutation. It is run per batch and at the end of an epic,
 not per story, and it is never part of `machinery check` or `machinery verify`.
 
 The probe measures the quality of the tests that claim behavior. A suite is good when it kills

@@ -1,0 +1,37 @@
+# machinery:verifies fm:inconclusive-probe
+fixture shop
+exec machinery gen
+gitinit
+exec machinery run -- sh e2e/orders.sh
+
+# A nonempty unrelated run and a consistently broken test used to earn kills.
+exec mrun 1 probe --max 2 -- sh experiment.sh absent
+stdout -count=2 'ERROR  inconclusive: tc:ORDE-1ded14 .*: control did not prove the selected case'
+stdout '2 mutations, 0 killed, 0 survived'
+exec mrun 1 probe --max 1 -- sh experiment.sh broken
+stdout 'inconclusive: .*control did not prove'
+exec mrun 1 probe --max 1 -- sh experiment.sh skip
+stdout 'inconclusive: .*no matching observation'
+exec mrun 1 probe --max 1 -- sh experiment.sh other
+stdout 'inconclusive: .*no matching observation'
+exec mrun 1 probe --max 1 -- sh experiment.sh lost
+stdout 'inconclusive: .*no matching observation'
+exec mrun 1 probe --max 1 -- sh experiment.sh crash
+stdout 'inconclusive: .*control exited 1'
+exec sh -c 'ls .machinery/receipts | wc -l'
+stdout '^ *1$'
+observed fm:inconclusive-probe 'Missing, skipped, unrelated and failing controls yielded zero mutation credit'
+
+-- experiment.sh --
+set -eu
+tables="$MACHINERY_TABLES_DIR/order.table.json"
+changed=false
+cmp -s "$tables" design/gen/tables/order.table.json || changed=true
+sh e2e/orders.sh
+case "$1:$changed" in
+  absent:*|lost:true) sed -i.bak '/tc:ORDE-1ded14/d' "$MACHINERY_RECEIPTS" ;;
+  broken:*) sed -i.bak '/tc:ORDE-1ded14/s/"outcome":"pass"/"outcome":"fail"/' "$MACHINERY_RECEIPTS" ;;
+  skip:true) sed -i.bak '/tc:ORDE-1ded14/s/"outcome":"pass"/"outcome":"skip"/' "$MACHINERY_RECEIPTS" ;;
+  other:true) sed -i.bak '/tc:ORDE-1ded14/{s/orders.sh/other.sh/;s/"outcome":"pass"/"outcome":"fail"/;}' "$MACHINERY_RECEIPTS" ;;
+  crash:*) exit 1 ;;
+esac
