@@ -4511,13 +4511,22 @@ obligations of section 12.1 and the actions those mappings used. Include all act
 on uncertain impact, a changed build manifest or a change to the configuration, adoption
 or excused files, design sources or formal directory. List the latter contract paths
 separately. Require independent review when any of them change or the highest applicable
-tier is consequential or higher. An explicit selection can only add work. Use `--all` instead of `--ids` to select all active IDs. Reject an
+tier is consequential or higher.
+
+Also require review for a changed test file that carried an eligible verifies tag at
+the base under the project's current trace rules and no longer retains all its lines
+in order. Compare whole lines including their terminators. Report the original path
+once as `test revised: <path>` and in `revised_tests`, even if the file or tag is gone.
+New files and pure line insertions do not trigger this rule. This is a signal to
+inspect the assertion, not a determination of equivalence. It does not detect a
+bypass introduced solely by inserted lines or changes to an untagged test helper.
+An explicit selection can only add work. Use `--all` instead of `--ids` to select all active IDs. Reject an
 unknown or inactive ID. An empty preview or a dirty tree can guide iteration.
 
 Text shows the revision, scope, tier, review requirement, reasons to widen, changed
 promises, IDs with their titles and evidence states, and the verdict. JSON version 1
 has `version, base, commit, scope, intent, dirty, tier, review_required, full_reason,
-contract_changes, claims, verdict, findings`. Each claim gives `id, title, state, owed`.
+contract_changes, revised_tests, claims, verdict, findings`. Each claim gives `id, title, state, owed`.
 An action has state `action`, separate from execution evidence. Sort paths and IDs.
 The scope key is the SHA-256 hex of a versioned JSON tuple binding the project path
 inside git, full base and HEAD, contract hash, intent, tier and sorted IDs. The verdict

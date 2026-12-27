@@ -35,8 +35,17 @@ with the integration system before selecting a new base.
 
 ## Independent challenge
 
-For higher tiers or changed commitments, the harness collects three lines. The following
-commands belong to **two independent contexts** with the same outcome arguments, clean
+For higher tiers, changed commitments or revisions to previous checks, the harness
+collects three lines. If the report says `test revised`, inspect what the previous
+test could catch. Where compatible, replay it against the new product in isolation.
+An intended behavior change may require replacing an obsolete assertion.
+
+Machinery flags removal, replacement or reordering of lines in a previously tagged
+test file. A comment edit can trigger review. New tests and inserted lines alone
+can proceed under the usual rules. Insertions can also disable a check, and helpers
+may change outside the tagged file. Keep independent challenges for risky behavior.
+
+The following commands belong to **two independent contexts** with the same outcome arguments, clean
 commit and project. Each role receives its own actor, session and agent identity from
 the harness. The builder runs the automatic checks before submitting.
 

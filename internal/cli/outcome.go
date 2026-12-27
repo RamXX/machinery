@@ -151,6 +151,9 @@ func printOutcome(e *Env, o *pm.Outcome, asJSON bool, code int) int {
 		for _, path := range o.ContractChanges {
 			fmt.Fprintln(e.Stdout, "contract changed:", path)
 		}
+		for _, path := range o.RevisedTests {
+			fmt.Fprintln(e.Stdout, "test revised:", path)
+		}
 		for _, c := range o.Claims {
 			state := c.State
 			if c.Owed {

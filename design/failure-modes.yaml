@@ -50,3 +50,8 @@ failure_modes:
     failure: Parallel edits change the same promise through different paths.
     required: surface
     behavior: Name shared dependencies or uncertainty and distinguish disjoint edits.
+  - id: revised-test
+    subject: system:cli
+    failure: A change weakens the test that supplies its own passing evidence.
+    required: fail-closed
+    behavior: Require independent review when lines disappear from a previously tagged test.

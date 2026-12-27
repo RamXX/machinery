@@ -1,0 +1,40 @@
+# machinery:verifies fm:revised-test
+# A count can still be right when the resolution itself is lost.
+fixture starter
+exec machinery gen
+gitinit
+exec git branch base
+# Adding a check inside the existing test still allows a routine gate.
+exec sh -c 'awk -f insert.awk e2e/tickets_test.sh > tmp && mv tmp e2e/tickets_test.sh'
+gitcommit 'also check that the resolution is nonempty'
+exec machinery run -- sh e2e/tickets_test.sh
+exec machinery outcome --base base --gate --json
+stdout '"revised_tests":\[\]'
+stdout '"review_required":false'
+exec sed -i.bak 's/echo "TICKET_ALREADY_CLOSED"/echo "" > "$file.log"; echo "TICKET_ALREADY_CLOSED"/' bin/tickets
+rm bin/tickets.bak
+gitcommit 'corrupt the resolution'
+exec mrun 1 run -- sh e2e/tickets_test.sh
+stderr 'FAIL: resolution changed on a refused close'
+exec sed -i.bak '/resolution changed on a refused close/d' e2e/tickets_test.sh
+rm e2e/tickets_test.sh.bak
+exec machinery outcome --base base --json
+stdout '"revised_tests":\["e2e/tickets_test.sh"\]'
+gitcommit 'weaken the check to a line count'
+exec machinery run -- sh e2e/tickets_test.sh
+exec mrun 1 outcome --base base --gate
+stdout -count=6 '  proven  '
+stdout 'test revised: e2e/tickets_test.sh'
+stdout 'independent review required'
+! stdout 'contract changed'
+# Replacing the entire suite cannot hide the old claims either.
+exec mv e2e/tickets_test.sh e2e/new_test.sh
+gitcommit 'move the suite'
+exec machinery outcome --base base --json
+stdout '"revised_tests":\["e2e/tickets_test.sh"\]'
+stdout '"review_required":true'
+observed fm:revised-test 'A line count passed all six claims but loss of the value check required independent review'
+
+-- insert.awk --
+/^receipt tc:TICK-484ed2/ { print "test -s \"$TICKETS_DIR/T1.log\" || fail \"empty resolution\"" }
+{ print }

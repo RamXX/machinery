@@ -110,6 +110,22 @@ dominate both. The plain run made no evidence decision. A separate regression
 and proving a real story. Both gates refuse stale evidence. This is a feasibility
 check for the shorter route. Model choice and quality remain unmeasured.
 
+## When the test changes with the product
+
+In a disposable Python and SQLite store, a duplicate insert printed the expected
+error and exited with code 3 but overwrote the first value. A real query after the
+refusal detected the corruption. Replacing the value comparison with a count of
+one let the same faulty implementation pass the routine outcome gate at `f388d97d`.
+Running the original test against that implementation saw the replacement. It saw
+the original value after the fix.
+
+The outcome gate now asks for a second judgment when a previously tagged test
+loses lines. The ticket regression in `outcome_revised_test.txtar` exercises the
+same failure through the CLI. This tradeoff can escalate a harmless refactor.
+Measure how often these reviews find a lost assertion and how often a replay of the
+accepted test would suffice. This experiment is a small reproduction, not a trial
+on an independently maintained application.
+
 ## Questions for the independent verifier
 
 What behavior could satisfy every current assertion while violating the original promise?

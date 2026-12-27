@@ -3,6 +3,7 @@
 package affected
 
 import (
+	"bytes"
 	"encoding/json"
 	"os"
 	"slices"
@@ -25,11 +26,12 @@ type baseEntry struct {
 // Selection distinguishes an empty diff from an impact we cannot bound.
 // In the latter case the suite must run even if the design has no IDs.
 type Selection struct {
-	IDs       []string
-	Actions   []string        // mapped actions carry risk even when their cases are routine
-	Paths     []string        // the same change set used for selection
-	Mapped    map[string]bool // paths with an active mapping in the working tree
-	Uncertain string
+	IDs          []string
+	Actions      []string        // mapped actions carry risk even when their cases are routine
+	Paths        []string        // the same change set used for selection
+	Mapped       map[string]bool // paths with an active mapping in the working tree
+	RevisedTests []string        // previously tagged tests that lost lines
+	Uncertain    string
 }
 
 // Compute returns the sorted obligation ids touched by the difference between
@@ -112,12 +114,20 @@ func Compute(p *project.Project, d *design.Design, ref string) (Selection, error
 	applyTags(tg, true)
 	// A surviving tag must not conceal another one removed in this edit.
 	// A base tag alone never makes a file mapped in the current tree.
-	if len(mapped) > 0 {
-		old, err := baseTags(p, ref, mapped)
+	scan := map[string]bool{}
+	for _, f := range changed {
+		if mapped[f] || (p.Cfg.Trace != nil && project.Match(p.Cfg.Trace.Tests, f)) {
+			scan[f] = true
+		}
+	}
+	var revised []string
+	if len(scan) > 0 {
+		old, edits, err := baseTags(p, ref, scan)
 		if err != nil {
 			return Selection{}, err
 		}
 		applyTags(old, false)
+		revised = edits
 	}
 
 	// 4. every case of a machine whose file changed
@@ -163,19 +173,19 @@ func Compute(p *project.Project, d *design.Design, ref string) (Selection, error
 		acts = append(acts, id)
 	}
 	sort.Strings(acts)
-	return Selection{IDs: res, Actions: acts, Paths: changed, Mapped: mapped, Uncertain: uncertain}, nil
+	return Selection{IDs: res, Actions: acts, Paths: changed, Mapped: mapped, RevisedTests: revised, Uncertain: uncertain}, nil
 }
 
 // Scan only the corresponding regular files, in one git batch even on
 // large changes. Reuse the project's marker and test eligibility rules.
-func baseTags(p *project.Project, ref string, paths map[string]bool) ([]tags.Tag, error) {
+func baseTags(p *project.Project, ref string, paths map[string]bool) ([]tags.Tag, []string, error) {
 	tmp, err := os.MkdirTemp("", "machinery-base-tags-")
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	defer os.RemoveAll(tmp)
 	if err := gitx.ArchiveRegularFiles(p.Root, ref, tmp, func(f string) bool { return paths[f] }); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	base := &project.Project{Root: tmp, Cfg: p.Cfg}
 	var files []string
@@ -185,7 +195,46 @@ func baseTags(p *project.Project, ref string, paths map[string]bool) ([]tags.Tag
 		}
 	}
 	sort.Strings(files)
-	return tags.Scan(base, files)
+	old, err := tags.Scan(base, files)
+	if err != nil {
+		return nil, nil, err
+	}
+	// Scan sorts by file. Compare each old test once, even if all tags
+	// disappeared. A missing file includes the old path of a rename.
+	var revised []string
+	var previous string
+	for _, t := range old {
+		if t.Kind != tags.Verifies || t.File == previous {
+			continue
+		}
+		previous = t.File
+		if p.Exists(t.File) {
+			before, err := base.Read(t.File)
+			if err != nil {
+				return nil, nil, err
+			}
+			after, err := p.Read(t.File)
+			if err != nil {
+				return nil, nil, err
+			}
+			if retainsLines(before, after) {
+				continue
+			}
+		}
+		revised = append(revised, t.File)
+	}
+	return old, revised, nil
+}
+
+// retainsLines allows insertions anywhere. Equal lines must occur at
+// least as many times as before and in the same order.
+func retainsLines(before, after []byte) bool {
+	for line := range bytes.Lines(after) {
+		if bytes.HasPrefix(before, line) {
+			before = before[len(line):]
+		}
+	}
+	return len(before) == 0
 }
 
 // A manifest links source files to areas. Resolve each matching spec once,

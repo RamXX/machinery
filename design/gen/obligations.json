@@ -50,6 +50,12 @@
       "title": "A later plan moves a previously grouped ID to a new story when new debt appears."
     },
     {
+      "id": "fm:revised-test",
+      "kind": "fm",
+      "source": "design/failure-modes.yaml",
+      "title": "A change weakens the test that supplies its own passing evidence."
+    },
+    {
       "id": "fm:shared-work",
       "kind": "fm",
       "source": "design/failure-modes.yaml",

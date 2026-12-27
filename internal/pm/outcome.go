@@ -27,6 +27,7 @@ type Outcome struct {
 	ReviewRequired  bool     `json:"review_required"`
 	FullReason      string   `json:"full_reason"`
 	ContractChanges []string `json:"contract_changes"`
+	RevisedTests    []string `json:"revised_tests"`
 	Claims          []Claim  `json:"claims"`
 	Verdict         string   `json:"verdict"`
 	Findings        []string `json:"findings"`
@@ -62,7 +63,8 @@ func ScopeOutcome(d *design.Design, base, intent string, requested []string) (*O
 		return nil, err
 	}
 	o := &Outcome{selection: sel, Version: 1, Commit: head, Base: base, Intent: intent, Dirty: len(paths) > 0, Verdict: "preview", FullReason: sel.Uncertain,
-		ContractChanges: []string{}, Claims: []Claim{}, Findings: []string{}}
+		ContractChanges: []string{}, RevisedTests: append([]string{}, sel.RevisedTests...),
+		Claims: []Claim{}, Findings: []string{}}
 	ids := setOf(requested)
 	for _, id := range requested {
 		if !d.Known(id) {
@@ -91,7 +93,7 @@ func ScopeOutcome(d *design.Design, base, intent string, requested []string) (*O
 		o.ids = sortedKeys(ids)
 	}
 	o.Tier, _ = evidence.HighestTier(d, o.ids)
-	o.ReviewRequired = o.Tier != design.Routine || len(o.ContractChanges) > 0
+	o.ReviewRequired = o.Tier != design.Routine || len(o.ContractChanges) > 0 || len(o.RevisedTests) > 0
 	prefix, err := gitx.Prefix(p.Root)
 	if err != nil {
 		return nil, err

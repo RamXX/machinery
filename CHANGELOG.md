@@ -6,7 +6,8 @@ Notable changes to machinery, newest first. v1, the 0.x releases, keeps its hist
 ## [Unreleased]
 
 - Preview and gate autonomous outcomes without reading a tracker. Independent review
-  records bind the intent, IDs, contract and exact revision.
+  records bind the intent, IDs, contract and exact revision. Removing or replacing
+  lines in a previously tagged test also requires review.
 - Compare parallel worktrees with `overlap`. Retain old trace links when calculating
   impact and widen uncertain selections.
 - Group related obligations with `plan --group` and `intake plan --group`. Preserve
