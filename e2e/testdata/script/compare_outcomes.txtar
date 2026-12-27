@@ -1,0 +1,6 @@
+# Check the tool comparison with real Git, bd and the ticket application.
+! exec sh $REPO/e2e/compare.sh 0
+stderr 'ROUNDS must be positive'
+exec sh $REPO/e2e/compare.sh 1
+stdout '^round,workflow,exit,seconds,output_bytes$'
+stdout -count=3 '^1,(plain|autonomous|coordinated),0,[0-9.]+,[1-9][0-9]*$'

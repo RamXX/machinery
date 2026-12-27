@@ -5,6 +5,20 @@ Notable changes to machinery, newest first. v1, the 0.x releases, keeps its hist
 
 ## [Unreleased]
 
+- Preview and gate autonomous outcomes without reading a tracker. Independent review
+  records bind the intent, IDs, contract and exact revision.
+- Compare parallel worktrees with `overlap`. Retain old trace links when calculating
+  impact and widen uncertain selections.
+- Group related obligations with `plan --group` and `intake plan --group`. Preserve
+  the strongest tier and existing assignments as the backlog grows.
+- Distinguish required design IDs from current execution evidence. The assessment
+  JSON retains the previous design count as a compatibility alias.
+- Allow explicitly scoped supplementary tests. Only real boundary tests contribute
+  execution evidence.
+- Require a passing control and a matching observation for mutation credit.
+- Check Machinery's own declared failure modes and compare the local cost of
+  alternative workflows.
+
 ## [2.5.1] - 2026-12-22
 
 ### Upgrading from 2.5.0

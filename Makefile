@@ -8,7 +8,7 @@ VERSION_PKG := github.com/RamXX/machinery/v2/internal/version
 TOOLS := $(CURDIR)/.bin
 export MACHINERY_TOOLS := $(TOOLS)
 
-.PHONY: help tools build check e2e e2e-one formal crm self verify clean
+.PHONY: help tools build check e2e e2e-one formal crm self compare verify clean
 
 help: ## List the targets
 	@grep -E '^[a-zA-Z0-9_-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  %-10s %s\n", $$1, $$2}'
@@ -40,6 +40,10 @@ formal: build ## The formal_ scripts: TLC and Alloy run for real (needs make too
 crm: build ## The reference project on a real Postgres: check, then its landing with the probe (needs Docker)
 	$(MAKE) -C examples/crm up
 	$(MAKE) -C examples/crm check verify; status=$$?; $(MAKE) -C examples/crm down; exit $$status
+
+ROUNDS ?= 3
+compare: build ## Compare local execution costs on the same six obligations
+	@PATH="$(TOOLS):$$PATH" sh e2e/compare.sh "$(ROUNDS)"
 
 self: build ## Exercise the CLI's declared failure modes and verify their receipts
 	$(TOOLS)/machinery run -- $(MAKE) e2e-one S='(status_shop|affected_uncertain|affected_formal|plan_group|plan_incremental|probe_control|outcome_local|outcome_review|overlap_worktrees|docs_ticket_refusal)'

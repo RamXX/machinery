@@ -18,6 +18,7 @@ This is machinery v2. v1, the 0.x releases, lives on branch `v1`.
 make tools     # modelith 0.6.0, nd 0.11.0, xstate 5.33.4 and the formal jars into .bin/ (needs Go, Node, Java)
 make check     # gofmt, go vet, build, and machinery check on this repository
 make e2e-one S=gen_shop    # one script
+make -s compare # compare three tool workflows on the same ticket change
 make formal    # the formal_ scripts: TLC and Alloy for real
 make e2e       # the whole suite, once, at the end
 make verify    # check, e2e and the reference project (needs Docker)
@@ -32,10 +33,11 @@ throwaway database in its own work directory. The nd migration scripts also use 
 
 1. Find the section of `docs/formats.md` the change belongs to. If the behavior is not there,
    write it there first.
-2. Write the script: `e2e/testdata/script/<command>_<case>.txtar`. Cover the refusal too: what
-   must fail, with which message and exit code. Run it and see it fail for the right reason.
-3. Write the code. One file per command in `internal/cli`, one file per stage in
-   `internal/stages`, one responsibility per package.
+2. Explore the implementation and tests in the order that answers the uncertain questions
+   most cheaply. Keep each command in `internal/cli` and each responsibility in its package.
+3. Exercise the behavior and its refusals in `e2e/testdata/script/<command>_<case>.txtar`.
+   Demonstrate that a regression check distinguishes the old fault, a controlled mutation
+   or another independently observed counterexample. Check the message and exit code.
 4. `make check` and the scripts your change affects. Run `make e2e` once before you hand over.
 5. Commit: a short imperative subject, then what changed and why.
 
@@ -73,6 +75,10 @@ the real CLI, checks a specific result and emits a receipt through `pkg/receipt`
 the script's own name. The receipt belongs to the outer run. The temporary project
 inside the script has its own independent ledger.
 
-`make self` exercises a subset. `make verify` collects the same evidence while running
+`make self` exercises a subset and runs `outcome --base HEAD --all --gate` as a
+self-test of the current inventory. To assess a branch, use the actual accepted base.
+An inventory check alone says nothing about authorization for changed promises.
+`make -s compare` measures the local command overhead of both workflows.
+`make verify` collects the same evidence while running
 the whole suite once and also checks the CRM. See [the design direction](docs/autonomy.md)
 and [the evaluation plan](docs/autonomy-evaluation.md) for the reasoning behind this pilot.

@@ -3,20 +3,21 @@
 [![CI](https://github.com/RamXX/machinery/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/RamXX/machinery/actions/workflows/ci.yml)
 [![Go Reference](https://pkg.go.dev/badge/github.com/RamXX/machinery/v2.svg)](https://pkg.go.dev/github.com/RamXX/machinery/v2)
 
-machinery is a command-line tool for teams that build software with AI coding agents. It answers
-one question: how do you know the code does what you asked for?
+Machinery is verification infrastructure for autonomous software engineering.
+Give a coding agent a goal and room to solve it. Use the CLI to answer three questions.
 
-It works in three steps:
+1. **What must still work?** The design generates stable obligations for behavior,
+   including refusals and failure cases. The actual change determines which promises
+   need attention. An agent can add to that set.
+2. **What did we observe?** End-to-end tests produce receipts tied to a revision.
+   Machinery checks those observations against the obligations. Higher-risk behavior
+   also needs independent challenge, formal models or explicit proof obligations.
+3. **Can this change proceed?** [Gate an outcome](docs/outcomes.md) without a tracker,
+   or coordinate a team using stories and waves. Both use the same behavioral
+   requirements. Run the full landing gate on the integrated revision.
 
-1. **You write the design as files, not prose.** What the system holds, the states things move
-   through, the rules that must always hold, and what can go wrong.
-2. **machinery turns those files into a checklist.** Every rule, every state change and every
-   failure case becomes one item with its own id.
-3. **An item is done only when a test proves it.** The test runs against the real system, at the
-   commit you are on. A pass from an earlier commit does not count.
-
-Whatever is not proven yet stays on one list. That list is the backlog, so what is left to do is
-never a matter of opinion.
+Start with [the ticket example](#ten-minutes) or read
+[why the design separates work from evidence](docs/autonomy.md).
 
 This is **machinery 2.5.1**. The 2.x line is a rewrite of the 0.x line. v1 lives on branch
 [`v1`](https://github.com/RamXX/machinery/tree/v1), and [CHANGELOG.md](CHANGELOG.md), "Upgrading
@@ -61,8 +62,9 @@ receipts to obligations. A pass from another commit proves nothing about this on
 exception the contract spells out: commits that only touch files which cannot change a test
 outcome. A receipts file that `machinery run` did not produce is refused.
 
-*What is left?* Everything not proven sits in `design/owed.yaml`. `machinery plan` turns that
-list into backlog stories with dependencies, and `machinery waves` schedules them. The ratchet
+*What is left?* `machinery verify` reports missing evidence and `machinery owed sync`
+records outstanding work in `design/owed.yaml`. Teams can turn that list into stories
+with `machinery plan` and schedule them with `machinery waves`. The ratchet
 (`machinery check --base`) stops the list from growing by accident and reports any change that
 weakens a rule.
 
@@ -95,7 +97,7 @@ These checks cannot discharge end-to-end obligations. Machinery itself uses real
 
 And for anyone coming from machinery v1: v1 generated a large build document and gated on it with
 reviews that the tool recorded. v2 drops the build document and the ritual. The design is smaller,
-evidence comes only from end-to-end runs, the backlog lives in `bd`, and every blocking check has
+execution evidence comes from real runs, the optional backlog lives in `bd`, and every blocking check has
 to name the product behavior it protects (`machinery checks` lists them). Nothing checks that a
 process step was followed.
 
@@ -175,7 +177,9 @@ six obligations, each observed on the running system at that commit.
 | Lint and cross-check the design | `machinery lint` | Every state answers every event; model, machines and contracts agree. |
 | Generate what follows from it | `machinery gen` | Runtime transition tables and a list of obligations with stable ids. |
 | Check the code against it | `machinery check` | Static stages: trace, layering, tests policy, drift; with `--base`, the ratchet. |
-| Prove it on the real system | `machinery run`, `machinery verify` | Receipts from real end-to-end runs, joined to the obligations at one commit. |
+| Preview or gate a change | `machinery outcome --base main` | Actual impact, risk and evidence. Add `--gate` for a decision. |
+| Compare concurrent work | `machinery overlap --base main --peer ../other` | Shared paths, claims, risk areas and uncertainty. |
+| Observe it on the real system | `machinery run`, `machinery verify` | Receipts from real end-to-end runs, joined to the obligations at one commit. |
 | Take in a new requirement | `machinery intake new` | The design changes first; then every story of the change is written at once, with a capstone that shows it on the running system. |
 | Plan what is unproven | `machinery plan`, `machinery waves` | Backlog stories with a dependency graph, scheduled in parallel waves. |
 | Accept by risk | `machinery story`, `machinery landing` | A tier gate per story; one full verification at the head that is ready. |

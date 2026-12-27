@@ -72,6 +72,44 @@ Set acceptable margins and sample size before the comparative run. Report uncert
 when the sample is too small. A faster successful example alone cannot justify weakening
 a gate.
 
+## Reproducible tool comparison
+
+Run `make -s compare` after installing the tools. Set `ROUNDS` to a positive integer
+(default three). Each round rotates the order of three local commands in fresh
+clones of the same ticket change. The change touches the suite that claims all six
+obligations. All three run that suite once. The plain command measures a test run
+alone. The autonomous path runs the test through Machinery, then gates the inferred
+outcome. The coordinated path checks the project, runs the test through Machinery,
+verifies the six story IDs, posts proof and runs the story gate. The story already
+exists when measurement starts. Exclude installation, generation, checkout and
+tracker setup. Include actual tracker operations during the measured commands.
+
+The CSV reports round, workflow, exit code, wall seconds and combined stdout and
+stderr bytes. Require the expected successful verdict and a clean checkout for
+each path. Keep a failed row and stop on unexpected behavior. The comparison needs
+Git, `bd`, a POSIX shell and `/usr/bin/time -p`. It runs only in disposable directories.
+These numbers describe local process overhead for one routine task. They cannot
+measure model cost, time spent understanding code or the probability of a defect.
+Use the experiment design above to evaluate model behavior.
+
+### First local measurement
+
+Three rotations on macOS arm64 with the CLI at `026d2960` gave the following
+results. Every command exited zero. Each Machinery path verified all six claims.
+
+| Workflow | Wall seconds by round | Median seconds | Output bytes per round |
+|---|---|---:|---:|
+| Plain ticket test | 0.11, 0.10, 0.11 | 0.11 | 27 |
+| Autonomous outcome | 0.38, 0.38, 0.38 | 0.38 | 882 |
+| Coordinated story | 2.60, 2.64, 2.68 | 2.64 | 2,733 |
+
+For this task, the autonomous route added 0.27 seconds to the median plain run and
+saved 2.26 seconds relative to the coordinated route. A slow integration suite may
+dominate both. The plain run made no evidence decision. A separate regression
+(`outcome_scheduler.txtar`) compares the same outcome JSON before and after creating
+and proving a real story. Both gates refuse stale evidence. This is a feasibility
+check for the shorter route. Model choice and quality remain unmeasured.
+
 ## Questions for the independent verifier
 
 What behavior could satisfy every current assertion while violating the original promise?
