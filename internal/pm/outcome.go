@@ -31,6 +31,7 @@ type Outcome struct {
 	Verdict         string   `json:"verdict"`
 	Findings        []string `json:"findings"`
 	ids             []string
+	selection       affected.Selection
 }
 
 type Claim struct {
@@ -60,7 +61,7 @@ func ScopeOutcome(d *design.Design, base, intent string, requested []string) (*O
 	if err != nil {
 		return nil, err
 	}
-	o := &Outcome{Version: 1, Commit: head, Base: base, Intent: intent, Dirty: len(paths) > 0, Verdict: "preview", FullReason: sel.Uncertain,
+	o := &Outcome{selection: sel, Version: 1, Commit: head, Base: base, Intent: intent, Dirty: len(paths) > 0, Verdict: "preview", FullReason: sel.Uncertain,
 		ContractChanges: []string{}, Claims: []Claim{}, Findings: []string{}}
 	ids := setOf(requested)
 	for _, id := range requested {

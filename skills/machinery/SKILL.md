@@ -20,6 +20,7 @@ that a regression check detects its fault. Keep the cheapest useful reproducer.
 Preview with `machinery outcome --base <base>`. Include intent and additional IDs when useful.
 Run the real tests. Use `machinery outcome --base <base> --gate` with the same selection
 and any required independent review (docs/outcomes.md). Keep the accepted base fixed.
+Compare concurrent edits with `machinery overlap --base <base> --peer <checkout>`.
 Use `machinery landing --base <base>` on the integrated revision. For a story, keep the
 scope, evidence and acceptance gates below. A contested path or changed commitment
 returns to planning. A builder never provides its own independent review.

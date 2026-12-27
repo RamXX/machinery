@@ -78,3 +78,20 @@ the selection to every active ID. Check the reported path. Add genuine trace map
 or formal dependencies when available. Do not narrow the base to evade a wider test run.
 On projects carrying historical debt, keep the full landing and work through the existing
 debt process if a selected obligation is still owed. See [the contract](formats.md#123-an-outcome-without-a-scheduler).
+
+## Check concurrent work before integration
+
+Two worktrees can change different files and still depend on the same invariant.
+Compare their live changes against one common base, including uncommitted work.
+
+```
+machinery overlap --base main --peer ../other-checkout --json
+```
+
+A scheduler can let work marked `disjoint` continue in parallel. On `coordinate`,
+read the shared paths, IDs, risk areas and unknowns. Resolve shared decisions with
+the other builder and rerun the comparison as the work evolves. For example, two
+edits touching the same shipping invariant through different handlers need agreement
+on that behavior. Unrelated shipping and cancellation edits can proceed separately
+when their mapped dependencies are disjoint. A missing mapping asks for investigation.
+This comparison has no power to thaw a wave or carry a verdict across a merge.

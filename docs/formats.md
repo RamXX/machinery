@@ -583,6 +583,7 @@ excused:                        # the entries, exactly as in evidence.adapter.ex
 | `machinery checks` | Prints the declaration of applicable checks (section 3.4). A report, never a gate. |
 | `machinery run -- <command...>` | Runs a test command and records a receipts file (section 10). `--adapter go-test-json -- go test ...` also writes the receipts of an existing Go suite from its event stream, and with `--streams -- <command>` from the streams a wrapper leaves, with `--allow-no-streams` and `--keep-streams <dir>` (section 10.3). `--adapter junit-xml -- <command>` writes the receipts of a suite in any language from the JUnit XML reports the command leaves in `MACHINERY_JUNIT_XML`, with `--allow-no-streams` (section 10.6). |
 | `machinery verify` | Stage `verify` (section 12). `--allow-dirty`, `--affected --base <ref>`, `--story <id>`, `--partly`, `--inconsistent`. |
+| `machinery overlap --base <ref> --peer <project-root>` | Compare two worktrees for shared dependencies (section 12.4). |
 | `machinery outcome --base <ref>` | Preview the obligations of a change or gate them without a tracker (section 12.3). |
 | `machinery affected --base <ref>` | Prints the obligation ids a change touches (section 12.1). |
 | `machinery landing --base <ref>` | The end gate: `check`, the full suite through `run`, `verify` (section 12.2). A failed landing marks the integration branch red. `--repair`; `--clear-red --reason <text>`. |
@@ -4412,7 +4413,10 @@ the difference between `<ref>` and the working tree: what is committed or staged
 When a changed file in scope under `trace.code` or under `trace.tests` contributes no
 obligation, widen to all obligations. This applies per file even when another file has a
 known mapping, including removed files. With no trace block use the project scope.
-A change to `machinery.yaml` or a formal manifest also widens selection. The first such path in lexical order
+For a changed file still carrying mappings, include the IDs from its trace tags
+at the base too, resolved against the active design. Removing the last mapping still
+widens selection. A change to `machinery.yaml`, the adoption or excused file, a build
+manifest or a formal manifest also widens selection. The first such path in lexical order
 prints on stderr as `affected: uncertain impact of <path>, selecting the full suite`.
 The same selection applies to listing, running and verifying. A full selection runs the
 command without `MACHINERY_ONLY`, even with zero known obligations. A missing or malformed
@@ -4547,6 +4551,32 @@ verdict from another context. Apply the session warnings of section 15.6. An exp
 rejection blocks. A new commit requires new records, even for exempt paths. The gate
 always rechecks the current evidence. These are attributed statements. The tool cannot
 authenticate authors, prove when they read a document or establish honesty.
+
+### 12.4 Coordinate work on a shared base
+
+```
+machinery overlap --base <ref> --peer <project-root> [--json]
+```
+
+Compare the current project and a second checkout of the same project. The peer path
+is relative to the invocation directory. Resolve the base once in the current project.
+It must be an ancestor of both heads. Require different roots and the same project path
+within git. Include committed and pending work, including untracked files. No backlog,
+wave, worktree creation, network or test run is needed.
+
+Compute section 12.3 impact on both sides. Report the intersection of changed paths,
+active IDs (including actions) and risk areas of every tier. A change to evidence for a
+vital assumption also touches its area. A full selection, an unmapped path even outside
+the trace globs, an unreadable design inventory, or a side with no mapped work makes independence unknown. Name the
+side and reason. Any intersection or uncertainty gives `coordinate` (exit 1). Otherwise
+report `disjoint` (exit 0). An unreadable checkout or incompatible base is an error.
+JSON version 1 gives `version, base, current, peer, paths, ids, areas, unknown, decision`,
+with full commit IDs, sorted lists and no absolute paths.
+
+This is a read-only snapshot for dispatch and replanning. Disjoint means no known shared
+dependency. Rerun after changes. It does not predict future files, certify semantic
+independence, allow modifying a frozen contract or make evidence transferable.
+Explicit story scope and the existing freeze remain authoritative in a coordinated wave.
 
 ## 13. Proof
 

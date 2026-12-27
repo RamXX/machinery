@@ -50,6 +50,12 @@
       "title": "A later plan moves a previously grouped ID to a new story when new debt appears."
     },
     {
+      "id": "fm:shared-work",
+      "kind": "fm",
+      "source": "design/failure-modes.yaml",
+      "title": "Parallel edits change the same promise through different paths."
+    },
+    {
       "id": "fm:unmapped-change",
       "kind": "fm",
       "source": "design/failure-modes.yaml",

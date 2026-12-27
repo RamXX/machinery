@@ -45,3 +45,8 @@ failure_modes:
     failure: A builder approves a changed promise or reuses approval of another revision.
     required: fail-closed
     behavior: Bind independent review to the exact intent, scope, base and integrated commit.
+  - id: shared-work
+    subject: system:cli
+    failure: Parallel edits change the same promise through different paths.
+    required: surface
+    behavior: Name shared dependencies or uncertainty and distinguish disjoint edits.

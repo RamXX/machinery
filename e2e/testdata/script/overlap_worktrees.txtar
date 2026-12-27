@@ -1,0 +1,73 @@
+# machinery:verifies fm:shared-work
+fixture shop here
+cd here
+exec sh -c 'sed "/^design:/r ../risk-field" machinery.yaml > m.tmp && mv m.tmp machinery.yaml'
+cp ../risk.yaml design/risk.yaml
+exec machinery gen
+gitinit
+exec git branch base
+exec git worktree add -q -b peer ../peer base
+exec mrun 1 overlap --base base --peer ../peer
+stdout 'unknown: peer: no mapped work'
+exec mrun 1 overlap --base base --peer .
+stderr 'different checkout'
+cp ../ship.in internal/api/ship.go
+cp ../cancel.in ../peer/internal/api/cancel.go
+exec machinery overlap --base base --peer ../peer
+stdout '^decision: disjoint$'
+gitcommit 'ship the order'
+exec machinery overlap --base base --peer ../peer --json
+stdout '"paths":\[\],"ids":\[\],"areas":\[\],"unknown":\[\],"decision":"disjoint"'
+exec mrun 1 overlap --base HEAD --peer ../peer
+stderr 'base must be an ancestor'
+# Different code names, same underlying action.
+cp ../ship.in ../peer/internal/api/also.go
+exec mrun 1 overlap --base base --peer ../peer
+stdout '^shared id: act:Order.ship$'
+stdout '^shared id: inv:paid-before-shipped$'
+stdout '^shared id: tc:ORDE-e6d28f$'
+stdout '^decision: coordinate$'
+rm ../peer/internal/api/also.go
+cp ../cancel.in ../peer/internal/api/ship.go
+exec mrun 1 overlap --base base --peer ../peer
+stdout '^shared path: internal/api/ship.go$'
+rm ../peer/internal/api/ship.go
+# No common IDs, but two observations in one risk area.
+exec sh -c 'grep "^# .*sc:customer-pays" e2e/orders.sh > ../peer/e2e/refusal.sh'
+exec mrun 1 overlap --base base --peer ../peer
+stdout '^shared area: fulfillment$'
+! stdout 'shared id:'
+rm ../peer/e2e/refusal.sh
+exec sh -c 'echo "package api" > ../peer/internal/api/new.go'
+exec mrun 1 overlap --base base --peer ../peer
+stdout '^unknown: peer: full selection: internal/api/new.go$'
+rm ../peer/internal/api/new.go
+exec sh -c 'echo "# note" >> ../peer/README.md'
+exec mrun 1 overlap --base base --peer ../peer
+stdout 'unknown: peer: unmapped: README.md'
+rm ../peer/README.md
+exec sh -c 'echo "# risk" >> ../peer/design/risk.yaml'
+exec mrun 1 overlap --base base --peer ../peer
+stdout 'unknown: peer: full selection: design/risk.yaml'
+exec sh -c 'echo "areas: [" >> ../peer/design/risk.yaml'
+exec mrun 1 overlap --base base --peer ../peer
+stdout 'unknown: peer: invalid design inventory'
+exec git status --porcelain
+! stdout .
+observed fm:shared-work 'Two real checkouts separated disjoint work and reported shared paths, promises, risk and unknown dependencies'
+
+-- risk-field --
+  risk: design/risk.yaml
+-- risk.yaml --
+version: 1
+areas:
+  - name: fulfillment
+    tier: consequential
+    why: Shipping and refunds share accounting controls.
+    ids: ["inv:paid-before-shipped", "sc:cancelled-order-refuses-payment"]
+-- ship.in --
+package api
+// machinery:serves act:Order.ship
+-- cancel.in --
+package api
+// machinery:serves act:Order.cancel

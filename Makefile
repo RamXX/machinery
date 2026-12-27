@@ -42,7 +42,7 @@ crm: build ## The reference project on a real Postgres: check, then its landing 
 	$(MAKE) -C examples/crm check verify; status=$$?; $(MAKE) -C examples/crm down; exit $$status
 
 self: build ## Exercise the CLI's declared failure modes and verify their receipts
-	$(TOOLS)/machinery run -- $(MAKE) e2e-one S='(status_shop|affected_uncertain|affected_formal|plan_group|plan_incremental|probe_control|outcome_local|outcome_review|docs_ticket_refusal)'
+	$(TOOLS)/machinery run -- $(MAKE) e2e-one S='(status_shop|affected_uncertain|affected_formal|plan_group|plan_incremental|probe_control|outcome_local|outcome_review|overlap_worktrees|docs_ticket_refusal)'
 	$(TOOLS)/machinery verify
 	$(TOOLS)/machinery outcome --base HEAD --all --gate
 

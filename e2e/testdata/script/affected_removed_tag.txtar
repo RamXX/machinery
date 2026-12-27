@@ -1,0 +1,34 @@
+# A surviving marker must not hide an ID removed in the same edit.
+fixture shop
+cp before.in internal/api/work.go
+cp claims.in e2e/check.sh
+exec machinery gen
+gitinit
+cp after.in internal/api/work.go
+exec machinery affected --base HEAD
+stdout '^inv:terminal-is-final$'
+stdout '^inv:paid-before-shipped$'
+stdout -count=4 '^tc:'
+! stderr .
+cp after-claims.in e2e/check.sh
+exec machinery affected --base HEAD
+stdout '^sc:cancelled-order-refuses-payment$'
+stdout '^inv:customer-email-unique$'
+exec machinery outcome --base HEAD
+stdout '^act:Order.cancel '
+stdout '^act:Order.ship '
+exec sh -c 'echo "// dependencies" >> go.mod'
+exec machinery affected --base HEAD
+stderr 'uncertain impact of go.mod'
+stdout -count=16 '^(inv|sc|tc|fm):'
+
+-- before.in --
+package api
+// machinery:serves act:Order.ship act:Order.cancel
+-- after.in --
+package api
+// machinery:serves act:Order.ship
+-- claims.in --
+# machinery:verifies inv:customer-email-unique sc:cancelled-order-refuses-payment
+-- after-claims.in --
+# machinery:verifies inv:customer-email-unique

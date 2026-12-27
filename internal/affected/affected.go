@@ -4,6 +4,7 @@ package affected
 
 import (
 	"encoding/json"
+	"os"
 	"slices"
 	"sort"
 	"strings"
@@ -25,8 +26,9 @@ type baseEntry struct {
 // In the latter case the suite must run even if the design has no IDs.
 type Selection struct {
 	IDs       []string
-	Actions   []string // mapped actions carry risk even when their cases are routine
-	Paths     []string // the same change set used for selection
+	Actions   []string        // mapped actions carry risk even when their cases are routine
+	Paths     []string        // the same change set used for selection
+	Mapped    map[string]bool // paths with an active mapping in the working tree
 	Uncertain string
 }
 
@@ -84,24 +86,38 @@ func Compute(p *project.Project, d *design.Design, ref string) (Selection, error
 		return Selection{}, err
 	}
 	ids, scenarios := d.AllIDs(), d.ScenarioIDs()
-	for _, t := range tg {
-		record := func(id string) {
-			if d.Obligation(id) != nil {
-				hit[id] = true
-				mapped[t.File] = true
+	applyTags := func(tg []tags.Tag, current bool) {
+		for _, t := range tg {
+			record := func(id string) {
+				if d.Obligation(id) != nil {
+					hit[id] = true
+					if current {
+						mapped[t.File] = true
+					}
+				}
 			}
-		}
-		for _, tok := range t.IDs {
-			for _, id := range tags.Resolve(t, tok, ids, scenarios) {
-				switch {
-				case t.Kind == tags.Verifies:
-					record(id)
-				case d.IsAct(id):
-					actions[id] = true
-					servedBy(d, id, record)
+			for _, tok := range t.IDs {
+				for _, id := range tags.Resolve(t, tok, ids, scenarios) {
+					switch {
+					case t.Kind == tags.Verifies:
+						record(id)
+					case d.IsAct(id):
+						actions[id] = true
+						servedBy(d, id, record)
+					}
 				}
 			}
 		}
+	}
+	applyTags(tg, true)
+	// A surviving tag must not conceal another one removed in this edit.
+	// A base tag alone never makes a file mapped in the current tree.
+	if len(mapped) > 0 {
+		old, err := baseTags(p, ref, mapped)
+		if err != nil {
+			return Selection{}, err
+		}
+		applyTags(old, false)
 	}
 
 	// 4. every case of a machine whose file changed
@@ -129,7 +145,7 @@ func Compute(p *project.Project, d *design.Design, ref string) (Selection, error
 		if tr != nil {
 			tracked = (tracked && project.Match(tr.Code, f)) || project.Match(tr.Tests, f)
 		}
-		if f == project.ConfigName || (strings.HasPrefix(f, formal.Dir(p)+"/") && strings.HasSuffix(f, formal.Suffix)) || (tracked && !mapped[f]) {
+		if f == project.ConfigName || f == project.AdoptionName || f == project.ExcusedName || project.BuildManifest(f) || (strings.HasPrefix(f, formal.Dir(p)+"/") && strings.HasSuffix(f, formal.Suffix)) || (tracked && !mapped[f]) {
 			uncertain = f
 			for _, o := range d.Obligations {
 				add(o.ID)
@@ -147,7 +163,29 @@ func Compute(p *project.Project, d *design.Design, ref string) (Selection, error
 		acts = append(acts, id)
 	}
 	sort.Strings(acts)
-	return Selection{IDs: res, Actions: acts, Paths: changed, Uncertain: uncertain}, nil
+	return Selection{IDs: res, Actions: acts, Paths: changed, Mapped: mapped, Uncertain: uncertain}, nil
+}
+
+// Scan only the corresponding regular files, in one git batch even on
+// large changes. Reuse the project's marker and test eligibility rules.
+func baseTags(p *project.Project, ref string, paths map[string]bool) ([]tags.Tag, error) {
+	tmp, err := os.MkdirTemp("", "machinery-base-tags-")
+	if err != nil {
+		return nil, err
+	}
+	defer os.RemoveAll(tmp)
+	if err := gitx.ArchiveRegularFiles(p.Root, ref, tmp, func(f string) bool { return paths[f] }); err != nil {
+		return nil, err
+	}
+	base := &project.Project{Root: tmp, Cfg: p.Cfg}
+	var files []string
+	for f := range paths {
+		if base.Exists(f) {
+			files = append(files, f)
+		}
+	}
+	sort.Strings(files)
+	return tags.Scan(base, files)
 }
 
 // A manifest links source files to areas. Resolve each matching spec once,
