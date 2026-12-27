@@ -148,7 +148,10 @@ func (p *page) absent(id string) {
 // that user.
 func (p *page) selectUser(id, email string) {
 	p.t.Helper()
-	p.run("select user", chromedp.SetValue(byTestID("user-select"), id))
+	// A new user can be visible in Postgres while the previous page still
+	// owns the switcher. Wait for the option on the returned page.
+	option := chromedp.CSS(fmt.Sprintf(`[data-testid="user-select"] option[value=%q]`, id))
+	p.run("select user", chromedp.WaitReady(option), chromedp.SetValue(byTestID("user-select"), id))
 	p.click("user-use")
 	p.waitEqual("user-current", email)
 }

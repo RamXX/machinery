@@ -10,6 +10,9 @@ MACHINERY ?= $(ROOT)/.bin/machinery
 
 # The one Postgres container of this project, published on 127.0.0.1 only.
 PG_CONTAINER := machinery-crm-pg
+# The outage test must pause the same container this Makefile manages.
+override CRM_PG_CONTAINER := $(PG_CONTAINER)
+export CRM_PG_CONTAINER
 PG_IMAGE := postgres:17-alpine
 PG_PORT := 15432
 PG_ADMIN := crm_admin
