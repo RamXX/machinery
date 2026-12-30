@@ -114,16 +114,17 @@ func Load(p *project.Project) *Design {
 	}
 	d.Owed, d.OwedProblems = LoadOwed(p)
 	d.StatusList, d.StatusProblems, d.HasStatus = LoadStatus(p)
-	d.Traces = loadTraces(p)
+	d.Traces = loadTraces(d)
 	d.inventory()
 	return d
 }
 
 // ValidateAlloyTrace is supplied by the formal engine, which depends on design.
 // An unvalidated trace remains an obligation but cannot grant replay credit.
-var ValidateAlloyTrace func(*project.Project, TraceRef, []byte) error
+var ValidateAlloyTrace func(*Design, TraceRef, []byte) error
 
-func loadTraces(p *project.Project) []TraceRef {
+func loadTraces(d *Design) []TraceRef {
+	p := d.P
 	files, _ := p.Glob([]string{strings.TrimSuffix(p.Cfg.Design.Formal, "/") + "/traces/*.trace.json"})
 	var res []TraceRef
 	for _, f := range files {
@@ -139,7 +140,7 @@ func loadTraces(p *project.Project) []TraceRef {
 		if t.Tool == "alloy" || t.Version == 2 {
 			err := fmt.Errorf("Alloy validation unavailable")
 			if ValidateAlloyTrace != nil {
-				err = ValidateAlloyTrace(p, t, data)
+				err = ValidateAlloyTrace(d, t, data)
 			}
 			if err != nil {
 				t.Problem = fmt.Sprintf("%s: %v; regenerate with machinery formal check and review", f, err)

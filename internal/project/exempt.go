@@ -183,7 +183,7 @@ func (c *Config) designSourceGlobs() []string {
 func BuildManifest(rel string) bool {
 	base := path.Base(rel)
 	switch base {
-	case "go.mod", "go.sum", "go.work", "go.work.sum", "package.json", "npm-shrinkwrap.json", "Makefile", "makefile", "GNUmakefile":
+	case "toolchain.json", "go.mod", "go.sum", "go.work", "go.work.sum", "package.json", "npm-shrinkwrap.json", "Makefile", "makefile", "GNUmakefile":
 		return true
 	}
 	for _, suffix := range []string{".lock", ".lockb", "-lock.json", "-lock.yaml", ".mk"} {

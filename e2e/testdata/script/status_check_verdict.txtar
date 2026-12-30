@@ -17,6 +17,13 @@ exec git switch -q main
 exec mrun 0 check --no-backlog
 exec machinery status --no-backlog
 stdout '^check: passed at [0-9a-f]{7}$'
+exec find .git/machinery/checks -name '*.json' -exec cat '{}' ';'
+stdout '"tools": \{"go":"[^"]+","modelith":"[a-f0-9]{64}"\}'
+# Changing the executable invalidates this local record, even at the same commit.
+env PATH=$MACHINERY_TOOLS/old:$PATH
+exec machinery status --no-backlog
+stdout '^check: none recorded in this clone'
+env PATH=$MACHINERY_TOOLS:$PATH
 exec mrun 1 check --no-backlog --base wide
 stdout '^  ERROR  ratchet: scope narrowed: internal/billing/\*\*$'
 exec machinery status --no-backlog

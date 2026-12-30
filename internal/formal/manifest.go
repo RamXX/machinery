@@ -335,7 +335,7 @@ func (s *Spec) MutationFile(m Mutation) string {
 
 // InputHash binds a result to the spec bytes: the manifest without its
 // sources block, the skeleton and the property file.
-func (s *Spec) InputHash(skeleton, props []byte) string {
+func (s *Spec) InputHash(skeleton, props []byte, provenance Provenance) string {
 	mj, _ := json.Marshal(s.Manifest)
 	h := sha256.New()
 	h.Write(mj)
@@ -343,6 +343,9 @@ func (s *Spec) InputHash(skeleton, props []byte) string {
 	h.Write(skeleton)
 	h.Write([]byte{'\n'})
 	h.Write(props)
+	key, _ := json.Marshal(provenance)
+	h.Write([]byte{'\n'})
+	h.Write(key)
 	return hex.EncodeToString(h.Sum(nil))
 }
 

@@ -31,7 +31,7 @@ stdout '^cdb4ee2aea69cc6a\n$'
 exec ls .git/machinery/checks/cdb4ee2aea69cc6a
 stdout -count=1 '^[0-9a-f]{40}\.json$'
 exec find .git/machinery/checks -name '*.json' -exec cat '{}' ';'
-stdout '^\{"version": 1, "commit": "[0-9a-f]{40}", "project": "\.", "verdict": "passed"\}\n$'
+stdout '^\{"version": 2, "commit": "[0-9a-f]{40}", "project": "\.", "verdict": "passed", "tools": \{"go":"[^"]+","modelith":"[a-f0-9]{64}"\}\}\n$'
 cp stdout .home/record.txt
 exec grep -c -F -f .home/head.txt .home/record.txt
 stdout '^1$'
@@ -117,7 +117,7 @@ exec mrun 1 check --no-backlog
 stdout 'ERROR  unit-test: internal/shipping/later_test.go'
 ! stderr .
 exec find .git/machinery/checks -name '*.json' -exec cat '{}' ';'
-stdout -count=1 '^\{"version": 1, "commit": "[0-9a-f]{40}", "project": "\.", "verdict": "failed"\}$'
+stdout -count=1 '^\{"version": 2, "commit": "[0-9a-f]{40}", "project": "\.", "verdict": "failed", "tools": \{"go":"[^"]+","modelith":"[a-f0-9]{64}"\}\}$'
 exec machinery status --no-backlog
 stdout '^check: failed at [0-9a-f]{7}: fix what machinery check finds before work lands$'
 exec ls .git/machinery/checks/cdb4ee2aea69cc6a

@@ -3,7 +3,13 @@
   "spec": "authorization",
   "tool": "alloy",
   "tool_version": "alloy v6.2.0",
-  "input_sha256": "3e2ccce2598d5590eff73140d9007b4ba511be68718c27486098ceb9170df977",
+  "provenance": {
+    "jar_sha256": "6b8c1cb5bc93bedfc7c61435c4e1ab6e688a242dc702a394628d9a9801edb78d",
+    "reader": "alloy-xml-v2",
+    "go": "go1.27.5",
+    "java": "Homebrew 21.0.13.1"
+  },
+  "input_sha256": "33082d12169a6c846e2fe4d172b94a8efff66713e266d933ec89221e53401870",
   "runs": [
     {
       "name": "strict",

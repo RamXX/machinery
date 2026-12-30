@@ -149,20 +149,21 @@ func SanityAlloy(m *design.Model) []byte {
 // up to workers TLC runs at once. It returns a ToolError when a tool the
 // design needs is missing.
 func Sanity(p *project.Project, d *design.Design, dir string, workers int) ([]MachineSanity, []ModelSanity, error) {
+	var tools []Tool
 	if len(d.Machines) > 0 {
-		if err := Ready(p, TLATool); err != nil {
-			return nil, nil, err
-		}
+		tools = append(tools, TLATool)
 	}
 	if len(d.Models) > 0 {
-		if err := Ready(p, AlloyTool); err != nil {
-			return nil, nil, err
-		}
+		tools = append(tools, AlloyTool)
+	}
+	env, err := resolve(p, tools)
+	if err != nil {
+		return nil, nil, err
 	}
 	if workers < 1 {
 		workers = 1
 	}
-	tlc := &tlcRunner{java: p.Cfg.Tools.Java, jar: TLATool.Path(p.ToolsDir()), workers: 1}
+	tlc := &tlcRunner{java: env.java, jar: TLATool.Path(env.dir), workers: 1}
 	ms := make([]MachineSanity, len(d.Machines))
 	errs := make([]error, len(d.Machines))
 	sem := make(chan struct{}, workers)
@@ -183,7 +184,7 @@ func Sanity(p *project.Project, d *design.Design, dir string, workers int) ([]Ma
 			return nil, nil, err
 		}
 	}
-	alloy := &alloyRunner{java: p.Cfg.Tools.Java, jar: AlloyTool.Path(p.ToolsDir())}
+	alloy := &alloyRunner{java: env.java, jar: AlloyTool.Path(env.dir)}
 	var mods []ModelSanity
 	used := map[string]int{}
 	for _, m := range d.Models {

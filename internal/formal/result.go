@@ -61,6 +61,7 @@ type Result struct {
 	Spec        string           `json:"spec"`
 	Tool        string           `json:"tool"`
 	ToolVersion string           `json:"tool_version"`
+	Provenance  Provenance       `json:"provenance"`
 	InputSHA256 string           `json:"input_sha256"`
 	Runs        []RunResult      `json:"runs"`
 	Mutations   []MutationResult `json:"mutations"`

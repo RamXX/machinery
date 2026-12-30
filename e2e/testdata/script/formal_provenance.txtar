@@ -1,0 +1,26 @@
+# Pure and live checks both refuse different tooling even if the model bytes agree.
+fixture shop
+fixture shop-formal
+rm design/formal/order-payment.spec.yaml design/formal/OrderProps.tla
+exec sh -c 'printf "  - id: fv:order-payment\n    reason: \"the payment model is not written yet\"\n" >> design/owed.yaml'
+exec shopformal
+exec mrun 1 formal check
+exec machinery formal baseline
+exec machinery check --stage formal
+grep '"reader": "alloy-xml-v2"' design/formal/order-ownership.result.json
+grep '"jar_sha256": "[a-f0-9]{64}"' design/formal/order-ownership.result.json
+grep '"java": "[^"]+"' design/formal/order-ownership.result.json
+cp design/formal/order-ownership.result.json saved
+exec sed -i.bak 's/"java": "/"java": "different /' design/formal/order-ownership.result.json
+exec mrun 1 check --stage formal
+stdout 'order-ownership.result.json: stale'
+exec mrun 1 formal check --verify
+stdout 'does not reproduce'
+cp saved design/formal/order-ownership.result.json
+exec sed -i.bak 's/alloy-xml-v2/other-reader/' design/formal/order-ownership.result.json
+exec mrun 1 check --stage formal
+stdout 'order-ownership.result.json: stale'
+cp saved design/formal/order-ownership.result.json
+exec sed -i.bak 's/"tool_version": "/"tool_version": "other /' design/formal/order-ownership.result.json
+exec mrun 1 check --stage formal
+stdout 'order-ownership.result.json: stale'

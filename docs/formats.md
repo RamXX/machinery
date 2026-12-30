@@ -4870,8 +4870,16 @@ their verdict, `passed` when the stages exit 0 and `failed` otherwise, in
 `<git common dir>/machinery/checks/<key>/<full sha>.json`:
 
 ```json
-{"version": 1, "commit": "<full sha>", "project": "<project>", "verdict": "passed"}
+{"version": 2, "commit": "<full sha>", "project": "<project>", "verdict": "passed", "tools": {"go":"<compiler>"}}
 ```
+
+Check records include the Go compiler and applicable tool identities. For configured
+models record the Modelith executable digest. When XState is enabled, record the
+Node executable and XState package digests. For formal models include the applicable
+pinned solver and reader identities. Discard records from a different selection or
+an earlier format. Reading status does not execute those programs. A toolchain.json
+file is a build manifest. Changing a trace invalidates prior replay evidence even
+if an evidence exemption would otherwise cover the file.
 
 `<project>` is the project directory relative to the top of the work tree, `.` for the top, and
 `<key>` the first 16 hex digits of the SHA-256 of `<project>`: each project of a repository has a
@@ -6639,6 +6647,7 @@ predicate, then every mutation, writes trace files (section 16.10), writes
   "spec": "order-payment",
   "tool": "tla",
   "tool_version": "tla2tools v1.7.4",
+  "provenance": {"jar_sha256": "<sha256>", "reader": "tlc-text-v1", "go": "<compiler>", "java": "<runtime>"},
   "input_sha256": "<sha256>",
   "runs": [
     {"name": "strict", "outcome": "passed", "violated": "", "reach": {"SomeCancelled": true, "SomePaid": true}},
@@ -6659,8 +6668,14 @@ no verdict neither confirms nor refutes a committed file.
 `outcome` is `passed`, `violated` or `incomplete`. `violated` names the violated property;
 `reason`, present only when the outcome is `incomplete`, says why the run did not complete. A
 mutation's `outcome` is one of section 16.5, with `reason` when it is `incomplete`. `input_sha256`
-is the sha256 over the manifest without its `sources` block (canonical JSON), the skeleton bytes
-and the property file bytes. The file has no timestamps and no durations.
+is the sha256 over the manifest without its `sources` block (canonical JSON), the skeleton bytes,
+the property file bytes and the canonical `provenance` object, separated by newlines.
+That object records the verified jar SHA-256, the result reader revision, the Go compiler
+and the Java runtime version and vendor. Resolve the selected tool directory and Java
+executable once for the batch. Pure checks compare solver, reader and compiler identity
+and check the recorded runtime binding without launching Java. A live reproduction
+also requires the same Java build. Regenerate earlier results under review.
+Only tools actually used in the formal run affect its binding. The file has no timestamps and no durations.
 
 **Runs that did not complete.** A tool run completes when the tool ends on its own with a
 verdict: TLC exits 0 after `Model checking completed. No error has been found.`, or exits with a
@@ -6814,6 +6829,9 @@ An incomplete run preserves the previous file for diagnosis only. Version 1 Allo
 projections cannot be migrated by renaming atoms. Preserve historical evidence,
 regenerate with `formal check` in a review branch, inspect every changed binding,
 run `formal check --verify` and repeat native replay before granting credit.
+Machinery 2.5.1 reads only headers for inventory and may credit new IDs despite an
+incompatible instance. Its solver verification cannot reproduce the new files. Do not
+mix readers. Roll back the whole revision and its frozen tools for diagnosis only.
 The cx ID still identifies the spec and run. A trace change selects the replay even
 when its ID and title stay fixed. The property and bound baseline is unchanged.
 

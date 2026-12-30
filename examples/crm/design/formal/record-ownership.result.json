@@ -3,7 +3,13 @@
   "spec": "record-ownership",
   "tool": "alloy",
   "tool_version": "alloy v6.2.0",
-  "input_sha256": "a4b1129b8e534b2d7bca0dc77af065b3971a9855969fc0339ff116fcb24d3315",
+  "provenance": {
+    "jar_sha256": "6b8c1cb5bc93bedfc7c61435c4e1ab6e688a242dc702a394628d9a9801edb78d",
+    "reader": "alloy-xml-v2",
+    "go": "go1.27.5",
+    "java": "Homebrew 21.0.13.1"
+  },
+  "input_sha256": "ade0e375eaa66861a2c99f63bc6b87cf619efae6a1478f678020b5f3b3a4a78c",
   "runs": [
     {
       "name": "strict",

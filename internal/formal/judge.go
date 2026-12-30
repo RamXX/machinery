@@ -131,7 +131,7 @@ func Judge(d *design.Design) (*Judgement, error) {
 			notDemonstrated[s.Spec] = fmt.Sprintf("no result for %s; run machinery formal check", s.Spec)
 		} else {
 			j.Results[s.Spec] = res
-			if res.InputSHA256 != s.InputHash(skeleton, props) {
+			if !res.current(s, skeleton, props) {
 				add(report.Drift, s.Spec, "%s: stale; run machinery formal check", s.ResultPath())
 			}
 			if s.Tool == "alloy" {
@@ -437,8 +437,12 @@ func VerifyStage(p *project.Project, d *design.Design, specs []*Spec, workers in
 		return st.NotApplicable("no formal model")
 	}
 	st.Count(len(specs), "specs")
+	env, err := Prepare(p, specs)
+	if err != nil {
+		return st.NotDemonstrated(err.Error())
+	}
 	for _, s := range specs {
-		differ, err := Recheck(p, d, s, workers)
+		differ, err := env.Recheck(p, d, s, workers)
 		var te *ToolError
 		switch {
 		case errors.As(err, &te):

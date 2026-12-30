@@ -50,8 +50,8 @@ func expectOf(r *Run) string {
 }
 
 // Check runs one spec for real and writes its result and trace files.
-func Check(p *project.Project, d *design.Design, s *Spec, workers int) (*Result, error) {
-	res, _, err := run(p, d, s, workers, true)
+func (env *Environment) Check(p *project.Project, d *design.Design, s *Spec, workers int) (*Result, error) {
+	res, _, err := env.run(p, d, s, workers, true)
 	return res, err
 }
 
@@ -61,8 +61,8 @@ func Check(p *project.Project, d *design.Design, s *Spec, workers int) (*Result,
 //
 // A fresh run that did not complete has no verdict to compare: it returns a
 // ToolError naming the first run or mutation that did not complete.
-func Recheck(p *project.Project, d *design.Design, s *Spec, workers int) (differ []string, err error) {
-	res, differ, err := run(p, d, s, workers, false)
+func (env *Environment) Recheck(p *project.Project, d *design.Design, s *Spec, workers int) (differ []string, err error) {
+	res, differ, err := env.run(p, d, s, workers, false)
 	if err != nil {
 		return nil, err
 	}
@@ -72,7 +72,7 @@ func Recheck(p *project.Project, d *design.Design, s *Spec, workers int) (differ
 	return differ, nil
 }
 
-func run(p *project.Project, d *design.Design, s *Spec, workers int, write bool) (_ *Result, differ []string, _ error) {
+func (env *Environment) run(p *project.Project, d *design.Design, s *Spec, workers int, write bool) (_ *Result, differ []string, _ error) {
 	put := func(rel string, v any) error {
 		if write {
 			return writeJSON(p, rel, v)
@@ -102,16 +102,14 @@ func run(p *project.Project, d *design.Design, s *Spec, workers int, write bool)
 		return nil, nil, fmt.Errorf("%s: property file is missing", s.PropsPath())
 	}
 	tool := ToolFor(s.Tool)
-	if err := Ready(p, tool); err != nil {
-		return nil, nil, err
-	}
+	provenance := tool.Provenance(env.version)
 	tmp, err := os.MkdirTemp("", "machinery-formal-")
 	if err != nil {
 		return nil, nil, err
 	}
 	defer os.RemoveAll(tmp)
 	res := &Result{Version: 1, Spec: s.Spec, Tool: s.Tool, ToolVersion: tool.Label(),
-		InputSHA256: s.InputHash(skeleton, props), Runs: []RunResult{}, Mutations: []MutationResult{}}
+		Provenance: provenance, InputSHA256: s.InputHash(skeleton, props, provenance), Runs: []RunResult{}, Mutations: []MutationResult{}}
 	machineID := ""
 	if s.Tool == "tla" {
 		for _, m := range d.Machines {
@@ -138,9 +136,9 @@ func run(p *project.Project, d *design.Design, s *Spec, workers int, write bool)
 	}
 	var chk checker
 	if s.Tool == "alloy" {
-		chk = &alloyChecker{s: s, r: &alloyRunner{p.Cfg.Tools.Java, tool.Path(p.ToolsDir())}}
+		chk = &alloyChecker{s: s, r: &alloyRunner{env.java, tool.Path(env.dir)}}
 	} else {
-		chk = &tlaChecker{s: s, r: &tlcRunner{p.Cfg.Tools.Java, tool.Path(p.ToolsDir()), workers}}
+		chk = &tlaChecker{s: s, r: &tlcRunner{env.java, tool.Path(env.dir), workers}}
 	}
 	for i := range s.Runs {
 		run := &s.Runs[i]

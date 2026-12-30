@@ -1,26 +1,27 @@
 package formal
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"strings"
 
 	"github.com/RamXX/machinery/v2/internal/design"
-	"github.com/RamXX/machinery/v2/internal/project"
 )
 
 func init() { design.ValidateAlloyTrace = validateAlloyTrace }
 
 // Validate at inventory load, before any consumer can use the replay verdict.
 // This is a consistency check. Only --verify establishes solver reproduction.
-func validateAlloyTrace(p *project.Project, t design.TraceRef, data []byte) error {
+func validateAlloyTrace(d *design.Design, t design.TraceRef, data []byte) error {
+	p := d.P
 	if !specNameRe.MatchString(t.Spec) || !specNameRe.MatchString(t.Run) {
 		return fmt.Errorf("invalid spec or run")
 	}
 	s := loadOne(p, Dir(p)+"/"+t.Spec+Suffix)
 	r := s.RunByName(t.Run)
-	if t.Version != 2 {
+	if t.Version != 2 || t.Tool != "alloy" {
 		return fmt.Errorf("legacy or unknown Alloy trace version %d", t.Version)
 	}
 	if len(s.Problems) != 0 || s.Tool != "alloy" || r == nil || t.Path != s.TracePath(t.Run) || t.ID != "cx:"+t.Spec+":"+t.Run || t.Expect != expectOf(r) || !contains(r.Invariants, t.Violates) {
@@ -30,6 +31,10 @@ func validateAlloyTrace(p *project.Project, t design.TraceRef, data []byte) erro
 	props, e2 := p.Read(s.PropsPath())
 	if e1 != nil || e2 != nil {
 		return fmt.Errorf("missing Alloy input")
+	}
+	want, err := Skeleton(d, s)
+	if err != nil || !bytes.Equal(want, skeleton) {
+		return fmt.Errorf("stale Alloy skeleton; run machinery formal gen")
 	}
 	var trace struct {
 		Instance Witness `json:"instance"`
@@ -44,7 +49,7 @@ func validateAlloyTrace(p *project.Project, t design.TraceRef, data []byte) erro
 		return err
 	}
 	res, ok := LoadResult(p, s)
-	if !ok || res.Spec != s.Spec || res.Tool != s.Tool || res.ToolVersion != AlloyTool.Label() || res.InputSHA256 != s.InputHash(skeleton, props) {
+	if !ok || !res.current(s, skeleton, props) {
 		return fmt.Errorf("missing or stale Alloy result")
 	}
 	rr := res.run(t.Run)

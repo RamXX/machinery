@@ -14,6 +14,12 @@ exec machinery formal check
 exec git status --short
 ! stdout .
 
+# A stale skeleton cannot bind the old replay to new model declarations.
+exec sed -i.bak 's/name: state/name: phase/' design/model/records.modelith.yaml
+exec mrun 1 gen --check
+stdout 'stale Alloy skeleton'
+exec git restore design/model/records.modelith.yaml
+
 # Corrupt one fact in a real generated artifact at a time.
 exec node inspect.cjs missing
 exec mrun 1 check --stage formal

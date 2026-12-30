@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -27,16 +28,20 @@ const (
 
 // record is <git common dir>/machinery/checks/<key>/<full sha>.json.
 type record struct {
-	Version int    `json:"version"`
-	Commit  string `json:"commit"`
-	Project string `json:"project"`
-	Verdict string `json:"verdict"`
+	Tools   map[string]string `json:"tools"`
+	Version int               `json:"version"`
+	Commit  string            `json:"commit"`
+	Project string            `json:"project"`
+	Verdict string            `json:"verdict"`
 }
 
 // store is where the records of one project are: the project directory
 // relative to the top of the work tree ("." for the top) and the directory
 // named by its key.
-type store struct{ root, dir, project string }
+type store struct {
+	root, dir, project string
+	tools              map[string]string
+}
 
 func open(p *project.Project) (*store, error) {
 	common, err := gitx.CommonDir(p.Root)
@@ -53,7 +58,7 @@ func open(p *project.Project) (*store, error) {
 	}
 	sum := sha256.Sum256([]byte(proj))
 	key := hex.EncodeToString(sum[:])[:16]
-	return &store{root: p.Root, dir: filepath.Join(common, "machinery", "checks", key), project: proj}, nil
+	return &store{tools: toolInputs(p), root: p.Root, dir: filepath.Join(common, "machinery", "checks", key), project: proj}, nil
 }
 
 func (s *store) path(sha string) string { return filepath.Join(s.dir, sha+".json") }
@@ -67,7 +72,7 @@ func (s *store) read(sha string) *record {
 		return nil
 	}
 	var r record
-	if json.Unmarshal(data, &r) != nil || r.Commit != sha || r.Project != s.project ||
+	if json.Unmarshal(data, &r) != nil || r.Version != 2 || !maps.Equal(s.tools, r.Tools) || r.Commit != sha || r.Project != s.project ||
 		(r.Verdict != Passed && r.Verdict != Failed) {
 		return nil
 	}
@@ -159,7 +164,8 @@ func Record(p *project.Project, passed bool) string {
 	}
 	commit, _ := json.Marshal(head)
 	proj, _ := json.Marshal(s.project)
-	line := fmt.Sprintf("{\"version\": 1, \"commit\": %s, \"project\": %s, \"verdict\": %q}\n", commit, proj, verdict)
+	tools, _ := json.Marshal(s.tools)
+	line := fmt.Sprintf("{\"version\": 2, \"commit\": %s, \"project\": %s, \"verdict\": %q, \"tools\": %s}\n", commit, proj, verdict, tools)
 	if err := project.WriteFileAtomic(s.path(head), []byte(line)); err != nil {
 		return s.warning(s.path(head), err)
 	}

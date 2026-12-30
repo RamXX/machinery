@@ -228,9 +228,14 @@ func runFormalCheck(e *Env, args []string) int {
 	if *verify {
 		return report.PrintAll(e.Stdout, "formal check", []*report.Stage{formal.VerifyStage(p, d, specs, *workers)})
 	}
+	env, err := formal.Prepare(p, specs)
+	if err != nil {
+		st := report.New("formal").NotDemonstrated(err.Error())
+		return report.PrintAll(e.Stdout, "formal check", []*report.Stage{st})
+	}
 	var runErrs []string
 	for _, s := range specs {
-		if _, cerr := formal.Check(p, d, s, *workers); cerr != nil {
+		if _, cerr := env.Check(p, d, s, *workers); cerr != nil {
 			var te *formal.ToolError
 			if errors.As(cerr, &te) {
 				st := report.New("formal").NotDemonstrated(te.Reason)

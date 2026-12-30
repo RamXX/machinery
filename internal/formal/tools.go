@@ -7,12 +7,10 @@ import (
 	"io"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
 
-	"github.com/RamXX/machinery/v2/internal/project"
 	"github.com/RamXX/machinery/v2/internal/version"
 )
 
@@ -130,15 +128,3 @@ func (t Tool) Fetch(toolsDir string) error {
 type ToolError struct{ Reason string }
 
 func (e *ToolError) Error() string { return e.Reason }
-
-// Ready checks the Java runtime and the jar of one tool.
-func Ready(p *project.Project, t Tool) error {
-	if err := t.Verify(p.ToolsDir()); err != nil {
-		return &ToolError{err.Error()}
-	}
-	if out, err := exec.Command(p.Cfg.Tools.Java, "-version").CombinedOutput(); err != nil {
-		_ = out
-		return &ToolError{fmt.Sprintf("java runtime not found (%s)", p.Cfg.Tools.Java)}
-	}
-	return nil
-}
