@@ -15,7 +15,7 @@ exec mrun 0 -C sub check
 exec ls .git/machinery/checks
 stdout '^ddc6e2b224d0fd82\n$'
 exec find .git/machinery/checks -name '*.json' -exec cat '{}' ';'
-stdout '^\{"version": 1, "commit": "[0-9a-f]{40}", "project": "sub", "verdict": "passed"\}\n$'
+stdout '^\{"version": 2, "commit": "[0-9a-f]{40}", "project": "sub", "verdict": "passed", "tools": \{"go":"[^"]+"\}\}\n$'
 exec machinery status --no-backlog
 stdout '^check: none recorded in this clone at [0-9a-f]{7}; run machinery check$'
 # sub is not adopted: no check line
@@ -28,22 +28,22 @@ exec mrun 0 check --no-backlog &
 exec mrun 0 -C sub check &
 wait
 exec find .git/machinery/checks -name '*.json' -exec cat '{}' ';'
-stdout -count=1 '^\{"version": 1, "commit": "[0-9a-f]{40}", "project": "\.", "verdict": "passed"\}$'
-stdout -count=1 '^\{"version": 1, "commit": "[0-9a-f]{40}", "project": "sub", "verdict": "passed"\}$'
+stdout -count=1 '^\{"version": 2, "commit": "[0-9a-f]{40}", "project": "\.", "verdict": "passed", "tools": \{"go":"[^"]+","modelith":"[a-f0-9]{64}"\}\}$'
+stdout -count=1 '^\{"version": 2, "commit": "[0-9a-f]{40}", "project": "sub", "verdict": "passed", "tools": \{"go":"[^"]+"\}\}$'
 rm .git/machinery/checks
 exec mrun 0 check --no-backlog &
 exec mrun 0 -C sub check &
 wait
 exec find .git/machinery/checks -name '*.json' -exec cat '{}' ';'
-stdout -count=1 '^\{"version": 1, "commit": "[0-9a-f]{40}", "project": "\.", "verdict": "passed"\}$'
-stdout -count=1 '^\{"version": 1, "commit": "[0-9a-f]{40}", "project": "sub", "verdict": "passed"\}$'
+stdout -count=1 '^\{"version": 2, "commit": "[0-9a-f]{40}", "project": "\.", "verdict": "passed", "tools": \{"go":"[^"]+","modelith":"[a-f0-9]{64}"\}\}$'
+stdout -count=1 '^\{"version": 2, "commit": "[0-9a-f]{40}", "project": "sub", "verdict": "passed", "tools": \{"go":"[^"]+"\}\}$'
 rm .git/machinery/checks
 exec mrun 0 check --no-backlog &
 exec mrun 0 -C sub check &
 wait
 exec find .git/machinery/checks -name '*.json' -exec cat '{}' ';'
-stdout -count=1 '^\{"version": 1, "commit": "[0-9a-f]{40}", "project": "\.", "verdict": "passed"\}$'
-stdout -count=1 '^\{"version": 1, "commit": "[0-9a-f]{40}", "project": "sub", "verdict": "passed"\}$'
+stdout -count=1 '^\{"version": 2, "commit": "[0-9a-f]{40}", "project": "\.", "verdict": "passed", "tools": \{"go":"[^"]+","modelith":"[a-f0-9]{64}"\}\}$'
+stdout -count=1 '^\{"version": 2, "commit": "[0-9a-f]{40}", "project": "sub", "verdict": "passed", "tools": \{"go":"[^"]+"\}\}$'
 exec ls .git/machinery/checks
 stdout '^cdb4ee2aea69cc6a\nddc6e2b224d0fd82\n$'
 exec machinery status --no-backlog

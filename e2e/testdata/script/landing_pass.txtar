@@ -28,7 +28,7 @@ grep '"branches": {}' .git/machinery/landing.json
 exec git rev-parse HEAD
 cp stdout .machinery/head.txt
 exec find .git/machinery/checks -name '*.json' -exec cat '{}' ';'
-stdout -count=1 '^\{"version": 1, "commit": "[0-9a-f]{40}", "project": "\.", "verdict": "passed"\}$'
+stdout -count=1 '^\{"version": 2, "commit": "[0-9a-f]{40}", "project": "\.", "verdict": "passed", "tools": \{"go":"[^"]+","modelith":"[a-f0-9]{64}"\}\}$'
 cp stdout .machinery/record.txt
 exec grep -c -F -f .machinery/head.txt .machinery/record.txt
 stdout '^1$'

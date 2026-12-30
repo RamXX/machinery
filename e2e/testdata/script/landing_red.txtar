@@ -96,7 +96,7 @@ cp stdout .machinery/head.txt
 exec find .git/machinery/checks -name '*.json' -exec cat '{}' ';'
 cp stdout .machinery/records.txt
 exec grep -F -f .machinery/head.txt .machinery/records.txt
-stdout '^\{"version": 1, "commit": "[0-9a-f]{40}", "project": "\.", "verdict": "failed"\}$'
+stdout '^\{"version": 2, "commit": "[0-9a-f]{40}", "project": "\.", "verdict": "failed", "tools": \{"go":"[^"]+","modelith":"[a-f0-9]{64}"\}\}$'
 exec sh -c 'machinery status | head -n 1'
 stdout '^red: since [0-9a-f]{7} \(ratchet\): repair or revert first$'
 
