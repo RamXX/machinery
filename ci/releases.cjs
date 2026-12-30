@@ -159,6 +159,32 @@ function candidate(name,item,release) {
   return next
 }
 
+// Match chromePath in examples/crm/e2e/browser_test.go, including refusal
+// when an explicit path is missing. Read app metadata without starting a GUI.
+function browserVersion(run) {
+  const fs=require('node:fs')
+  const path=require('node:path')
+  const app='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+  const override=process.env.CRM_CHROME
+  const paths=override ? [fs.realpathSync(override)] :
+    mac && fs.existsSync(app) ? [app] : ['chromium','google-chrome']
+  for (const exe of paths) {
+    if (mac && exe.includes('.app/Contents/MacOS/')) {
+      const plist=path.resolve(path.dirname(exe),'..','Info.plist')
+      const property=key=>run('/usr/libexec/PlistBuddy','-c','Print '+key,plist).trim()
+      if (property('CFBundleExecutable')!==basename(exe) ||
+          !/^(Google Chrome|Chromium)( |$)/.test(basename(exe))) return 'unavailable'
+      return property('CFBundleShortVersionString')
+    }
+    try {
+      return run(exe,'--version').match(/^(?:Google Chrome|Chromium) (\d+(?:\.\d+)+)/)[1]
+    } catch (err) {
+      if (err.code!=='ENOENT') throw err
+    }
+  }
+  return 'unavailable'
+}
+
 function installed(name, item, dir) {
   try {
     const run = (exe,...args) => execFileSync(exe,args,{encoding:'utf8',stdio:['ignore','pipe','pipe']})
@@ -174,11 +200,9 @@ function installed(name, item, dir) {
       return meta.includes(['mod',item.module,'v'+item.version,item.sum].join('\t')) ? item.version : 'unverified'
     }
     if (item.kind === 'image') return 'external'
-    if (name==='chrome' && mac)
-      return run('/usr/libexec/PlistBuddy','-c','Print CFBundleShortVersionString','/Applications/Google Chrome.app/Contents/Info.plist').trim()
-    const cmd = name==='chrome'?'google-chrome':name
+    if (name==='chrome') return browserVersion(run)
     const arg = ['go','dagger','bd'].includes(name)?'version':'--version'
-    return run(cmd,arg).match(/\d+(?:\.\d+)+/)[0]
+    return run(name,arg).match(/\d+(?:\.\d+)+/)[0]
   } catch { return 'unavailable' }
 }
 module.exports={compare, stableRelease, newest, upstream, candidate, installed, fetchURL, platform}

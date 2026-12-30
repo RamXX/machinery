@@ -6651,7 +6651,10 @@ An installed superset may satisfy a narrower check when all requested pins match
 - `controls` installs the old Modelith fixture. `native` includes all five
   groups above core for full native integration testing.
 - `ci` covers scanner modules, Docker, Dagger and build images. `crm` includes
-  formal and XState tools, Docker, PostgreSQL and Chrome. `npm` covers manual npm use.
+  formal and XState tools, Docker, PostgreSQL and Chrome or Chromium. Match
+  the CRM runner's browser order. An explicit `CRM_CHROME` takes precedence,
+  then the standard macOS Chrome app, then `chromium` and `google-chrome` on
+  PATH. A broken explicit override is an error. `npm` covers manual npm use.
 
 Currency checks report stable releases across the entire inventory, including
 unselected entries marked optional. Only selected entries gate the requested

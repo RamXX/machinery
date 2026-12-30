@@ -12,6 +12,7 @@ env CGO_ENABLED=0
 env PATH=$WORK/bin
 env MACHINERY_TOOLS=$WORK/.bin/current
 env MACHINERY_PROFILES=core
+env CRM_CHROME=$WORK/missing-browser
 cp internal/version/toolchain.json prior
 exec make tools-offline
 exists .bin/current/modelith
@@ -42,6 +43,10 @@ stderr 'selected profile requires java'
 stderr 'artifact missing for xstate'
 ! exec make tools-offline PROFILES=bogus
 stderr 'unknown tool profile'
+# The CRM runner never falls back to a default browser for a broken override.
+env MACHINERY_PROFILES=crm
+! exec node ci/tools.cjs check --catalog local.json
+stdout 'chrome unavailable installed=unavailable'
 env MACHINERY_PROFILES=backlog
 ! exec node ci/tools.cjs check --catalog local.json
 stdout 'bd unavailable '
@@ -69,7 +74,7 @@ for (const tool of ['node','go','make','git','tar','sh','readlink','date','sed',
   const exe=execFileSync('sh',['-c','command -v '+tool],{encoding:'utf8'}).trim()
   fs.symlinkSync(exe,'bin/'+tool)
 }
-const releases={modelith:[{version:tools.modelith.version}],nd:[{version:'12.0.0'}],bd:[{version:'10.0.0'}]}
+const releases={chrome:[{version:'1.0.0'}],modelith:[{version:tools.modelith.version}],nd:[{version:'12.0.0'}],bd:[{version:'10.0.0'}]}
 lock.replay.platform=platform
 for(const name of ['go','node','make','git','tar']) {
   const version=installed(name,tools[name],'.')

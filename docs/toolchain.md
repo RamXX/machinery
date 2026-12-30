@@ -43,6 +43,11 @@ Updates query and change only the requested selection.
 | Manual npm workflow | `make tools-check PROFILES=npm` | npm currency |
 | Complete inventory | `make tools-check PROFILES=all` | Enforce all groups, including manual npm |
 
+The CRM browser follows the example runner. Set `CRM_CHROME` to an absolute
+Chrome or Chromium executable to override discovery. Otherwise it checks
+macOS Chrome, then `chromium` and `google-chrome` on PATH. Currency compares
+the browser version to Chrome stable on this platform.
+
 Host checks inspect versions. Image checks use registry metadata during
 discovery. No profile starts containers or globally installs tools.
 `make self` exercises real bd planning. Use `PROFILES=formal,xstate,backlog`
