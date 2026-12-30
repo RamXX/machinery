@@ -72,7 +72,7 @@ func (s *store) read(sha string) *record {
 		return nil
 	}
 	var r record
-	if json.Unmarshal(data, &r) != nil || r.Version != 2 || !maps.Equal(s.tools, r.Tools) || r.Commit != sha || r.Project != s.project ||
+	if json.Unmarshal(data, &r) != nil || r.Version != 2 || r.Commit != sha || r.Project != s.project ||
 		(r.Verdict != Passed && r.Verdict != Failed) {
 		return nil
 	}
@@ -219,6 +219,11 @@ func Nearest(p *project.Project, head string) (*Found, error) {
 	}
 	recs := s.records()
 	found := func(sha string) (*Found, error) {
+		// Keep the record for the changed-path explanation on a void edge.
+		// Only a record reached through exempt changes can supply a verdict.
+		if !maps.Equal(s.tools, recs[sha].Tools) {
+			return &Found{}, nil
+		}
 		f := &Found{Commit: sha, Verdict: recs[sha].Verdict}
 		if sha != head {
 			if f.Through, err = gitx.CountCommits(p.Root, sha, head); err != nil {

@@ -4876,8 +4876,10 @@ their verdict, `passed` when the stages exit 0 and `failed` otherwise, in
 Check records include the Go compiler and applicable tool identities. For configured
 models record the Modelith executable digest. When XState is enabled, record the
 Node executable and XState package digests. For formal models include the applicable
-pinned solver and reader identities. Discard records from a different selection or
-an earlier format. Reading status does not execute those programs. A toolchain.json
+pinned solver and reader identities. Ignore earlier formats. Never reuse a verdict
+from a different selection. If a changed path invalidates the check, report that
+path even if the change also affects which tools the project uses. Reading status
+does not execute those programs. A toolchain.json
 file is a build manifest. Changing a trace invalidates prior replay evidence even
 if an evidence exemption would otherwise cover the file.
 
