@@ -5,6 +5,13 @@ Notable changes to machinery, newest first. v1, the 0.x releases, keeps its hist
 
 ## [Unreleased]
 
+- Export static Alloy counterexamples as version 2 relational traces from the
+  matching solution XML. Regenerate and review older evidence before replay.
+  Formal results now identify the solver, reader and runtimes.
+- Select verified stable tool releases with `make tools`. Check currency with
+  `make tools-check` and reproduce a revision with `make tools-replay`.
+  The [toolchain guide](docs/toolchain.md) covers exact installs and host drift.
+
 - Route agents from the riskiest design question to a Modelith or XState design,
   a bounded TLA+ or Alloy experiment, an external check or a runtime observation.
   Add a runnable CRM walkthrough and tier its abuse cases and audit invariants.

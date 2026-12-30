@@ -16,6 +16,7 @@ This is machinery v2. v1, the 0.x releases, lives on branch `v1`.
 
 ```
 make tools     # resolve, stage and test current stable releases (Go, Node, Git, Java, tar)
+make tools-ci     # compile the locked CI commands locally before checking currency
 make tools-check  # online drift report, see docs/toolchain.md
 make tools-frozen # use this revision's exact selection instead
 make check     # gofmt, go vet, build, and machinery check on this repository

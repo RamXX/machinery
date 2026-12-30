@@ -41,9 +41,8 @@ prerelease records, and accepts only stable numeric names. It uses release asset
 for binaries, upstream GA and platform filters for runtimes, npm integrity for
 the dependency-free XState package, Go module sums for CI commands, and OCI
 manifest digests for images. Major release paths are derived for Go commands.
-The Modelith refusal control stays fixed. A version outside the supported range
-is reported as incompatible by update. When the latest major is outside the supported range, update also tests the newest
-compatible patch and still reports the major gap. Conflicting release records or
+The Modelith refusal control stays fixed. When the latest major is outside the supported range,
+update tests the newest compatible patch and reports the incompatible major. Conflicting release records or
 a republished digest fail verification. A missing upstream checksum cannot
 promote a new artifact. A changed checksum for an installed tool set or cached
 archive stops installation. Inspect the affected files and deliberately quarantine
@@ -55,7 +54,8 @@ conformance, formal tools, TLC and Alloy checks with mutations, and a real local
 nd vault in temporary directories. CI module selection checks compilation and
 embedded module identity. Run `make tools-ci` before checking release currency.
 It builds a versioned set under `.bin/ci-tools` using the Go module proxy.
-The check reports absent or different CI installs as unverified. Only the separate CI job runs the scanners. Successful
+The check reports absent or different CI installs as unverified. Only the
+separate CI job runs the scanners. Successful
 tools can advance when another candidate fails. Failures are reported and the
 failed entry retains its last lock. Artifacts are stored under `.bin/artifacts`.
 `.bin/current` switches by rename to a fingerprinted directory under `.bin/sets`.
@@ -120,6 +120,11 @@ review the `replay` entry before updating it. For an image, validate the exact
 platform and digest with the registry, change its lock entry and exercise the
 relevant isolated CI or CRM job. Discovery reports these gaps. It does not
 modify the host or authorize a container migration.
+
+The govulncheck observation used the official Go module proxy. Ongoing
+discovery uses the [upstream tags](https://github.com/golang/vuln/tags)
+to see future module majors, then checks the corresponding Go module sum.
+The npm version list is filtered for stable releases, including major versions.
 
 The host shell and utilities such as sed, awk, grep, file commands and date
 follow the operating system. Perl and curl appear in optional manual CRM
