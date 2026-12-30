@@ -70,7 +70,10 @@ const {tools}=lock
 const digest=tools.modelith.assets[platform].sha256
 const key=require('node:crypto').createHash('sha256').update(digest).digest('hex')
 fs.copyFileSync(process.env.REPO+'/.bin/artifacts/'+key,'.bin/artifacts/'+key)
-for (const tool of ['node','go','make','git','tar','sh','readlink','date','sed','grep','awk']) {
+const host=['node','go','make','git','tar','sh','readlink','date','sed','grep','awk']
+// GNU tar delegates -z to gzip. Keep that system helper on the isolated PATH.
+if (execFileSync('tar',['--version'],{encoding:'utf8'}).includes('GNU tar')) host.push('gzip')
+for (const tool of host) {
   const exe=execFileSync('sh',['-c','command -v '+tool],{encoding:'utf8'}).trim()
   fs.symlinkSync(exe,'bin/'+tool)
 }
