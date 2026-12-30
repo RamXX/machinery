@@ -119,13 +119,14 @@ function smoke(dir,file,lock,offline) {
   } finally { remove(tmp) }
 }
 
-async function stage(file,lock,offline) {
+async function stage(file,lock,offline,trial=false) {
   const id=setID(lock)
   const sets=path.join(root,'sets')
   mkdir(sets)
   const dir=path.join(sets,id)
   if (fs.existsSync(dir)) {
     verifySet(dir)
+    if (trial) smoke(dir,file,lock,offline)
     return dir
   }
   const tmp=fs.mkdtempSync(path.join(sets,'.staging-'))
@@ -140,7 +141,7 @@ async function stage(file,lock,offline) {
 
 function activate(dir,file,lock) {
   const before=fs.readFileSync(file,'utf8')
-  const after=JSON.stringify(lock,null,2)+'\n'
+  const after=JSON.stringify(lock)===JSON.stringify(JSON.parse(before)) ? before : JSON.stringify(lock,null,2)+'\n'
   const tmp=path.join(root,'.select-'+process.pid)
   const next=file+'.tmp'
   try {
@@ -164,6 +165,27 @@ function activate(dir,file,lock) {
   console.log('selected '+path.relative(process.cwd(),dir))
 }
 
+function ciPath(lock) {
+  const modules=Object.entries(lock.tools).filter(([,item])=>item.kind==='module')
+  return path.join(root,'ci-tools',platform.replace('/','-')+'-'+hash(JSON.stringify(modules)))
+}
+
+function installCI(lock) {
+  const dir=ciPath(lock)
+  if (fs.existsSync(dir)) {
+    verifySet(dir)
+    return
+  }
+  mkdir(path.dirname(dir))
+  const tmp=fs.mkdtempSync(path.join(path.dirname(dir),'.build-'))
+  try {
+    for (const [name,item] of Object.entries(lock.tools))
+      if (item.kind==='module') installModule(name,item,tmp)
+    fs.writeFileSync(dir+'.sha256',fingerprint(tmp))
+    fs.renameSync(tmp,dir)
+  } finally { remove(tmp) }
+}
+
 function installModule(name,item,dest) {
   const env={...process.env,GOBIN:dest,GOTOOLCHAIN:'local'}
   const mod=item.module+'@v'+item.version
@@ -174,4 +196,4 @@ function installModule(name,item,dest) {
   if (!meta.includes(['mod',item.module,'v'+item.version,item.sum].join('\t')))
     throw Error('unverified: '+name+' build metadata mismatch')
 }
-module.exports={managed, stage, activate, current, verifySet, setID, root, installModule}
+module.exports={ciPath,installCI,managed, stage, activate, current, verifySet, setID, root, installModule}

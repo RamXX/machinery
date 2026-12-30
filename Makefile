@@ -10,7 +10,7 @@ TOOLS := $(CURDIR)/.bin
 export MACHINERY_TOOLS := $(or $(realpath $(TOOLS)/current),$(TOOLS))
 export PATH := $(MACHINERY_TOOLS):$(PATH)
 
-.PHONY: help tools tools-check tools-update tools-frozen tools-offline tools-replay tools-release build check e2e e2e-one formal crm self compare verify ci assurance assurance-check clean
+.PHONY: help tools tools-check tools-update tools-frozen tools-offline tools-replay tools-ci tools-release build check e2e e2e-one formal crm self compare verify ci assurance assurance-check clean
 
 help: ## List the targets
 	@grep -E '^[a-zA-Z0-9_-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  %-10s %s\n", $$1, $$2}'
@@ -19,6 +19,9 @@ tools: tools-update ## Discover, verify and install the latest compatible projec
 
 tools-check: ## Check current upstream stable releases and report all drift
 	node ci/tools.cjs check
+
+tools-ci: ## Compile the exact CI helpers locally without running scans
+	node ci/tools.cjs ci-install
 
 tools-release: ## Require a live freshness check before release
 	node ci/tools.cjs release

@@ -98,7 +98,7 @@
     "govulncheck": {
       "kind": "module",
       "version": "1.11.0",
-      "source": "https://proxy.golang.org/golang.org/x/vuln/@v/list",
+      "source": "https://api.github.com/repos/golang/vuln/tags",
       "module": "golang.org/x/vuln",
       "cmd": "/cmd/govulncheck",
       "sum": "h1:iRXbH7VKDQgmgSut6EX60AYCaBK9i5DWWe7jpwj7QWw="
@@ -132,6 +132,7 @@
       "version": "1.0.0",
       "source": "https://api.github.com/repos/dagger/dagger/releases",
       "image": "registry.dagger.io/engine",
+      "manifest": "https://registry.dagger.io/v2/engine/manifests/v",
       "digest": "sha256:9d95178c4495e08fa68a55cab610ff35a855cca13a19c3a77f3628c2ceb96da9"
     },
     "go": {

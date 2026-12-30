@@ -9,7 +9,11 @@ exec sh -c 'printf ".bin/\n.home/\n" > .gitignore'
 gitinit
 env GOPROXY=off
 env GOTOOLCHAIN=local
+# Frozen installation must not rewrite the lock even if its formatting differs.
+exec sh -c 'printf "\n" >> internal/version/toolchain.json'
+cp internal/version/toolchain.json prior
 exec make tools-offline
+cmp prior internal/version/toolchain.json
 stdout 'frozen selection: offline/unknown'
 exec readlink .bin/current
 cp stdout active
@@ -23,12 +27,34 @@ exec node metadata.cjs
 ! exec node ci/tools.cjs check --catalog next.json
 stdout 'xstate outdated .*latest=10.0.0 '
 stdout 'modelith current '
+stdout 'govulncheck unverified: installation differs installed=unavailable'
+! exec node ci/tools.cjs check --catalog conflict.json
+stdout 'nd unverified: conflicting metadata'
+stdout 'alloy unverified: published artifact differs'
+! exec node ci/tools.cjs check --catalog reverse.json
+stdout 'nd unverified: conflicting metadata'
+! exec node ci/tools.cjs update --catalog empty.json
+stderr 'missing release metadata'
+! exec node ci/tools.cjs update --catalog platform.json
+stderr 'missing platform'
 ! exec node ci/tools.cjs update --catalog next.json
 stderr 'xstate 10.0.0 incompatible, retaining .*outside the supported range'
 stderr 'nd 9.0.0 incompatible, retaining .*missing platform'
 cmp locked internal/version/toolchain.json
 exec readlink .bin/current
 cmp stdout active
+
+# Start with the previous official lock and no installed set. The newer major
+# remains a gap while the real latest compatible tarball must pass the CLI.
+exec node previous.cjs
+rm .bin/current .bin/sets
+! exec node ci/tools.cjs update --catalog next.json
+stderr 'xstate 10.0.0 incompatible: outside the supported range, testing'
+stdout 'xstate .* compatible'
+exec node -e 'require("node:assert/strict").deepEqual(require("./internal/version/toolchain.json"), JSON.parse(require("node:fs").readFileSync("locked")))'
+exec readlink .bin/current
+cmp stdout active
+cp internal/version/toolchain.json locked
 
 # Repeating an already installed selection must leave the lock unchanged.
 exec node ci/tools.cjs update --catalog same.json
@@ -63,12 +89,31 @@ for(const [name,t] of Object.entries(tools)) releases[name]=[{version:t.version|
 function write(name,observed=new Date()) {
   fs.writeFileSync(name+'.json',JSON.stringify({platform,releases,observed}))
 }
+releases.xstate[0].dist={tarball:tools.xstate.url,integrity:tools.xstate.integrity}
 write('same')
 write('stale',new Date(0))
 releases.xstate.push({version:'9.99.99'},{version:'10.0.0'},{version:'12.0.0-rc.1'},
   {version:'11.0.0',prerelease:true},{version:'12.0.0',draft:true},{version:'13.0.0-nightly'})
 releases.nd.push({version:'9.0.0',assets:[]})
 write('next')
+releases.nd.push({version:'9.0.0',supported:false})
+releases.alloy[0].assets=[{name:require('node:path').basename(tools.alloy.url),digest:'sha256:'+'0'.repeat(64)}]
+write('conflict')
+releases.nd.reverse()
+write('reverse')
+fs.writeFileSync('empty.json',JSON.stringify({observed:new Date(),platform}))
+fs.writeFileSync('platform.json',JSON.stringify({observed:new Date(),platform:'unknown',releases}))
+
+-- previous.cjs --
+const fs=require('node:fs')
+const file='internal/version/toolchain.json'
+const lock=JSON.parse(fs.readFileSync(file))
+Object.assign(lock.tools.xstate,{
+  version:'5.33.4',
+  url:'https://registry.npmjs.org/xstate/-/xstate-5.33.4.tgz',
+  integrity:'sha512-eGNMu3BNqU0Z85P+ouYG5OCZqIABU+QsW6vUieFt9p9gOGs3C+BL10Exg7XdRPSXPQKlP6XoYpYf93r9VmW8mQ=='
+})
+fs.writeFileSync(file,JSON.stringify(lock))
 
 -- corrupt.cjs --
 const fs=require('node:fs')

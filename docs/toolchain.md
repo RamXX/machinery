@@ -4,11 +4,13 @@ From a full checkout use Node with built-in fetch and recursive directory APIs,
 the Go version in `go.mod`, Git, Java, Make and tar. Modelith and nd release
 archives cover macOS and Linux on amd64 and arm64. Jars and XState are portable.
 The [lock](../internal/version/toolchain.json) selects individual files,
-checksums and platform variants. The [contract](formats.md#168-tools) describes
+checksums and platform variants. For Node use 22.14 or later with stable recursive directory APIs.
+The [contract](formats.md#168-tools) describes
 which changes need new evidence.
 
 ```sh
 make tools                    # online setup, also the explicit update workflow
+make tools-ci                 # compile local CI helpers without running scans
 make tools-check              # live report, exits nonzero on unresolved drift
 make tools-update             # try each managed upgrade against the real CLI
 make build
@@ -40,7 +42,9 @@ for binaries, upstream GA and platform filters for runtimes, npm integrity for
 the dependency-free XState package, Go module sums for CI commands, and OCI
 manifest digests for images. Major release paths are derived for Go commands.
 The Modelith refusal control stays fixed. A version outside the supported range
-is reported as incompatible by update. A missing upstream checksum cannot
+is reported as incompatible by update. When the latest major is outside the supported range, update also tests the newest
+compatible patch and still reports the major gap. Conflicting release records or
+a republished digest fail verification. A missing upstream checksum cannot
 promote a new artifact. A changed checksum for an installed tool set or cached
 archive stops installation. Inspect the affected files and deliberately quarantine
 the damaged copy before reinstalling.
@@ -49,7 +53,9 @@ The installer stages each change with the previously passing selections. It buil
 the CLI with the candidate lock and exercises generation, model lint, XState
 conformance, formal tools, TLC and Alloy checks with mutations, and a real local
 nd vault in temporary directories. CI module selection checks compilation and
-embedded module identity. Only the separate CI job runs the scanners. Successful
+embedded module identity. Run `make tools-ci` before checking release currency.
+It builds a versioned set under `.bin/ci-tools` using the Go module proxy.
+The check reports absent or different CI installs as unverified. Only the separate CI job runs the scanners. Successful
 tools can advance when another candidate fails. Failures are reported and the
 failed entry retains its last lock. Artifacts are stored under `.bin/artifacts`.
 `.bin/current` switches by rename to a fingerprinted directory under `.bin/sets`.
@@ -103,7 +109,7 @@ establish freshness.
 | [govulncheck](https://proxy.golang.org/golang.org/x/vuln/@v/list) | 1.10.0 | 1.11.0 | CI lock updated after compilation. No scan in this comparison. |
 | [Gitleaks](https://github.com/gitleaks/gitleaks/releases) | 8.30.1 | 8.30.1 | CI lock retained. No scan. |
 | [Docker CLI](https://github.com/docker/cli/tags) | 29.10.2 | 29.10.2 | Host, version only. |
-| [Dagger](https://github.com/dagger/dagger/releases) | 1.0.0 | 1.0.0 | CLI version only. Engine digest retained, release metadata alone cannot confirm it. |
+| [Dagger](https://github.com/dagger/dagger/releases) | 1.0.0 | 1.0.0 | CLI version only. The [engine manifest](https://registry.dagger.io/v2/engine/manifests/v1.0.0) confirmed the pinned OCI index digest. No engine was started. |
 | [Go image](https://hub.docker.com/_/golang/tags) | 1.27.5 | 1.27.5 | Registry digest agrees with Linux build pin. |
 | [Postgres image](https://hub.docker.com/_/postgres/tags) | 17.12-alpine | 19.0-alpine | Retained 17.12 pending a separate CRM validation. Review data directory, tmpfs mount and stack labels before a major upgrade. |
 | [Chrome stable](https://versionhistory.googleapis.com/v1/chrome/platforms/mac_arm64/channels/stable/versions?pageSize=1) | 159.0.8154.113 | 160.0.8195.45 | Host browser for CRM. The browser job was outside the local comparison. |

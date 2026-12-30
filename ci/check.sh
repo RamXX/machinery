@@ -12,11 +12,10 @@ clean() {
 clean
 make check
 (cd examples/crm && go vet ./...)
-export GOBIN="$PWD/.bin"
-node ci/tools.cjs ci-install
-.bin/govulncheck -version
-.bin/govulncheck ./...
-(cd examples/crm && ../../.bin/govulncheck ./...)
-.bin/gitleaks git --redact --no-banner --log-opts=HEAD .
+helpers=$(node ci/tools.cjs ci-install)
+"$helpers/govulncheck" -version
+"$helpers/govulncheck" ./...
+(cd examples/crm && "$helpers/govulncheck" ./...)
+"$helpers/gitleaks" git --redact --no-banner --log-opts=HEAD .
 sh ci/linux.sh
 clean

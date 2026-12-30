@@ -1,5 +1,6 @@
 // Upstream release formats. Discovery has no access to the active installation.
 const {execFileSync} = require('node:child_process')
+const {isDeepStrictEqual}=require('node:util')
 const {basename} = require('node:path')
 const arch = process.arch === 'x64' ? 'amd64' : process.arch
 const platform = process.platform + '/' + arch
@@ -13,35 +14,56 @@ function compare(a, b) {
   }
   return 0
 }
+function stableRelease(x) {
+  return !x.draft && !x.prerelease && typeof x.version==='string' &&
+    numeric.test(x.version) && x.version.split('.').every(n=>Number.isSafeInteger(Number(n)))
+}
 function newest(list) {
-  const [first] = list.filter(x => numeric.test(x.version)).sort((a,b) => compare(b.version,a.version))
+  const stable=list.filter(stableRelease)
+  const [first]=stable.sort((a,b)=>compare(b.version,a.version))
   if (!first) throw Error('unavailable: no stable release')
+  if (stable.some(x=>!compare(first.version,x.version) && !isDeepStrictEqual(first,x)))
+    throw Error('unverified: conflicting metadata for '+first.version)
   return first
 }
-async function fetchURL(url) {
+async function fetchURL(url,options={}) {
   if (!url.startsWith('https://')) throw Error('unverified: require HTTPS')
-  const response = await fetch(url, {signal:AbortSignal.timeout(60000), cache:'no-store'})
+  const response = await fetch(url, {...options,signal:AbortSignal.timeout(60000), cache:'no-store'})
   if (!response.ok) throw Error('unavailable: HTTP ' + response.status + ' from ' + url)
   if (!response.url.startsWith('https://')) throw Error('unverified: insecure redirect')
   return response
 }
 async function json(url) { return (await fetchURL(url)).json() }
 const trim = v => v.replace(/^(?:go|v)/,'')
+// Share the exact release observation across the engine and CLI. Cache only
+// within this invocation, including a rejected promise if discovery failed.
+const github = new Map()
+async function githubPages(url) {
+  const pages = []
+  let next=url+'?per_page=100'
+  while (next) {
+    const response=await fetchURL(next)
+    pages.push(...await response.json())
+    next=url.endsWith('/tags') ? undefined : response.headers.get('link')?.match(/<([^>]+)>; rel="next"/)?.[1]
+  }
+  return pages
+}
 async function upstream(name, item) {
   let url = item.source
   if (url.includes('api.github.com')) {
     // The latest endpoint alone can point at an older maintenance branch.
-    const pages = []
-    // Release lists are publication ordered. Follow all release pages, including
-    // pages hidden behind pre-releases and SDK tags. Git and Docker use tags.
-    let next=url+'?per_page=100'
-    while (next) {
-      const response=await fetchURL(next)
-      pages.push(...await response.json())
-      next=url.endsWith('/tags') ? undefined : response.headers.get('link')?.match(/<([^>]+)>; rel="next"/)?.[1]
-    }
+    if (!github.has(url)) github.set(url,githubPages(url))
+    const pages=await github.get(url)
     const stable = pages.filter(x => !x.draft && !x.prerelease)
-    return stable.map(x => ({version:trim(x.tag_name || x.name), assets:x.assets}))
+    const releases=stable.map(x => ({version:trim(x.tag_name || x.name),assets:x.assets}))
+    if (name==='engine') {
+      const release=newest(releases)
+      const response=await fetchURL(item.manifest+release.version,{
+        method:'HEAD',headers:{Accept:'application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json'}
+      })
+      release.digest=response.headers.get('docker-content-digest')
+    }
+    return releases
   }
   if (name === 'xstate' || name === 'npm') {
     const {versions} = await json(url)
@@ -80,7 +102,12 @@ async function upstream(name, item) {
     return (await (await fetchURL(url)).text()).trim().split(/\s+/).map(v => ({version:trim(v)}))
   }
   if (item.kind === 'image') {
-    const {results} = await json(url)
+    const results=[]
+    while (url) {
+      const page=await json(url)
+      results.push(...page.results)
+      url=page.next
+    }
     return results.filter(r => r.name.endsWith(item.variant))
       .map(r => ({version:r.name.slice(0,r.name.length-item.variant.length),digest:r.digest,
         supported:r.images.some(i => i.os==='linux' && i.architecture===arch)}))
@@ -142,7 +169,10 @@ function installed(name, item, dir) {
     }
     if (item.kind === 'binary') return run(dir+'/'+name,'--version').match(/\d+(?:\.\d+)+/)[0]
     if (item.kind === 'npm') return require(dir+'/xstate/node_modules/xstate/package.json').version
-    if (item.kind === 'module') return run('go','version','-m',dir+'/'+name).match(/\bmod\s+\S+\s+v([0-9.]+)/)[1]
+    if (item.kind === 'module') {
+      const meta=run('go','version','-m',dir+'/'+name)
+      return meta.includes(['mod',item.module,'v'+item.version,item.sum].join('\t')) ? item.version : 'unverified'
+    }
     if (item.kind === 'image') return 'external'
     if (name==='chrome' && mac)
       return run('/usr/libexec/PlistBuddy','-c','Print CFBundleShortVersionString','/Applications/Google Chrome.app/Contents/Info.plist').trim()
@@ -151,4 +181,4 @@ function installed(name, item, dir) {
     return run(cmd,arg).match(/\d+(?:\.\d+)+/)[0]
   } catch { return 'unavailable' }
 }
-module.exports={compare, newest, upstream, candidate, installed, fetchURL, platform}
+module.exports={compare, stableRelease, newest, upstream, candidate, installed, fetchURL, platform}
