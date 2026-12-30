@@ -29,7 +29,7 @@ make clean     # remove build output, the installed tools and run receipts
 
 The scripts that exercise the backlog bridge need the `bd` command on PATH. Each creates a
 throwaway database in its own work directory. The nd migration scripts also use the pinned
-`nd` in `.bin/` to create their source vaults.
+`nd` in `.bin/current/` to create their source vaults.
 
 ## A change, start to finish
 

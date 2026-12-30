@@ -173,6 +173,23 @@
     "chrome": {
       "kind": "host",
       "source": "https://versionhistory.googleapis.com/v1/chrome/platforms/{platform}/channels/stable/versions?pageSize=1"
+    },
+    "tar": {
+      "kind": "host",
+      "source": "https://www.libarchive.org/downloads/",
+      "gnu": "https://ftp.gnu.org/gnu/tar/"
+    }
+  },
+  "replay": {
+    "platform": "darwin/arm64",
+    "host": {
+      "go": "1.27.5",
+      "node": "26.15.1",
+      "java": "21.0.13.1",
+      "make": "3.81",
+      "git": "2.98.0",
+      "bd": "1.4.2",
+      "tar": "3.5.3"
     }
   }
 }

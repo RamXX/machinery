@@ -32,8 +32,8 @@ or choose another `PG_CONTAINER` and `PG_PORT`.
 | `make down` | Stops Postgres and removes the container and its data. |
 
 `MACHINERY_TOOLS` names the directory of the pinned tools (modelith, xstate, the formal jars); it
-defaults to the repository's `.bin`, where `machinery` itself is expected too (`make build` at the
-root). `DEMO.md` walks through all of it, one command at a time.
+defaults to the selected directory under `.bin/current`. Build `.bin/machinery` with
+`make build` at the root. `DEMO.md` walks through all of it, one command at a time.
 
 ## Ports and configuration
 

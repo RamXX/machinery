@@ -205,10 +205,11 @@ To install the tagged release instead, run these commands.
 
 ```
 go install github.com/RamXX/machinery/v2/cmd/machinery@v2.5.1
-go install github.com/stacklok/modelith/cmd/modelith@v0.6.0   # the model linter it runs
+go install github.com/stacklok/modelith/cmd/modelith@v0.6.0   # minimum for that tag
 ```
 
-Optional, by feature: Node and `xstate` 5.33.4 (stage `xstate`), Java 21 and the pinned TLA+
+Optional for the tagged release are Node and `xstate` 5.33.4 or newer below 6
+(stage `xstate`), Java 21 and the pinned TLA+
 and Alloy jars (`machinery formal tools` fetches them by checksum), and `bd` (the backlog
 bridge).
 

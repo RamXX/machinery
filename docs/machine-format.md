@@ -2,7 +2,7 @@
 
 A machine is one JSON file, `<Name>.machine.json`, in the machines directory
 (`design.machines` in `machinery.yaml`). It uses the JSON-serializable subset of XState v5, with
-semantics pinned to XState 5.33.4. Guards, actions and actors are named by string and implemented in
+semantics checked against XState v5 (minimum 5.33.4). Guards, actions and actors are named by string and implemented in
 code; the file describes structure only. A file in this subset can be pasted into the Stately
 visualizer after its `_`-prefixed keys are removed.
 

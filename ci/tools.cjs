@@ -16,6 +16,7 @@ function catalog() {
   if (!Number.isFinite(age)||age<0||age>86400000) throw Error('offline/unknown: stale release metadata')
   if (data.platform!==platform) throw Error('unavailable: missing platform '+platform)
   console.log('local catalog, no online freshness claim')
+  if (!data.releases || typeof data.releases!=='object') throw Error('unavailable: missing release metadata')
   return data.releases
 }
 async function discover(repo) {
@@ -67,14 +68,22 @@ async function execute() {
     if (rows.some(r=>!['current','control'].includes(r.status))) process.exitCode=1
     return
   }
-  if (!['update','frozen','offline'].includes(mode)) throw Error('use update, check, frozen or offline')
+  if (mode==='replay') {
+    const expected=lock.replay
+    if (platform!==expected.platform) throw Error('replay requires '+expected.platform)
+    for (const [name,version] of Object.entries(expected.host)) {
+      const actual=installed(name,lock.tools[name],root)
+      if (actual!==version) throw Error('replay requires '+name+' '+version+', found '+actual)
+    }
+  }
+  if (!['update','frozen','offline','replay'].includes(mode)) throw Error('use update, check, frozen or offline')
   fs.mkdirSync(root,{recursive:true})
   const mutex=path.join(root,'.tools-lock')
   fs.mkdirSync(mutex)
   try {
     if (fs.existsSync(current)) verifySet(fs.realpathSync(current))
     const next=structuredClone(lock)
-    const offline=!!repo||mode==='offline'
+    const offline=!!repo||mode==='offline'||mode==='replay'
     if (mode==='update') {
       const rows=await discover(repo)
       for (const {name,item,release,status} of rows) {

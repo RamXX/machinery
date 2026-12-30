@@ -6,24 +6,23 @@ Docker; nothing is mocked.
 
 ## 0. Prerequisites, and the database
 
-You need Docker, Go, Java 21 (for the formal models), Node with npm (for the pinned XState),
+You need Docker, Go, Java 21 (for the formal models), Node (for XState),
 Google Chrome or Chromium (for the browser tests; `CRM_CHROME` names the binary when it is not
-at its usual place), `bd` (for the planner's demo), git and perl. From the repository root:
+at its usual place), `bd` (for the planner's demo), git, tar, curl and perl. From the repository root:
 
 ```
-$ make build
-go build -o .../.bin/machinery ./cmd/machinery
-$ make tools
+$ make tools-frozen && make build
 ...
-jars/tla2tools.jar: ok (v1.7.4)
-jars/alloy.jar: ok (v6.2.0)
+$ export MACHINERY_TOOLS="$(cd .bin/current && pwd -P)"
+$ export PATH="$MACHINERY_TOOLS:$PWD/.bin:$PATH"
+$ machinery formal tools --check
+jars/tla2tools.jar: ok (v<locked version>)
+jars/alloy.jar: ok (v<locked version>)
 ```
 
-Then, in `examples/crm` (the pinned tools are found in `../../.bin`; set `MACHINERY_TOOLS` if
-yours live elsewhere):
+Then change to `examples/crm` and run the following commands.
 
 ```
-$ export PATH="$(cd ../.. && pwd)/.bin:$PATH"
 $ make
   help     List the targets
   up       Start Postgres (empty, on 127.0.0.1:15432) and wait until it is healthy

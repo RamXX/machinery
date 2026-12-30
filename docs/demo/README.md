@@ -8,7 +8,7 @@ that hold it. Run one script with `make e2e-one S=<name>`; the scripts are in
 |---|---|---|
 | A project file, four stage outcomes, exit codes | `machinery config`, `machinery checks` | `config_load`, `checks_list`, `skeleton_*` |
 | The design spine: lint, cross-references, generation | `machinery lint`, `machinery gen` | `model_*`, `machines_*`, `xref_*`, `risk_*`, `failure_modes_*`, `gen_*` |
-| Tables mean what XState 5.33.4 executes | `machinery lint --stage xstate` | `xstate_*` |
+| Tables match the selected XState v5 runtime | `machinery lint --stage xstate` | `xstate_*` |
 | Static gates: trace, layers, end-to-end tests only, scope, ratchet | `machinery check --base <ref>` | `trace_*`, `arch_*`, `tests_*`, `scope_static`, `ratchet_*` |
 | The proof loop: receipts bound to a commit, the owed ratchet | `machinery run`, `verify`, `owed sync`, `proof`, `status` | `run_*`, `verify_*`, `owed_*`, `proof_*`, `status_shop`, `receipt_helper` |
 | Test quality by mutation probing | `machinery probe -- <command>` | `probe_*` |

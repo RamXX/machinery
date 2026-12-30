@@ -7,7 +7,7 @@ then the code, then the tests.
 Status: released as 2.0.0. Later changes are listed in `CHANGELOG.md`. v1 lives on branch `v1`
 and is unaffected.
 
-Pinned upstream semantics: Modelith 0.6.0 (model format `v1`) and XState 5.33.4 (the v5
+Minimum supported releases are Modelith 0.6.0 (model format `v1`) and XState 5.33.4 (the v5
 JSON-serializable subset in `docs/machine-format.md`). The formal tools, tla2tools and
 Alloy, are fetched by checksum (section 16.8).
 
@@ -6645,7 +6645,8 @@ Minimum versions and the deliberate old Modelith control are separate from relea
   in that invocation, never a cached result.
 - `make tools-frozen` installs exactly the checked-out selection, without discovery.
   `make tools-offline` uses only verified local artifacts. Normal checks do no discovery.
-  After changing a solver, regenerate and independently review its results before landing.
+  `make tools-replay` additionally requires the recorded native test platform and host tool
+  versions, then performs an offline install. After changing a solver, regenerate and independently review its results before landing.
   Never reuse a prior approved result as proof of a different solver.
 
 See `docs/toolchain.md` for platform support, the external prerequisites, controls and

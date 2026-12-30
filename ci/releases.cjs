@@ -66,6 +66,12 @@ async function upstream(name, item) {
     const prefix = (mac ? 'osx' : 'linux') + '-' + process.arch
     return (await json(url)).map(r => ({version:trim(r.version), supported:r.files.some(f => f===prefix || f.startsWith(prefix+'-'))}))
   }
+  if (name === 'tar') {
+    const gnu=execFileSync('tar',['--version'],{encoding:'utf8'}).includes('GNU tar')
+    const html=await (await fetchURL(gnu?item.gnu:url)).text()
+    const pattern=gnu ? /href="tar-([0-9.]+)\.tar\.gz"/g : /href="\.\/libarchive-([0-9.]+)\.tar\.gz"/g
+    return [...html.matchAll(pattern)].map(m=>({version:m[1]}))
+  }
   if (name === 'make') {
     const html = await (await fetchURL(url)).text()
     return [...html.matchAll(/href="make-([0-9.]+)\.tar\.gz"/g)].map(m => ({version:m[1]}))
