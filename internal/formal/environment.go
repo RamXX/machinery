@@ -20,7 +20,7 @@ type Provenance struct {
 // Reader versions change when result interpretation changes, independently
 // for each solver. The pure stage needs no installed Java runtime.
 func (t Tool) Provenance(java string) Provenance {
-	reader := "tlc-text-v1"
+	reader := "tlc-text-v2"
 	if t.Name == "alloy" {
 		reader = "alloy-xml-v2"
 	}

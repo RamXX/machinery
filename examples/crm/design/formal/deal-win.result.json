@@ -2,14 +2,14 @@
   "version": 1,
   "spec": "deal-win",
   "tool": "tla",
-  "tool_version": "tla2tools v1.7.4",
+  "tool_version": "tla2tools v1.8.0",
   "provenance": {
-    "jar_sha256": "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88",
-    "reader": "tlc-text-v1",
+    "jar_sha256": "660e7b331afbf57249801377f8352d12d953c838bf94e1dedd6b4c42bc6766c8",
+    "reader": "tlc-text-v2",
     "go": "go1.27.5",
     "java": "Homebrew 21.0.13.1"
   },
-  "input_sha256": "c719db1dc3716e60bed8c8824ec7a324626ba3ea9354e20390318678c2984299",
+  "input_sha256": "5e932873864aa62d015ea548d02221c3322b1e201153fe3e703a7e93748f2b85",
   "runs": [
     {
       "name": "strict",

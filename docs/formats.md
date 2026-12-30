@@ -8,8 +8,8 @@ Status: released as 2.0.0. Later changes are listed in `CHANGELOG.md`. v1 lives 
 and is unaffected.
 
 Pinned upstream semantics: Modelith 0.6.0 (model format `v1`) and XState 5.33.4 (the v5
-JSON-serializable subset in `docs/machine-format.md`). Formal tools: tla2tools v1.7.4 and
-Alloy v6.2.0, both fetched by checksum (section 16.8).
+JSON-serializable subset in `docs/machine-format.md`). The formal tools, tla2tools and
+Alloy, are fetched by checksum (section 16.8).
 
 ## 1. What the tool does
 
@@ -667,7 +667,7 @@ The last line is the stage's outcome, exactly one of four:
 - When a stage has findings and a reason for not demonstrated, the outcome is `failed`.
 - The version rules (Modelith 0.6.0 or newer, XState 5.33.4 or newer and below 6) are floors,
   so that a patch release upstream does not break a project. This repository pins the exact
-  versions in its Makefile.
+  versions in `internal/version/toolchain.json`.
 - A stage that applies and found nothing to check is `not demonstrated: nothing to check`. A pass
   needs positive evidence; absence is never a pass.
 
@@ -1338,7 +1338,7 @@ For each configured model file:
 - Run `<modelith> --version`. The output is `modelith version X.Y.Z` (an optional leading `v` on
   the number is accepted). Older than 0.6.0, or not runnable, makes the stage
   `not demonstrated: modelith 0.6.0 or newer not found (go install
-  github.com/stacklok/modelith/cmd/modelith@v0.6.0)`.
+  github.com/stacklok/modelith/cmd/modelith@v<selected-version>)`.
 - Run `<modelith> lint --format json <file>`. Each Modelith error becomes an ERROR, each warning a
   warn, both prefixed with the model path.
 - With `design.rendering: tool` (section 5.1), compare the committed `<name>.modelith.md` with a
@@ -6616,12 +6616,9 @@ updated from the code, never from the result of a check.
 
 ### 16.8 Tools
 
-The pinned tools:
-
-| Tool | Version | File in the tools directory | sha256 |
-|---|---|---|---|
-| tla2tools | v1.7.4 | `jars/tla2tools.jar` | `936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88` |
-| Alloy | v6.2.0 | `jars/alloy.jar` | `6b8c1cb5bc93bedfc7c61435c4e1ab6e688a242dc702a394628d9a9801edb78d` |
+The `tla2tools` and `alloy` entries in [the toolchain lock](../internal/version/toolchain.json)
+supply the versions, asset URLs and SHA-256 values for `jars/tla2tools.jar` and `jars/alloy.jar`.
+The CLI prefixes the selected versions with `v` in results and tool reports.
 
 `machinery formal tools` downloads what is missing from the projects' release pages into the
 tools directory (section 2) and verifies the checksum; `--check` only verifies. A file with
@@ -6631,6 +6628,28 @@ the two files under the names `tla2tools.jar` and `alloy.jar`, for offline use; 
 still apply. `machinery formal check` needs
 the jar of each tool it runs and a Java runtime (`tools.java`); when one is missing the command is
 `not demonstrated` with the reason and exits 1. It never passes on absence.
+
+#### Tool selection in this checkout
+
+`internal/version/toolchain.json` is the release lock. It records selection, platform,
+official source and checksum (Go module h1, npm integrity or SHA-256) or OCI digest.
+Go embeds the formal entries. The local installer, CI and CRM read this same file.
+Minimum versions and the deliberate old Modelith control are separate from release selection.
+
+- `make tools` and `make tools-update` discover official stable releases, including new
+  majors. They stage digest-verified project tools in a versioned directory, exercise the
+  real CLI against fixtures and switch only a passing set. Unsupported drift is reported.
+- `make tools-check` queries upstream afresh and reports installed, selected, latest,
+  platform and source. Outdated, unavailable, incompatible, unverified and offline/unknown
+  entries block release. Schedule this command daily. `make assurance` requires a new check
+  in that invocation, never a cached result.
+- `make tools-frozen` installs exactly the checked-out selection, without discovery.
+  `make tools-offline` uses only verified local artifacts. Normal checks do no discovery.
+  After changing a solver, regenerate and independently review its results before landing.
+  Never reuse a prior approved result as proof of a different solver.
+
+See `docs/toolchain.md` for platform support, the external prerequisites, controls and
+the policy for compatibility failures.
 
 ### 16.9 Results and stage `formal`
 
@@ -6646,8 +6665,8 @@ predicate, then every mutation, writes trace files (section 16.10), writes
   "version": 1,
   "spec": "order-payment",
   "tool": "tla",
-  "tool_version": "tla2tools v1.7.4",
-  "provenance": {"jar_sha256": "<sha256>", "reader": "tlc-text-v1", "go": "<compiler>", "java": "<runtime>"},
+  "tool_version": "tla2tools v<selected-version>",
+  "provenance": {"jar_sha256": "<sha256>", "reader": "tlc-text-v2", "go": "<compiler>", "java": "<runtime>"},
   "input_sha256": "<sha256>",
   "runs": [
     {"name": "strict", "outcome": "passed", "violated": "", "reach": {"SomeCancelled": true, "SomePaid": true}},
@@ -6679,7 +6698,7 @@ Only tools actually used in the formal run affect its binding. The file has no t
 
 **Runs that did not complete.** A tool run completes when the tool ends on its own with a
 verdict: TLC exits 0 after `Model checking completed. No error has been found.`, or exits with a
-violation status (10 to 14) after naming the violation; Alloy exits 0 and writes a receipt that
+violation status (10 to 14) after naming the violation (including TLC 1.8 named temporal property violations); Alloy exits 0 and writes a receipt that
 holds every command machinery gave it. Anything else did not complete: the run reached
 `timeout_seconds`, the tool could not start, crashed or was killed, reported an error (a spec it
 cannot parse included), or left output that cannot be read. Such a run gives no verdict. When a

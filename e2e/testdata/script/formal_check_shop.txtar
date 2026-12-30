@@ -16,8 +16,8 @@ stdout 'warn   finding: order-payment run race: ChargedOnce violated \(assumptio
 stdout 'warn   order-payment: assumption A2 unproven: The payment provider answers'
 
 # results are bound to the spec bytes and carry no timestamps
-grep '"tool_version": "tla2tools v1.7.4"' design/formal/order-payment.result.json
-grep '"tool_version": "alloy v6.2.0"' design/formal/order-ownership.result.json
+grep '"tool_version": "tla2tools '$TLA_RELEASE'"' design/formal/order-payment.result.json
+grep '"tool_version": "alloy '$ALLOY_RELEASE'"' design/formal/order-ownership.result.json
 grep '"SomeShipped": true' design/formal/order-payment.result.json
 grep '"TwoBusyCustomers": true' design/formal/order-ownership.result.json
 grep -count=4 '"outcome": "detected"' design/formal/order-payment.result.json
@@ -41,7 +41,7 @@ env MACHINERY_TOOLS=$WORK/no-tools
 exec machinery check --stage formal
 stdout '^passed$'
 stdout 'machinery check: 1 passed, 0 failed, 0 not demonstrated, 0 not applicable'
-env MACHINERY_TOOLS=$REPO/.bin
+env MACHINERY_TOOLS=$LOCKED_TOOLS
 
 # a second run changes nothing: the files are deterministic
 gitcommit 'formal models'

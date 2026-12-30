@@ -3,9 +3,9 @@ SHELL := /bin/sh
 
 # machinery and the pinned tools. The caller may set MACHINERY_TOOLS.
 ROOT := $(abspath ../..)
-MACHINERY_TOOLS ?= $(ROOT)/.bin
+MACHINERY_TOOLS ?= $(or $(realpath $(ROOT)/.bin/current),$(ROOT)/.bin)
 export MACHINERY_TOOLS
-export PATH := $(ROOT)/.bin:$(MACHINERY_TOOLS):$(PATH)
+export PATH := $(MACHINERY_TOOLS):$(ROOT)/.bin:$(PATH)
 MACHINERY ?= $(ROOT)/.bin/machinery
 
 # The one Postgres container of this project, published on 127.0.0.1 only.
@@ -13,7 +13,7 @@ PG_CONTAINER := machinery-crm-pg
 # The outage test must pause the same container this Makefile manages.
 override CRM_PG_CONTAINER := $(PG_CONTAINER)
 export CRM_PG_CONTAINER
-PG_IMAGE := postgres:17-alpine
+PG_IMAGE = $(shell cd $(ROOT) && node ci/tools.cjs image postgres)
 PG_PORT := 15432
 PG_ADMIN := crm_admin
 export CRM_ADDR ?= 127.0.0.1:18080

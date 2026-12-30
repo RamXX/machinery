@@ -189,9 +189,16 @@ Go test suite you already have produce evidence without rewriting its tests.
 
 ## Install
 
-For the features on this branch, use Go 1.27.5 and Git in this checkout. Run
-`make tools && make build`, then put `$PWD/.bin` first on PATH and set
-`MACHINERY_TOOLS=$PWD/.bin` before changing directories. Check the revision with
+For this branch use the Go version in `go.mod`, Git, Node, Java and tar.
+[Toolchain setup](docs/toolchain.md) covers currency, updates and offline installation.
+
+```sh
+make tools && make build
+export MACHINERY_TOOLS="$(cd .bin/current && pwd -P)"
+export PATH="$MACHINERY_TOOLS:$PWD/.bin:$PATH"
+```
+
+Check the revision with
 `machinery --version`. The version number stays at the latest release until tagging.
 
 To install the tagged release instead, run these commands.

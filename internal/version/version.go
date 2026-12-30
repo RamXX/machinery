@@ -1,7 +1,12 @@
 // Package version holds the machinery version.
 package version
 
-import "runtime/debug"
+import (
+	_ "embed"
+	"encoding/json"
+	"fmt"
+	"runtime/debug"
+)
 
 // Version and BuildDate may be set at link time by the Makefile.
 var (
@@ -34,12 +39,46 @@ func Commit() string {
 	return revision
 }
 
-// Pinned upstream versions the formats are designed against (docs/formats.md).
-const (
-	ModelithMin = "0.6.0"
-	XStateMin   = "5.33.4"
-	TLAVersion  = "v1.7.4"
-	TLASHA256   = "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88"
-	AlloyVer    = "v6.2.0"
-	AlloySHA256 = "6b8c1cb5bc93bedfc7c61435c4e1ab6e688a242dc702a394628d9a9801edb78d"
+//go:embed toolchain.json
+var lock []byte
+
+type selection struct {
+	Version, URL, SHA256, Minimum, Before string
+}
+
+func selected() map[string]selection {
+	var doc struct{ Tools map[string]selection }
+	if err := json.Unmarshal(lock, &doc); err != nil {
+		panic(err)
+	}
+	return doc.Tools
+}
+
+var (
+	pins         = selected()
+	ModelithMin  = pins["modelith"].Minimum
+	ModelithVer  = pins["modelith"].Version
+	XStateMin    = pins["xstate"].Minimum
+	XStateVer    = pins["xstate"].Version
+	XStateBefore = pins["xstate"].Before
+	TLAVersion   = "v" + pins["tla2tools"].Version
+	TLASHA256    = pins["tla2tools"].SHA256
+	TLAURL       = pins["tla2tools"].URL
+	AlloyVer     = "v" + pins["alloy"].Version
+	AlloySHA256  = pins["alloy"].SHA256
+	AlloyURL     = pins["alloy"].URL
 )
+
+// AtLeast compares validated three-part release numbers with a locked bound.
+func AtLeast(got [3]int, bound string) bool {
+	var want [3]int
+	if _, err := fmt.Sscanf(bound, "%d.%d.%d", &want[0], &want[1], &want[2]); err != nil {
+		panic(err)
+	}
+	for i := range got {
+		if got[i] != want[i] {
+			return got[i] > want[i]
+		}
+	}
+	return true
+}

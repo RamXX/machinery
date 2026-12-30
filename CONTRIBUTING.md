@@ -15,7 +15,9 @@ This is machinery v2. v1, the 0.x releases, lives on branch `v1`.
 ## Setup
 
 ```
-make tools     # modelith 0.6.0, nd 0.11.0, xstate 5.33.4 and the formal jars into .bin/ (needs Go, Node, Java)
+make tools     # resolve, stage and test current stable releases (Go, Node, Git, Java, tar)
+make tools-check  # online drift report, see docs/toolchain.md
+make tools-frozen # use this revision's exact selection instead
 make check     # gofmt, go vet, build, and machinery check on this repository
 make e2e-one S=gen_shop    # one script
 make -s compare # compare three tool workflows on the same ticket change
@@ -62,7 +64,7 @@ changes the version, in all of these at once:
 - `CHANGELOG.md`: the `[Unreleased]` section becomes `## [X.Y.Z] - YYYY-MM-DD`, with an empty
   `## [Unreleased]` above it.
 
-Run `make assurance` on the release candidate and check the snapshot commit. Run
+Require a fresh `make tools-release` before tagging. Run `make assurance` on the release candidate and check the snapshot commit. Run
 `make verify` at the exact commit to tag. The tag goes on the commit `main` points to, and the
 GitHub release notes are that version's section of the changelog. A new major version also
 changes the module path suffix (`/v2`) in `go.mod` and in every import.
