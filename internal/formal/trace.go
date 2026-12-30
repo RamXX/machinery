@@ -8,9 +8,39 @@ import (
 	"strings"
 
 	"github.com/RamXX/machinery/v2/internal/design"
+	"github.com/RamXX/machinery/v2/internal/project"
 )
 
-func init() { design.ValidateAlloyTrace = validateAlloyTrace }
+func init() {
+	design.AlloyFindings = alloyFindings
+	design.ValidateAlloyTrace = validateAlloyTrace
+}
+
+// Derive obligation identity independently of a potentially damaged trace.
+// This fallback never authorizes replay, even for a current result.
+func alloyFindings(p *project.Project) map[string]design.TraceRef {
+	refs := map[string]design.TraceRef{}
+	specs, _ := Load(p)
+	for _, s := range specs {
+		if s.Tool != "alloy" || len(s.Problems) > 0 {
+			continue
+		}
+		res, ok := LoadResult(p, s)
+		if !ok {
+			continue
+		}
+		for _, run := range s.Runs {
+			rr := res.run(run.Name)
+			if rr == nil || rr.Outcome != "violated" {
+				continue
+			}
+			path := s.TracePath(run.Name)
+			refs[path] = design.TraceRef{Path: path, ID: "cx:" + s.Spec + ":" + run.Name, Spec: s.Spec, Run: run.Name,
+				Tool: "alloy", Violates: rr.Violated, Expect: "undetermined"}
+		}
+	}
+	return refs
+}
 
 // Validate at inventory load, before any consumer can use the replay verdict.
 // This is a consistency check. Only --verify establishes solver reproduction.

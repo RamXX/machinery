@@ -136,22 +136,8 @@ func Judge(d *design.Design) (*Judgement, error) {
 			}
 			if s.Tool == "alloy" {
 				for _, run := range s.Runs {
-					rr := res.run(run.Name)
-					if rr == nil {
+					if res.run(run.Name) == nil {
 						add(report.Error, s.Spec, "%s: missing result for run %s", s.ResultPath(), run.Name)
-						continue
-					}
-					if rr.Outcome != "violated" {
-						continue
-					}
-					found := false
-					for _, t := range d.Traces {
-						if t.Path == s.TracePath(run.Name) && t.Tool == "alloy" {
-							found = true
-						}
-					}
-					if !found {
-						add(report.Error, s.Spec, "%s: missing or unreadable Alloy trace; regenerate with machinery formal check and review", s.TracePath(run.Name))
 					}
 				}
 			}

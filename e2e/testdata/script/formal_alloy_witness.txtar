@@ -39,6 +39,16 @@ stdout 'dangling atom "Lost'
 exec node inspect.cjs old
 exec mrun 1 check --stage formal
 stdout 'legacy or unknown Alloy trace version 1'
+exec node inspect.cjs mislabeled
+exec mrun 1 gen --check
+stdout 'legacy or unknown Alloy trace'
+rm design/formal/traces/records.sparse.trace.json
+exec mrun 1 check --stage formal
+stdout 'missing or unreadable Alloy trace'
+exec mrun 1 gen --check
+stdout 'missing or unreadable Alloy trace'
+exec machinery gen
+grep 'cx:records:sparse' design/gen/obligations.json
 exec git restore design/formal/traces/records.sparse.trace.json
 exec sed -i.bak 's/\[Empty\]/[Empty, Empty]/g' design/formal/records.spec.yaml
 exec mrun 1 formal check
@@ -134,6 +144,7 @@ if (!process.argv[2]) {
     case "missing": state.tuples = []; break
     case "arity": state.tuples[0].pop(); break
     case "dangling": state.tuples[0][1] = "Lost$0"; break
+    case "mislabeled": data.version = 1; data.tool = "tla"; break
     case "old": data.version = 1; break
     default: throw Error("unknown fixture")
   }

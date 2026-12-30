@@ -121,34 +121,47 @@ func Load(p *project.Project) *Design {
 
 // ValidateAlloyTrace is supplied by the formal engine, which depends on design.
 // An unvalidated trace remains an obligation but cannot grant replay credit.
+var AlloyFindings func(*project.Project) map[string]TraceRef
 var ValidateAlloyTrace func(*Design, TraceRef, []byte) error
 
 func loadTraces(d *Design) []TraceRef {
 	p := d.P
 	files, _ := p.Glob([]string{strings.TrimSuffix(p.Cfg.Design.Formal, "/") + "/traces/*.trace.json"})
+	var expected map[string]TraceRef
+	if AlloyFindings != nil {
+		expected = AlloyFindings(p)
+	}
 	var res []TraceRef
 	for _, f := range files {
 		data, err := p.Read(f)
-		if err != nil {
-			continue
-		}
 		var t TraceRef
-		if json.Unmarshal(data, &t) != nil || t.ID == "" {
+		if err != nil || json.Unmarshal(data, &t) != nil || t.ID == "" {
 			continue
 		}
 		t.Path = f
-		if t.Tool == "alloy" || t.Version == 2 {
+		want, required := expected[f]
+		if required || t.Tool == "alloy" || t.Version == 2 {
 			err := fmt.Errorf("Alloy validation unavailable")
 			if ValidateAlloyTrace != nil {
 				err = ValidateAlloyTrace(d, t, data)
 			}
 			if err != nil {
+				if required {
+					t = want
+				}
 				t.Problem = fmt.Sprintf("%s: %v; regenerate with machinery formal check and review", f, err)
 				t.Expect = "undetermined"
 			}
 		}
+		delete(expected, f)
 		res = append(res, t)
 	}
+	// An unreadable or absent file must never silently retire a finding.
+	for _, t := range expected {
+		t.Problem = t.Path + ": missing or unreadable Alloy trace; regenerate with machinery formal check and review"
+		res = append(res, t)
+	}
+	sort.Slice(res, func(i, j int) bool { return res[i].Path < res[j].Path })
 	return res
 }
 
