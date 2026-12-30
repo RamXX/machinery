@@ -22,11 +22,12 @@ function catalog() {
 // Some older releases have no published digest. Never replace an existing
 // verified pin on that basis, and never ignore a contradictory digest.
 function changedArtifact(item,release) {
+  if (item.kind==='image' && release.digest) return release.digest!==item.digest
   if (item.kind==='npm' && release.dist) return release.dist.integrity!==item.integrity
   if (!release.assets || !managed(item)) return false
   for (const spec of Object.values(item.assets||{jar:item})) {
-    const asset=release.assets.find(a=>a.name===path.basename(spec.url))
-    if (!asset || asset.digest && asset.digest!=='sha256:'+spec.sha256) return true
+    const matches=release.assets.filter(a=>a.name===path.basename(spec.url))
+    if (matches.length!==1 || matches[0].digest && matches[0].digest!=='sha256:'+spec.sha256) return true
   }
   return false
 }
@@ -38,6 +39,13 @@ async function discover(repo) {
       const list=repo ? repo[name] : await upstream(name,item)
       if (!Array.isArray(list)) throw Error('unavailable: no release metadata')
       row.release=newest(list)
+      // Check published identity independently of currency. A newer release
+      // must not conceal contradictory metadata for the version we use.
+      if (item.version) {
+        const locked=list.filter(r=>stableRelease(r) && compare(r.version,item.version)===0)
+        if (locked.length && changedArtifact(item,newest(locked)))
+          throw Error('unverified: published artifact differs for '+item.version)
+      }
       if (item.before && compare(row.release.version,item.before)>=0) {
         const eligible=list.filter(x=>stableRelease(x) && compare(x.version,item.before)<0 && compare(x.version,item.version)>0)
         if (eligible.length) row.compatible=newest(eligible)
@@ -50,7 +58,6 @@ async function discover(repo) {
       else if (name==='engine' && !row.release.digest) row.status='unverified: release lacks image digest'
       else if (item.kind==='image' && row.release.digest!==item.digest)
         row.status='unverified: image digest changed'
-      else if (changedArtifact(item,row.release)) row.status='unverified: published artifact differs'
       else if ((managed(item)||item.kind==='module') && row.actual!==item.version) row.status='unverified: installation differs'
       else row.status='current'
     } catch(err) { row.status=err.message.includes(':')?err.message:'offline/unknown: '+err.message }

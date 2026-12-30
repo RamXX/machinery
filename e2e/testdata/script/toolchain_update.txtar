@@ -31,6 +31,11 @@ stdout 'govulncheck unverified: installation differs installed=unavailable'
 ! exec node ci/tools.cjs check --catalog conflict.json
 stdout 'nd unverified: conflicting metadata'
 stdout 'alloy unverified: published artifact differs'
+stdout 'xstate unverified: published artifact differs .*latest=10.0.0'
+! exec node ci/tools.cjs update --catalog conflict.json
+stderr 'xstate retained: unverified: published artifact differs'
+! stderr 'xstate 10.0.0 incompatible'
+cmp locked internal/version/toolchain.json
 ! exec node ci/tools.cjs check --catalog reverse.json
 stdout 'nd unverified: conflicting metadata'
 ! exec node ci/tools.cjs update --catalog empty.json
@@ -98,6 +103,8 @@ releases.nd.push({version:'9.0.0',assets:[]})
 write('next')
 releases.nd.push({version:'9.0.0',supported:false})
 releases.alloy[0].assets=[{name:require('node:path').basename(tools.alloy.url),digest:'sha256:'+'0'.repeat(64)}]
+// A later stable major cannot hide a changed digest for the selected release.
+releases.xstate[0].dist.integrity='sha512-'+'A'.repeat(86)+'=='
 write('conflict')
 releases.nd.reverse()
 write('reverse')

@@ -6652,7 +6652,9 @@ Minimum versions and the deliberate old Modelith control are separate from relea
   Never reuse a prior approved result as proof of a different solver.
 
 Conflicting metadata for the same release, or a changed published checksum for
-a selected artifact, is unverified. A candidate outside the supported range
+a selected artifact, is unverified. Check the selected release independently
+of the latest release. An intervening patch or major cannot hide contradictory
+metadata or permit promotion from that selection. A candidate outside the supported range
 cannot hide a newer compatible stable release in range. Check cached candidates
 against the current CLI before promotion. Frozen installs preserve the exact
 bytes of the lock. CI commands are installed separately by `make tools-ci`;
