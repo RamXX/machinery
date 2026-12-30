@@ -2,11 +2,13 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const {compare,stableRelease,newest,upstream,candidate,installed,platform}=require('./releases.cjs')
-const {ciPath,installCI,managed,stage,activate,current,verifySet,setID,root,installModule}=require('./install.cjs')
+const {ciPath,installCI,managed,stage,activate,current,verifySet,verifySelection,root,installModule}=require('./install.cjs')
 const [mode,arg,source]=process.argv.slice(2)
 const file='internal/version/toolchain.json'
 const lock=JSON.parse(fs.readFileSync(file,'utf8'))
 if (lock.schema!==1) throw Error('unknown toolchain schema')
+
+const {active,scope}=require('./profiles.cjs').profiles(lock,process.env.MACHINERY_PROFILES)
 
 function catalog() {
   if (!arg) return
@@ -32,8 +34,9 @@ function changedArtifact(item,release) {
   return false
 }
 async function discover(repo) {
-  const rows = await Promise.all(Object.entries(lock.tools).map(async ([name,item])=>{
-    const row={name,item,actual:installed(name,item,item.kind==='module'?ciPath(lock):current)}
+  const inventory=mode==='update' ? scope(lock).tools : lock.tools
+  const rows = await Promise.all(Object.entries(inventory).map(async ([name,item])=>{
+    const row={name,item,actual:active.has(name)?installed(name,item,item.kind==='module'?ciPath(lock):current):'not-selected'}
     if (item.control) return {...row,status:row.actual===item.version?'control':'unverified'}
     try {
       const list=repo ? repo[name] : await upstream(name,item)
@@ -52,19 +55,21 @@ async function discover(repo) {
       }
       if (row.release.supported===false) throw Error('unavailable: missing platform '+platform)
       const latest=row.release.version, selected=item.version||row.actual
-      if (item.kind==='host' && selected==='unavailable') row.status='unavailable'
+      if (!active.has(name) && item.kind==='host') row.status='external'
+      else if (item.kind==='host' && selected==='unavailable') row.status='unavailable'
       else if (compare(selected,latest)>0) row.status='unverified: upstream behind selection'
       else if (compare(selected,latest)<0) row.status='outdated'
       else if (name==='engine' && !row.release.digest) row.status='unverified: release lacks image digest'
       else if (item.kind==='image' && row.release.digest!==item.digest)
         row.status='unverified: image digest changed'
+      else if (!active.has(name)) row.status='locked'
       else if ((managed(item)||item.kind==='module') && row.actual!==item.version) row.status='unverified: installation differs'
       else row.status='current'
     } catch(err) { row.status=err.message.includes(':')?err.message:'offline/unknown: '+err.message }
     return row
   }))
   for (const r of rows) {
-    console.log([r.name, r.status, 'installed='+r.actual, 'lock='+(r.item.version||'host'),
+    console.log([r.name, active.has(r.name)?r.status:'optional '+r.status, 'installed='+r.actual, 'lock='+(r.item.version||'host'),
       'latest='+(r.release?.version||'unknown'),platform,r.item.source].join(' '))
   }
   return rows
@@ -85,22 +90,28 @@ async function execute() {
   const repo=catalog()
   if (mode==='check'||mode==='release') {
     const rows=await discover(repo)
-    if (!fs.existsSync(current)||path.basename(fs.realpathSync(current))!==setID(lock))
+    if (!fs.existsSync(current))
       throw Error('unverified: run make tools-frozen')
-    verifySet(fs.realpathSync(current))
-    if (fs.existsSync(ciPath(lock))) verifySet(ciPath(lock))
-    if (rows.some(r=>!['current','control'].includes(r.status))) process.exitCode=1
+    verifySelection(fs.realpathSync(current),scope(lock))
+    if (rows.some(r=>active.has(r.name) && r.item.kind==='module') && fs.existsSync(ciPath(lock)))
+      verifySet(ciPath(lock))
+    if (rows.some(r=>active.has(r.name) && !['current','control'].includes(r.status))) process.exitCode=1
     return
   }
   if (mode==='replay') {
     const expected=lock.replay
     if (platform!==expected.platform) throw Error('replay requires '+expected.platform)
-    for (const [name,version] of Object.entries(expected.host)) {
-      const actual=installed(name,lock.tools[name],root)
-      if (actual!==version) throw Error('replay requires '+name+' '+version+', found '+actual)
-    }
   }
   if (!['update','frozen','offline','replay'].includes(mode)) throw Error('use update, check, frozen or offline')
+  for (const [name,item] of Object.entries(scope(lock).tools)) {
+    if (item.kind!=='host') continue
+    const actual=installed(name,item,root)
+    if (mode==='replay') {
+      const version=lock.replay.host[name]
+      if (!version) throw Error('no recorded replay version for '+name)
+      if (actual!==version) throw Error('replay requires '+name+' '+version+', found '+actual)
+    } else if (actual==='unavailable') throw Error('unavailable: selected profile requires '+name)
+  }
   fs.mkdirSync(root,{recursive:true})
   const mutex=path.join(root,'.tools-lock')
   fs.mkdirSync(mutex)
@@ -127,7 +138,7 @@ async function execute() {
           const choice=candidate(name,item,compatible||release)
           const trial=structuredClone(next)
           trial.tools[name]=choice
-          if (managed(choice)) await stage(file,trial,offline,true)
+          if (managed(choice)) await stage(file,scope(trial),offline,true)
           else {
             const tmp=fs.mkdtempSync(path.join(root,'.ci-'))
             try { installModule(name,choice,tmp) }
@@ -141,7 +152,7 @@ async function execute() {
         }
       }
     } else console.log('frozen selection: offline/unknown freshness')
-    const dir=await stage(file,next,offline)
+    const dir=await stage(file,scope(next),offline)
     activate(dir,file,next)
   } finally { fs.rmdirSync(mutex) }
 }

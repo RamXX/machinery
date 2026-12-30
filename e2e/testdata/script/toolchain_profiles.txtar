@@ -1,0 +1,80 @@
+# Only the real core tools are on PATH and only the Modelith archive is cached.
+exec cp $REPO/Makefile $REPO/go.mod $REPO/go.sum .
+exec cp -R $REPO/ci $REPO/internal $REPO/cmd $REPO/pkg .
+mkdir e2e/testdata .bin/artifacts bin
+exec cp -R $REPO/e2e/testdata/bin $REPO/e2e/testdata/fixtures e2e/testdata
+exec sh -c 'printf ".bin/\nbin/\n.home/\n" > .gitignore'
+exec node prepare.cjs
+gitinit
+env GOPROXY=off
+env GOTOOLCHAIN=local
+env CGO_ENABLED=0
+env PATH=$WORK/bin
+env MACHINERY_TOOLS=$WORK/.bin/current
+env MACHINERY_PROFILES=core
+cp internal/version/toolchain.json prior
+exec make tools-offline
+exists .bin/current/modelith
+! exists .bin/current/nd .bin/current/jars .bin/current/xstate .bin/current/old
+exec make tools-frozen
+exec make tools-replay
+exec node ci/tools.cjs check --catalog local.json
+stdout 'modelith current '
+stdout 'nd optional outdated .*latest=12.0.0'
+stdout 'bd optional external .*latest=10.0.0'
+stdout 'java optional unavailable'
+exec node ci/tools.cjs update --catalog local.json
+! stdout '^nd |^bd |^java '
+cmp prior internal/version/toolchain.json
+exec readlink .bin/current
+cp stdout active
+
+# Explicit selection must fail, retaining core and the entire original lock.
+! exec make tools-offline PROFILES=migration
+stderr 'artifact missing for nd'
+! exec make tools-offline PROFILES=backlog
+stderr 'selected profile requires bd'
+! exec make tools-replay PROFILES=backlog
+stderr 'replay requires bd .*found unavailable'
+! exec make tools-offline PROFILES=formal
+stderr 'selected profile requires java'
+! exec make tools-offline PROFILES=xstate
+stderr 'artifact missing for xstate'
+! exec make tools-offline PROFILES=bogus
+stderr 'unknown tool profile'
+env MACHINERY_PROFILES=backlog
+! exec node ci/tools.cjs check --catalog local.json
+stdout 'bd unavailable '
+env MACHINERY_PROFILES=migration
+! exec node ci/tools.cjs check --catalog local.json
+stdout 'nd outdated '
+stderr 'run make tools-frozen for nd'
+exec readlink .bin/current
+cmp stdout active
+cmp prior internal/version/toolchain.json
+exec make build
+exec .bin/machinery --version
+stdout 'machinery '
+
+-- prepare.cjs --
+const fs=require('node:fs')
+const {execFileSync}=require('node:child_process')
+const {platform,installed}=require('./ci/releases.cjs')
+const lock=require('./internal/version/toolchain.json')
+const {tools}=lock
+const digest=tools.modelith.assets[platform].sha256
+const key=require('node:crypto').createHash('sha256').update(digest).digest('hex')
+fs.copyFileSync(process.env.REPO+'/.bin/artifacts/'+key,'.bin/artifacts/'+key)
+for (const tool of ['node','go','make','git','tar','sh','readlink','date','sed','grep','awk']) {
+  const exe=execFileSync('sh',['-c','command -v '+tool],{encoding:'utf8'}).trim()
+  fs.symlinkSync(exe,'bin/'+tool)
+}
+const releases={modelith:[{version:tools.modelith.version}],nd:[{version:'12.0.0'}],bd:[{version:'10.0.0'}]}
+lock.replay.platform=platform
+for(const name of ['go','node','make','git','tar']) {
+  const version=installed(name,tools[name],'.')
+  lock.replay.host[name]=version
+  releases[name]=[{version}]
+}
+fs.writeFileSync('internal/version/toolchain.json',JSON.stringify(lock,null,2)+'\n')
+fs.writeFileSync('local.json',JSON.stringify({platform,observed:new Date(),releases}))

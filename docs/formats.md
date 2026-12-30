@@ -6638,12 +6638,35 @@ official source and checksum (Go module h1, npm integrity or SHA-256) or OCI dig
 Go embeds the formal entries. The local installer, CI and CRM read this same file.
 Minimum versions and the deliberate old Modelith control are separate from release selection.
 
+The lock groups tools by workflow. Installation, upgrade, compatibility tests,
+freshness enforcement and host replay use the same selection. The default is
+`core`. Set `PROFILES` to a comma-separated list to add groups, or `all` for
+every tool. Unknown groups are errors. Each installation selects a complete set.
+An installed superset may satisfy a narrower check when all requested pins match.
+
+- Core installs Modelith. The installer itself needs Node, Go, Git, Make and tar.
+- `formal` adds the two jars and Java. `xstate` adds XState.
+- `backlog` checks for bd. `migration` installs nd for import. Import into bd
+  uses both groups. Neither tool is a core prerequisite.
+- `controls` installs the old Modelith fixture. `native` includes all five
+  groups above core for full native integration testing.
+- `ci` covers scanner modules, Docker, Dagger and build images. `crm` includes
+  formal and XState tools, Docker, PostgreSQL and Chrome. `npm` covers manual npm use.
+
+Currency checks report stable releases across the entire inventory, including
+unselected entries marked optional. Only selected entries gate the requested
+workflow. A core update must not resolve, run, install or change optional tools.
+The full assurance job explicitly checks native, CI and CRM requirements.
+Replay checks only the requested host versions and refuses a host with no
+recorded version. This does not change which CLI commands use a tracker
+(section 15), or remove tests from integration workflows.
+
 - `make tools` and `make tools-update` discover official stable releases, including new
   majors. They stage digest-verified project tools in a versioned directory, exercise the
   real CLI against fixtures and switch only a passing set. Unsupported drift is reported.
 - `make tools-check` queries upstream afresh and reports installed, selected, latest,
   platform and source. Outdated, unavailable, incompatible, unverified and offline/unknown
-  entries block release. Schedule this command daily. `make assurance` requires a new check
+  entries in scope block release. Schedule this command daily. `make assurance` requires a new check
   in that invocation, never a cached result.
 - `make tools-frozen` installs exactly the checked-out selection, without discovery.
   `make tools-offline` uses only verified local artifacts. Normal checks do no discovery.
@@ -6658,7 +6681,7 @@ metadata or permit promotion from that selection. A candidate outside the suppor
 cannot hide a newer compatible stable release in range. Check cached candidates
 against the current CLI before promotion. Frozen installs preserve the exact
 bytes of the lock. CI commands are installed separately by `make tools-ci`;
-missing or mismatched CI installations cannot establish release freshness.
+missing or mismatched CI installations cannot establish CI freshness.
 
 See `docs/toolchain.md` for platform support, the external prerequisites, controls and
 the policy for compatibility failures.

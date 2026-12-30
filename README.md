@@ -189,7 +189,10 @@ Go test suite you already have produce evidence without rewriting its tests.
 
 ## Install
 
-For this branch use the Go version in `go.mod`, Git, Node, Java and tar.
+For core setup use the Go version in `go.mod`, Git, Node, Make and tar.
+Add `PROFILES=formal,xstate` to `make tools` for formal and state machine
+checks. Backlog tools are optional. Use `PROFILES=native` for the full native
+integration suite.
 [Toolchain setup](docs/toolchain.md) covers currency, updates and offline installation.
 
 ```sh

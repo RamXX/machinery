@@ -11,7 +11,7 @@ Google Chrome or Chromium (for the browser tests; `CRM_CHROME` names the binary 
 at its usual place), `bd` (for the planner's demo), git, tar, curl and perl. From the repository root:
 
 ```
-$ make tools-frozen && make build
+$ make tools-frozen PROFILES=crm,backlog && make build
 ...
 $ export MACHINERY_TOOLS="$(cd .bin/current && pwd -P)"
 $ export PATH="$MACHINERY_TOOLS:$PWD/.bin:$PATH"

@@ -27,7 +27,7 @@ behavior the contract does not describe is not built: change the contract first.
 | Command | Does |
 |---|---|
 | `make` | Lists the targets. |
-| `make tools` | Checks stable releases and selects verified tools in `.bin/current`. Use `make tools-frozen` for the exact lock. |
+| `make tools` | Installs core tools. Add `PROFILES=formal,xstate` for tracker-free checks or `PROFILES=native` for integration tests. Use the same profiles with `make tools-frozen`. |
 | `make check` | Formatting, `go vet`, build. Run it before every commit. |
 | `make e2e-one S=<name>` | One script. Run the scripts your change affects. |
 | `make self` | Reproduce the acceptance models, verify CLI observations and test refusal without review. |

@@ -8,7 +8,8 @@ Notable changes to machinery, newest first. v1, the 0.x releases, keeps its hist
 - Export static Alloy counterexamples as version 2 relational traces from the
   matching solution XML. Regenerate and review older evidence before replay.
   Formal results now identify the solver, reader and runtimes.
-- Select verified stable tool releases with `make tools`. Check currency with
+- Select verified stable core tools with `make tools`. Opt into additional
+  workflows with `PROFILES`, including backlog and migration. Check currency with
   `make tools-check` and reproduce a revision with `make tools-replay`.
   The [toolchain guide](docs/toolchain.md) covers exact installs and host drift.
 

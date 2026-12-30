@@ -8,7 +8,7 @@ const {platform,installed,fetchURL} = require('./releases.cjs')
 const hash = (bytes,algo='sha256',encoding='hex') => createHash(algo).update(bytes).digest(encoding)
 const managed = item => ['binary','jar','npm'].includes(item.kind)
 const selected = lock => Object.entries(lock.tools).filter(([,item])=>managed(item))
-const setID = lock => platform.replace('/','-')+'-'+hash(JSON.stringify(selected(lock)))
+const setID = lock => platform.replace('/','-')+'-'+hash(JSON.stringify(['managed-v2',selected(lock)]))
 const root = path.resolve('.bin')
 const current = path.join(root,'current')
 const cache = path.join(root,'artifacts')
@@ -87,35 +87,56 @@ function verifySet(dir) {
   if (fingerprint(dir)!==expected) throw Error('unverified: installed tool set checksum mismatch, inspect '+dir)
 }
 
+// A larger set may satisfy a narrower check. Compare the exact inputs for
+// each required tool, including checksums, without demanding unrelated pins.
+function verifySelection(dir,lock) {
+  verifySet(dir)
+  const record=path.join(dir,'.managed.json')
+  if (!fs.existsSync(record)) throw Error('unverified: run make tools-frozen')
+  const entries=read(record)
+  if (path.basename(dir)!==setID({tools:entries})) throw Error('unverified: installed set identity differs')
+  for (const [name,item] of selected(lock)) {
+    if (JSON.stringify(item)!==JSON.stringify(entries[name]))
+      throw Error('unverified: run make tools-frozen for '+name)
+  }
+}
+
 function smoke(dir,file,lock,offline) {
   const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'machinery-tools-'))
   try {
     const overlay=path.join(tmp,'overlay.json')
     const pins=path.join(tmp,'toolchain.json')
-    fs.writeFileSync(pins,JSON.stringify(lock))
+    fs.writeFileSync(pins,JSON.stringify(lock.manifest))
     fs.writeFileSync(overlay,JSON.stringify({Replace:{[path.resolve(file)]:pins}}))
     const env={...process.env,MACHINERY_TOOLS:dir,PATH:[tmp,dir,path.resolve('e2e/testdata/bin'),process.env.PATH].join(path.delimiter),
       GOTOOLCHAIN:'local',GOWORK:'off'}
     if (offline) env.GOPROXY='off'
     run(['go','build','-overlay',overlay,'-o',path.join(tmp,'machinery'),'./cmd/machinery'],{env})
     const cwd=path.join(tmp,'shop')
-    for (const fixture of ['shop','shop-formal']) fs.cpSync('e2e/testdata/fixtures/'+fixture,cwd,{recursive:true})
-    fs.appendFileSync(path.join(cwd,'machinery.yaml'),'\ntools: {xstate: true}\n')
+    const fixture=name=>fs.cpSync('e2e/testdata/fixtures/'+name,cwd,{recursive:true})
+    fixture('shop')
+    if (lock.tools.alloy) fixture('shop-formal')
+    if (lock.tools.xstate) fs.appendFileSync(path.join(cwd,'machinery.yaml'),'\ntools: {xstate: true}\n')
     Object.assign(env,{HOME:tmp,GIT_CONFIG_GLOBAL:'/dev/null',GIT_CONFIG_NOSYSTEM:'1',
       GIT_AUTHOR_NAME:'Compatibility',GIT_AUTHOR_EMAIL:'test@example.invalid',
       GIT_COMMITTER_NAME:'Compatibility',GIT_COMMITTER_EMAIL:'test@example.invalid'})
     const call=(...args)=>run(args,{cwd,env})
-    call('shopformal')
+    if (lock.tools.alloy) call('shopformal')
+    else call('machinery','gen')
     call('machinery','lint','--stage','model')
-    call('machinery','lint','--stage','xstate')
-    call('machinery','formal','tools','--check')
-    call('machinery','formal','baseline')
-    call('machinery','formal','check')
-    const tracker=path.join(tmp,'tracker')
-    mkdir(tracker)
-    run(['git','init','-q','-b','main'],{cwd:tracker,env})
-    run(['nd','init','--prefix','sample','--author','Fixture Author'],{cwd:tracker,env})
-    JSON.parse(run(['nd','list','--all','--json'],{cwd:tracker,env}))
+    if (lock.tools.xstate) call('machinery','lint','--stage','xstate')
+    if (lock.tools.alloy) {
+      call('machinery','formal','tools','--check')
+      call('machinery','formal','baseline')
+      call('machinery','formal','check')
+    }
+    if (lock.tools.nd) {
+      const tracker=path.join(tmp,'tracker')
+      mkdir(tracker)
+      run(['git','init','-q','-b','main'],{cwd:tracker,env})
+      run([path.join(dir,'nd'),'init','--prefix','sample','--author','Fixture Author'],{cwd:tracker,env})
+      JSON.parse(run([path.join(dir,'nd'),'list','--all','--json'],{cwd:tracker,env}))
+    }
   } finally { remove(tmp) }
 }
 
@@ -125,7 +146,7 @@ async function stage(file,lock,offline,trial=false) {
   mkdir(sets)
   const dir=path.join(sets,id)
   if (fs.existsSync(dir)) {
-    verifySet(dir)
+    verifySelection(dir,lock)
     if (trial) smoke(dir,file,lock,offline)
     return dir
   }
@@ -133,6 +154,7 @@ async function stage(file,lock,offline,trial=false) {
   try {
     await unpack(tmp,lock,offline)
     smoke(tmp,file,lock,offline)
+    fs.writeFileSync(path.join(tmp,'.managed.json'),JSON.stringify(Object.fromEntries(selected(lock))))
     fs.writeFileSync(dir+'.sha256',fingerprint(tmp))
     fs.renameSync(tmp,dir)
     return dir
@@ -196,4 +218,4 @@ function installModule(name,item,dest) {
   if (!meta.includes(['mod',item.module,'v'+item.version,item.sum].join('\t')))
     throw Error('unverified: '+name+' build metadata mismatch')
 }
-module.exports={ciPath,installCI,managed, stage, activate, current, verifySet, setID, root, installModule}
+module.exports={ciPath,installCI,managed, stage, activate, current, verifySet, verifySelection, root, installModule}

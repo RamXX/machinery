@@ -58,7 +58,9 @@ function run() {
   const clean = () => requireThat(head() === commit && !git('status', '--porcelain', '--untracked-files=all'),
     'assurance requires one clean commit')
   clean()
-  execFileSync(process.execPath,['ci/tools.cjs','release'],{stdio:'inherit'})
+  execFileSync(process.execPath,['ci/tools.cjs','release'],{
+    stdio:'inherit',env:{...process.env,MACHINERY_PROFILES:'native,ci,crm'}
+  })
   const log = '.bin/assurance-' + commit + '-' + process.pid + '.log'
   fs.mkdirSync('.bin', {recursive:true})
   const env = {...process.env}

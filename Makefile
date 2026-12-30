@@ -1,6 +1,8 @@
 .DEFAULT_GOAL := help
 SHELL := /bin/sh
 JOBS ?= 4
+PROFILES ?= core
+export MACHINERY_PROFILES := $(PROFILES)
 # The release version, stamped by make build. Only a release commit changes it.
 VERSION ?= 2.5.1
 BUILD_DATE ?= $(shell date -u +%Y-%m-%d)
@@ -15,15 +17,15 @@ export PATH := $(MACHINERY_TOOLS):$(PATH)
 help: ## List the targets
 	@grep -E '^[a-zA-Z0-9_-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  %-10s %s\n", $$1, $$2}'
 
-tools: tools-update ## Discover, verify and install the latest compatible project tools
+tools: tools-update ## Install core tools, add PROFILES=formal,xstate or native as needed
 
-tools-check: ## Check current upstream stable releases and report all drift
+tools-check: ## Report every stable release, enforce requested profiles
 	node ci/tools.cjs check
 
 tools-ci: ## Compile the exact CI helpers locally without running scans
 	node ci/tools.cjs ci-install
 
-tools-release: ## Require a live freshness check before release
+tools-release: ## Require live freshness for selected profiles before release
 	node ci/tools.cjs release
 
 tools-update: ## Stage and select verified compatible releases in .bin/current
@@ -52,7 +54,7 @@ e2e: build ## The whole end-to-end suite against the real binary
 e2e-one: build ## One script: make e2e-one S=<script name without .txtar>
 	GOMAXPROCS=$(JOBS) go test ./e2e/... -count=1 -run 'TestScripts/$(S)$$' -timeout 10m
 
-formal: build ## The formal_ scripts: TLC and Alloy run for real (needs make tools and Java)
+formal: build ## The formal_ scripts: TLC and Alloy run for real (needs make tools PROFILES=formal and Java)
 	GOMAXPROCS=$(JOBS) go test ./e2e/... -count=1 -run 'TestScripts/^formal_' -p $(JOBS) -parallel $(JOBS) -timeout 20m
 
 crm: build ## The reference project on a real Postgres: check, then its landing with the probe (needs Docker)

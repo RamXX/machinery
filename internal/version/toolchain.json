@@ -192,5 +192,57 @@
       "bd": "1.4.2",
       "tar": "3.5.3"
     }
+  },
+  "profiles": {
+    "core": [
+      "modelith",
+      "go",
+      "node",
+      "make",
+      "git",
+      "tar"
+    ],
+    "formal": [
+      "java",
+      "alloy",
+      "tla2tools"
+    ],
+    "xstate": [
+      "xstate"
+    ],
+    "backlog": [
+      "bd"
+    ],
+    "migration": [
+      "nd"
+    ],
+    "controls": [
+      "old/modelith"
+    ],
+    "native": [
+      "+formal",
+      "+xstate",
+      "+controls",
+      "+backlog",
+      "+migration"
+    ],
+    "ci": [
+      "govulncheck",
+      "gitleaks",
+      "docker",
+      "dagger",
+      "engine",
+      "golang"
+    ],
+    "crm": [
+      "+formal",
+      "+xstate",
+      "chrome",
+      "docker",
+      "postgres"
+    ],
+    "npm": [
+      "npm"
+    ]
   }
 }

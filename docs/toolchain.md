@@ -1,23 +1,59 @@
 # Tool selection and reproduction
 
-From a full checkout use Node with built-in fetch and recursive directory APIs,
-the Go version in `go.mod`, Git, Java, Make and tar. Modelith and nd release
-archives cover macOS and Linux on amd64 and arm64. Jars and XState are portable.
-The [lock](../internal/version/toolchain.json) selects individual files,
-checksums and platform variants. For Node use 22.14 or later with stable recursive directory APIs.
-The [contract](formats.md#168-tools) describes
-which changes need new evidence.
+A normal `make build` only needs the Go build environment. The repository's
+tool installer uses Node 22.14 or later, Go as specified by `go.mod`, Git,
+Make and tar. Its default selection is Modelith. Neither a backlog system nor
+Java is required for core setup. The [lock](../internal/version/toolchain.json)
+records versions, checksums, platforms and workflow membership. Modelith and
+nd archives cover macOS and Linux on amd64 and arm64. See the
+[contract](formats.md#168-tools) for evidence and replay requirements.
 
 ```sh
-make tools                    # online setup, also the explicit update workflow
-make tools-ci                 # compile local CI helpers without running scans
-make tools-check              # live report, exits nonzero on unresolved drift
-make tools-update             # try each managed upgrade against the real CLI
+make tools                         # latest stable core setup
+make tools-check                   # report all releases, enforce core
+make tools-update PROFILES=formal,xstate
 make build
 export MACHINERY_TOOLS="$(cd .bin/current && pwd -P)"
 export PATH="$MACHINERY_TOOLS:$PWD/.bin:$PATH"
 machinery formal tools --check
 ```
+
+## Choose the workflow
+
+Set `PROFILES` on setup, update, check, release, frozen, offline and replay
+commands. Each invocation includes core and the requested groups. A new
+installation switches to that complete selection. Include every group you
+intend to keep active. A currency check accepts a larger installed set when
+its required entries agree. Unselected programs are never invoked for
+discovery. A check reports their upstream versions as optional, with
+`installed=not-selected`. Only selected entries affect its exit status.
+Updates query and change only the requested selection.
+
+| Work | Example setup | What it adds |
+|---|---|---|
+| Core CLI | `make tools` | Modelith |
+| Repository check | `make tools PROFILES=xstate` | XState for this repository's configured conformance stage |
+| Formal models | `make tools PROFILES=formal` | Alloy, TLC and a host Java check |
+| Planning | `make tools PROFILES=backlog` | Check for host bd |
+| Import from nd into bd | `make tools PROFILES=migration,backlog` | Local nd and a host bd check |
+| Old version refusal | `make tools PROFILES=controls` | Old Modelith |
+| Full native suite | `make tools PROFILES=native` | Formal, XState, controls, backlog and migration |
+| CI | `make tools PROFILES=ci,xstate` then `make tools-ci` | CI images and runtimes, XState for the repository check, local scanner builds |
+| CRM integration | `make tools PROFILES=crm` | Formal and XState tools, Docker, PostgreSQL image and browser checks |
+| Manual npm workflow | `make tools-check PROFILES=npm` | npm currency |
+| Complete inventory | `make tools-check PROFILES=all` | Enforce all groups, including manual npm |
+
+Host checks inspect versions. Image checks use registry metadata during
+discovery. No profile starts containers or globally installs tools.
+`make self` exercises real bd planning. Use `PROFILES=formal,xstate,backlog`
+for that target. A tracker-free repository check and solver run use
+`make tools-frozen PROFILES=formal,xstate`, then `make check` and `make formal`.
+
+LadybugDB belongs to the historical v1 Go CRM example. Its own
+`examples/go-crm/impl/go.mod` pins `github.com/LadybugDB/go-ladybug` at
+v0.17.0 on that branch. It is an embedded example library. The v2
+[CRM module](../examples/crm/go.mod) uses pgx and PostgreSQL. V2 has no
+LadybugDB executable, image or library to install or update.
 
 Run setup separately from builds. Make captures the physical tool directory
 when it starts. Renew the two exports after an update. Older installations in
@@ -31,10 +67,11 @@ Do not accept a new baseline just to accommodate a dependency.
 Schedule `make tools-check` in the checkout every day at 06:00 UTC, for example
 with `0 6 * * * cd /path/to/machinery && make tools-check` on a UTC scheduler.
 No scheduler is installed. Investigate any failed job or gap longer than 24 hours.
-Every clean `make assurance` starts a live check. Run `make tools-release` again
-immediately before tagging. Release accepts no cached verdict. A network error,
+Select the groups the scheduled job should enforce. A clean `make assurance`
+always checks `native,ci,crm` since it runs those workflows. Run
+`make tools-release PROFILES=native,ci,crm` again immediately before tagging. Release accepts no cached verdict. A network error,
 unknown digest, unsupported platform, older installation or unvalidated release
-blocks it. Ordinary checks and model runs never discover releases.
+in those groups blocks it. Ordinary checks and model runs never discover releases.
 
 The resolver compares numeric version components across majors, drops draft and
 prerelease records, and accepts only stable numeric names. It uses release assets
@@ -49,10 +86,10 @@ archive stops installation. Inspect the affected files and deliberately quaranti
 the damaged copy before reinstalling.
 
 The installer stages each change with the previously passing selections. It builds
-the CLI with the candidate lock and exercises generation, model lint, XState
-conformance, formal tools, TLC and Alloy checks with mutations, and a real local
-nd vault in temporary directories. CI module selection checks compilation and
-embedded module identity. Run `make tools-ci` before checking release currency.
+the CLI with the candidate lock and exercises generation and model lint.
+Selected groups add XState conformance, solver checks with mutations or a
+real local nd vault in a temporary directory. CI module selection checks compilation and
+embedded module identity. Run `make tools-ci` before checking CI currency.
 It builds a versioned set under `.bin/ci-tools` using the Go module proxy.
 The check reports absent or different CI installs as unverified. Only the
 separate CI job runs the scanners. Successful
@@ -61,7 +98,7 @@ failed entry retains its last lock. Artifacts are stored under `.bin/artifacts`.
 `.bin/current` switches by rename to a fingerprinted directory under `.bin/sets`.
 The lock file and symlink each use a rename, with rollback on a failed switch.
 If interrupted between renames, inspect `.bin/.tools-lock`, verify no update is
-active, remove only an abandoned empty lock directory and run `make tools-frozen`.
+active, remove only an abandoned empty lock directory and run `make tools-frozen` with the same profiles.
 
 ## Historical runs
 
@@ -70,7 +107,9 @@ instructions for versions before the lock existed. For revisions with the lock,
 `make tools-frozen` downloads only locked files on a cache miss. For offline use
 bring the relevant `.bin/artifacts` cache, the Go module cache and recorded system
 tools. `make tools-offline` installs only from local inputs. `make tools-replay`
-also checks the recorded native test platform and host versions. It refuses a
+also checks the recorded native test platform and requested host versions.
+Supply the original group selection, for example `make tools-replay PROFILES=native`.
+Hosts without a recorded version require separate validation. It refuses a
 different host instead of calling it a reproduction. Rebuild with `make build`,
 renew the exports above and run `machinery formal check --verify`. Compare
 different runtimes explicitly. The CI and CRM environments require their own

@@ -15,10 +15,11 @@ This is machinery v2. v1, the 0.x releases, lives on branch `v1`.
 ## Setup
 
 ```
-make tools     # resolve, stage and test current stable releases (Go, Node, Git, Java, tar)
+make tools PROFILES=formal,xstate # repository check and formal scripts without a tracker
+make tools PROFILES=native # full native integration suite, including bd and nd
 make tools-ci     # compile the locked CI commands locally before checking currency
-make tools-check  # online drift report, see docs/toolchain.md
-make tools-frozen # use this revision's exact selection instead
+make tools-check PROFILES=native  # report all releases and enforce native tools
+make tools-frozen PROFILES=native # use the exact native selection instead
 make check     # gofmt, go vet, build, and machinery check on this repository
 make e2e-one S=gen_shop    # one script
 make -s compare # compare three tool workflows on the same ticket change
@@ -65,7 +66,7 @@ changes the version, in all of these at once:
 - `CHANGELOG.md`: the `[Unreleased]` section becomes `## [X.Y.Z] - YYYY-MM-DD`, with an empty
   `## [Unreleased]` above it.
 
-Require a fresh `make tools-release` before tagging. Run `make assurance` on the release candidate and check the snapshot commit. Run
+Require a fresh `make tools-release PROFILES=native,ci,crm` before tagging. Run `make assurance` on the release candidate and check the snapshot commit. Run
 `make verify` at the exact commit to tag. The tag goes on the commit `main` points to, and the
 GitHub release notes are that version's section of the changelog. A new major version also
 changes the module path suffix (`/v2`) in `go.mod` and in every import.
@@ -77,7 +78,7 @@ See `CLAUDE.md`.
 ## Check the tool against its own promises
 
 The [root design](docs/design-exploration.md#machinerys-own-design) models evidence,
-acceptance and superseded reviews. On a clean commit after `make tools`, run `make self`.
+acceptance and superseded reviews. On a clean commit after `make tools PROFILES=formal,xstate,backlog`, run `make self`.
 Each testscript drives the real CLI and records an observation through `pkg/receipt`.
 The outer run owns those receipts. The worktrees inside the replay have their own ledgers.
 

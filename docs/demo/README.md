@@ -27,7 +27,7 @@ that hold it. Run one script with `make e2e-one S=<name>`; the scripts are in
 
 ## Three demos to run by hand
 
-**The formal loop** (needs Java and `make tools`):
+**The formal loop** (needs Java and `make tools PROFILES=formal`):
 
 ```
 make e2e-one S=formal_check_shop

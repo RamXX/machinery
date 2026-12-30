@@ -15,9 +15,9 @@ different response semantics even if the database ends up identical. Also check
 what a user without authority can change or learn by retrying.
 
 Run these blocks from a shell with Git, Go, Node, Java 21 and the tools installed
-by `make tools && make build`. Set `MACHINERY_REPO` to the absolute path of a
-full Machinery checkout, add its `.bin` to PATH and export `MACHINERY_TOOLS`
-pointing to that directory. This walkthrough needs no database or tracker.
+by `make tools PROFILES=formal,xstate && make build`. Set `MACHINERY_REPO` to
+the absolute path of a full checkout. Export `MACHINERY_TOOLS` pointing to
+the physical directory under `.bin/current` and add it and `.bin` to PATH. This walkthrough needs no database or tracker.
 
 ### Inspect the existing design
 

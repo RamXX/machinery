@@ -9,10 +9,11 @@ exec sh -c 'printf ".bin/\n.home/\n" > .gitignore'
 gitinit
 env GOPROXY=off
 env GOTOOLCHAIN=local
+env MACHINERY_PROFILES=native
 # Frozen installation must not rewrite the lock even if its formatting differs.
 exec sh -c 'printf "\n" >> internal/version/toolchain.json'
 cp internal/version/toolchain.json prior
-exec make tools-offline
+exec make tools-offline PROFILES=native
 cmp prior internal/version/toolchain.json
 stdout 'frozen selection: offline/unknown'
 exec readlink .bin/current
@@ -24,10 +25,17 @@ exec machinery formal tools --check
 # A newer major outranks a later patch. Exclude prereleases and drafts, even
 # those marked with a numeric tag. No XState 6 upgrade without support.
 exec node metadata.cjs
+# A native installation satisfies the core profile even when optional releases drift.
+env MACHINERY_PROFILES=core
+exec node ci/tools.cjs check --catalog next.json
+stdout 'nd optional outdated '
+stdout 'xstate optional outdated '
+env MACHINERY_PROFILES=native,ci
 ! exec node ci/tools.cjs check --catalog next.json
 stdout 'xstate outdated .*latest=10.0.0 '
 stdout 'modelith current '
 stdout 'govulncheck unverified: installation differs installed=unavailable'
+env MACHINERY_PROFILES=native
 ! exec node ci/tools.cjs check --catalog conflict.json
 stdout 'nd unverified: conflicting metadata'
 stdout 'alloy unverified: published artifact differs'
@@ -75,22 +83,24 @@ cmp locked internal/version/toolchain.json
 
 # Corrupt installation and then corrupt archive. Neither may be repaired silently.
 exec sh -c 'echo corrupt > .bin/current/jars/alloy.jar'
-! exec make tools-offline
+! exec make tools-offline PROFILES=native
 stderr 'installed tool set checksum mismatch'
 grep '^corrupt' .bin/current/jars/alloy.jar
 rm .bin/current .bin/sets
 exec node corrupt.cjs
-! exec make tools-offline
+! exec make tools-offline PROFILES=native
 stderr 'alloy checksum mismatch'
 ! exists .bin/current
 cmp locked internal/version/toolchain.json
 
 -- metadata.cjs --
 const fs=require('node:fs')
-const {platform}=require('./ci/releases.cjs')
+const {platform,installed}=require('./ci/releases.cjs')
 const {tools}=require('./internal/version/toolchain.json')
 const releases={}
 for(const [name,t] of Object.entries(tools)) releases[name]=[{version:t.version||'1.0.0',digest:t.digest}]
+for(const name of ['go','node','make','git','tar'])
+  releases[name]=[{version:installed(name,tools[name],'.')}]
 function write(name,observed=new Date()) {
   fs.writeFileSync(name+'.json',JSON.stringify({platform,releases,observed}))
 }
