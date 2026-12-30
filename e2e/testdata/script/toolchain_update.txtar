@@ -1,0 +1,77 @@
+# Use only this revision's cached, verified artifacts. Exercise public make targets
+# and the same installer with a local catalog of release metadata.
+exec cp $REPO/Makefile $REPO/go.mod $REPO/go.sum .
+exec cp -R $REPO/ci $REPO/internal $REPO/cmd $REPO/pkg .
+mkdir e2e/testdata .bin
+exec cp -R $REPO/e2e/testdata/bin $REPO/e2e/testdata/fixtures e2e/testdata
+exec cp -R $REPO/.bin/artifacts .bin/artifacts
+exec sh -c 'printf ".bin/\n.home/\n" > .gitignore'
+gitinit
+env GOPROXY=off
+env GOTOOLCHAIN=local
+exec make tools-offline
+stdout 'frozen selection: offline/unknown'
+exec readlink .bin/current
+cp stdout active
+cp internal/version/toolchain.json locked
+env MACHINERY_TOOLS=$WORK/.bin/current
+exec machinery formal tools --check
+
+# A newer major outranks a later patch. Exclude prereleases and drafts, even
+# those marked with a numeric tag. No XState 6 upgrade without support.
+exec node metadata.cjs
+! exec node ci/tools.cjs check --catalog next.json
+stdout 'xstate outdated .*latest=10.0.0 '
+stdout 'modelith current '
+! exec node ci/tools.cjs update --catalog next.json
+stderr 'xstate 10.0.0 incompatible, retaining .*outside the supported range'
+stderr 'nd 9.0.0 incompatible, retaining .*missing platform'
+cmp locked internal/version/toolchain.json
+exec readlink .bin/current
+cmp stdout active
+
+# Repeating an already installed selection must leave the lock unchanged.
+exec node ci/tools.cjs update --catalog same.json
+exec node ci/tools.cjs update --catalog same.json
+cmp locked internal/version/toolchain.json
+exec readlink .bin/current
+cmp stdout active
+! exec node ci/tools.cjs update --catalog stale.json
+stderr 'offline/unknown: stale release metadata'
+! exec node ci/tools.cjs release --catalog same.json
+stderr 'unexpected option'
+cmp locked internal/version/toolchain.json
+
+# Corrupt installation and then corrupt archive. Neither may be repaired silently.
+exec sh -c 'echo corrupt > .bin/current/jars/alloy.jar'
+! exec make tools-offline
+stderr 'installed tool set checksum mismatch'
+grep '^corrupt' .bin/current/jars/alloy.jar
+rm .bin/current .bin/sets
+exec node corrupt.cjs
+! exec make tools-offline
+stderr 'alloy checksum mismatch'
+! exists .bin/current
+cmp locked internal/version/toolchain.json
+
+-- metadata.cjs --
+const fs=require('node:fs')
+const {platform}=require('./ci/releases.cjs')
+const {tools}=require('./internal/version/toolchain.json')
+const releases={}
+for(const [name,t] of Object.entries(tools)) releases[name]=[{version:t.version||'1.0.0',digest:t.digest}]
+function write(name,observed=new Date()) {
+  fs.writeFileSync(name+'.json',JSON.stringify({platform,releases,observed}))
+}
+write('same')
+write('stale',new Date(0))
+releases.xstate.push({version:'9.99.99'},{version:'10.0.0'},{version:'12.0.0-rc.1'},
+  {version:'11.0.0',prerelease:true},{version:'12.0.0',draft:true},{version:'13.0.0-nightly'})
+releases.nd.push({version:'9.0.0',assets:[]})
+write('next')
+
+-- corrupt.cjs --
+const fs=require('node:fs')
+const {tools}=require('./internal/version/toolchain.json')
+const key=require('node:crypto').createHash('sha256').update(tools.alloy.sha256).digest('hex')
+fs.writeFileSync('.bin/artifacts/'+key,'corrupt')

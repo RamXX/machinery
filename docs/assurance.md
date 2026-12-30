@@ -12,7 +12,8 @@ independent evidence.
 
 Use the Go version in `go.mod`, Node, npm, Java 21, Git, bd, Chrome or Chromium,
 Docker with a local Unix socket and the Dagger CLI (tested with 1.0.0).
-Run `make tools` once. A full run needs network access to fetch pinned tools and
+Run `make tools-frozen` once. A clean `make assurance` starts with the live
+[release check](toolchain.md), which blocks on reported drift. A full run needs network access to fetch pinned tools and
 images, module dependencies and current vulnerability data.
 
 | Target | What a pass establishes |

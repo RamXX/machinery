@@ -1,9 +1,9 @@
 #!/bin/sh
 # Never ask Dagger to provision, find or garbage-collect engines on this daemon.
 set -eu
-engine=registry.dagger.io/engine@sha256:9d95178c4495e08fa68a55cab610ff35a855cca13a19c3a77f3628c2ceb96da9
-golang=golang@sha256:3e9fdd830830e9c6005d172aefd8a14aa1fd193c9975c6cb244b7810173f6d1a
 . ci/container.sh
+engine=$(node ci/tools.cjs image engine)
+golang=$(node ci/tools.cjs image golang)
 mkdir "$tmp/src"
 git archive HEAD go.mod go.sum cmd internal pkg 'e2e/*.go' examples/crm >"$tmp/src.tar"
 tar -xf "$tmp/src.tar" -C "$tmp/src"

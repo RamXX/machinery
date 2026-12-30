@@ -6,19 +6,31 @@ VERSION ?= 2.5.1
 BUILD_DATE ?= $(shell date -u +%Y-%m-%d)
 VERSION_PKG := github.com/RamXX/machinery/v2/internal/version
 TOOLS := $(CURDIR)/.bin
-export MACHINERY_TOOLS := $(TOOLS)
+# Capture a single immutable tool set even if a concurrent update switches current.
+export MACHINERY_TOOLS := $(or $(realpath $(TOOLS)/current),$(TOOLS))
+export PATH := $(MACHINERY_TOOLS):$(PATH)
 
-.PHONY: help tools build check e2e e2e-one formal crm self compare verify ci assurance assurance-check clean
+.PHONY: help tools tools-check tools-update tools-frozen tools-offline tools-release build check e2e e2e-one formal crm self compare verify ci assurance assurance-check clean
 
 help: ## List the targets
 	@grep -E '^[a-zA-Z0-9_-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  %-10s %s\n", $$1, $$2}'
 
-tools: ## Install the pinned external tools into .bin (modelith, nd, xstate, formal jars)
-	GOBIN=$(TOOLS) go install github.com/stacklok/modelith/cmd/modelith@v0.6.0
-	GOBIN=$(TOOLS)/old go install github.com/stacklok/modelith/cmd/modelith@v0.5.0
-	GOBIN=$(TOOLS) go install github.com/paivot-ai/nd@v0.11.0
-	mkdir -p $(TOOLS)/xstate && cd $(TOOLS)/xstate && { [ -f package.json ] || npm init -y >/dev/null; } && npm install --no-audit --no-fund --save-exact xstate@5.33.4
-	go run ./cmd/machinery formal tools
+tools: tools-update ## Discover, verify and install the latest compatible project tools
+
+tools-check: ## Check current upstream stable releases and report all drift
+	node ci/tools.cjs check
+
+tools-release: ## Require a live freshness check before release
+	node ci/tools.cjs release
+
+tools-update: ## Stage and select verified compatible releases in .bin/current
+	node ci/tools.cjs update
+
+tools-frozen: ## Install this revision's exact lock, without release discovery
+	node ci/tools.cjs frozen
+
+tools-offline: ## Install the lock using only verified local artifacts
+	node ci/tools.cjs offline
 
 build: ## Build .bin/machinery
 	go build -ldflags "-X $(VERSION_PKG).Version=$(VERSION) -X $(VERSION_PKG).BuildDate=$(BUILD_DATE)" -o $(TOOLS)/machinery ./cmd/machinery

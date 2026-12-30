@@ -1,0 +1,178 @@
+{
+  "schema": 1,
+  "tools": {
+    "modelith": {
+      "kind": "binary",
+      "version": "0.6.1",
+      "source": "https://api.github.com/repos/stacklok/modelith/releases",
+      "assets": {
+        "darwin/amd64": {
+          "url": "https://github.com/stacklok/modelith/releases/download/v0.6.1/modelith_0.6.1_darwin_amd64.tar.gz",
+          "sha256": "b32387b0ae45e0f0ab2c7b897ad31075adae180d9e966e66a495801776fe77f8"
+        },
+        "darwin/arm64": {
+          "url": "https://github.com/stacklok/modelith/releases/download/v0.6.1/modelith_0.6.1_darwin_arm64.tar.gz",
+          "sha256": "880a47a83100fa3926cd54adabb0f30ddc9343c287d98a3e8581fbd84699c4fd"
+        },
+        "linux/amd64": {
+          "url": "https://github.com/stacklok/modelith/releases/download/v0.6.1/modelith_0.6.1_linux_amd64.tar.gz",
+          "sha256": "7781f233f59f93ec529eebf1c2c2551ddb516e211896b5e2c8b2a9a7bcb973e0"
+        },
+        "linux/arm64": {
+          "url": "https://github.com/stacklok/modelith/releases/download/v0.6.1/modelith_0.6.1_linux_arm64.tar.gz",
+          "sha256": "b87c71f384e789e5141faef2f9d55be676d402e2c3c78fe7c284d756bc492346"
+        }
+      },
+      "minimum": "0.6.0"
+    },
+    "nd": {
+      "kind": "binary",
+      "version": "0.11.0",
+      "source": "https://api.github.com/repos/paivot-ai/nd/releases",
+      "assets": {
+        "darwin/amd64": {
+          "url": "https://github.com/paivot-ai/nd/releases/download/v0.11.0/nd_0.11.0_darwin_amd64.tar.gz",
+          "sha256": "d95dee523da8178f77366d29465dbadb7b1e09235c3aee663ec373c3513f1963"
+        },
+        "darwin/arm64": {
+          "url": "https://github.com/paivot-ai/nd/releases/download/v0.11.0/nd_0.11.0_darwin_arm64.tar.gz",
+          "sha256": "bb02294c7226241af825d9733f844bc579c7fc818b7150928f5c0548295518b2"
+        },
+        "linux/amd64": {
+          "url": "https://github.com/paivot-ai/nd/releases/download/v0.11.0/nd_0.11.0_linux_amd64.tar.gz",
+          "sha256": "07432f414f410716c980ac15d15e25273a2a1bdabe9ff392bf6b60fe68eead93"
+        },
+        "linux/arm64": {
+          "url": "https://github.com/paivot-ai/nd/releases/download/v0.11.0/nd_0.11.0_linux_arm64.tar.gz",
+          "sha256": "f6efee487e8ef3e8e5c805a40076b76e3c1812b75575fc5fe8147d486d78921e"
+        }
+      }
+    },
+    "old/modelith": {
+      "kind": "binary",
+      "version": "0.5.0",
+      "source": "https://api.github.com/repos/stacklok/modelith/releases",
+      "assets": {
+        "darwin/amd64": {
+          "url": "https://github.com/stacklok/modelith/releases/download/v0.5.0/modelith_0.5.0_darwin_amd64.tar.gz",
+          "sha256": "c6ff089ca567ff98481d4f01c8f01e8f278e60f33a769e28518ba5031b4797ec"
+        },
+        "darwin/arm64": {
+          "url": "https://github.com/stacklok/modelith/releases/download/v0.5.0/modelith_0.5.0_darwin_arm64.tar.gz",
+          "sha256": "7f0644f5ec2f98c37f4a3fced4b1ee149298053f75be28993b042dd969e87bc6"
+        },
+        "linux/amd64": {
+          "url": "https://github.com/stacklok/modelith/releases/download/v0.5.0/modelith_0.5.0_linux_amd64.tar.gz",
+          "sha256": "df779ee7092d588c1103649c3f274b65da6da212a06a69b823a917e2efce37af"
+        },
+        "linux/arm64": {
+          "url": "https://github.com/stacklok/modelith/releases/download/v0.5.0/modelith_0.5.0_linux_arm64.tar.gz",
+          "sha256": "3e116ed400f068efcaf0abf73a881b867e9fba0b065618c313659ca7ea77349d"
+        }
+      },
+      "control": true
+    },
+    "xstate": {
+      "kind": "npm",
+      "version": "5.33.5",
+      "source": "https://registry.npmjs.org/xstate",
+      "minimum": "5.33.4",
+      "before": "6.0.0",
+      "url": "https://registry.npmjs.org/xstate/-/xstate-5.33.5.tgz",
+      "integrity": "sha512-i6lL5nZqAUo98TfvOsRETUJS9tlXfcmDuNuyZyNCIR8jIdVorqoMcce5pGyWwA6g2aagtWobCrMsNbd93xgjhg=="
+    },
+    "alloy": {
+      "kind": "jar",
+      "version": "6.2.0",
+      "source": "https://api.github.com/repos/AlloyTools/org.alloytools.alloy/releases",
+      "url": "https://github.com/AlloyTools/org.alloytools.alloy/releases/download/v6.2.0/org.alloytools.alloy.dist.jar",
+      "sha256": "6b8c1cb5bc93bedfc7c61435c4e1ab6e688a242dc702a394628d9a9801edb78d"
+    },
+    "tla2tools": {
+      "kind": "jar",
+      "version": "1.8.0",
+      "source": "https://api.github.com/repos/tlaplus/tlaplus/releases",
+      "url": "https://github.com/tlaplus/tlaplus/releases/download/v1.8.0/tla2tools.jar",
+      "sha256": "660e7b331afbf57249801377f8352d12d953c838bf94e1dedd6b4c42bc6766c8"
+    },
+    "govulncheck": {
+      "kind": "module",
+      "version": "1.11.0",
+      "source": "https://proxy.golang.org/golang.org/x/vuln/@v/list",
+      "module": "golang.org/x/vuln",
+      "cmd": "/cmd/govulncheck",
+      "sum": "h1:iRXbH7VKDQgmgSut6EX60AYCaBK9i5DWWe7jpwj7QWw="
+    },
+    "gitleaks": {
+      "kind": "module",
+      "version": "8.30.1",
+      "source": "https://api.github.com/repos/gitleaks/gitleaks/releases",
+      "module": "github.com/zricethezav/gitleaks/v8",
+      "cmd": "",
+      "sum": "h1:PmEvCfVI7ti9dV3s5aMZUY7sS2GxRvG3yzih7E+cS3w="
+    },
+    "postgres": {
+      "kind": "image",
+      "version": "17.12",
+      "source": "https://hub.docker.com/v2/repositories/library/postgres/tags?page_size=100",
+      "image": "postgres",
+      "variant": "-alpine",
+      "digest": "sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325"
+    },
+    "golang": {
+      "kind": "image",
+      "version": "1.27.5",
+      "source": "https://hub.docker.com/v2/repositories/library/golang/tags?page_size=100",
+      "image": "golang",
+      "variant": "",
+      "digest": "sha256:3e9fdd830830e9c6005d172aefd8a14aa1fd193c9975c6cb244b7810173f6d1a"
+    },
+    "engine": {
+      "kind": "image",
+      "version": "1.0.0",
+      "source": "https://api.github.com/repos/dagger/dagger/releases",
+      "image": "registry.dagger.io/engine",
+      "digest": "sha256:9d95178c4495e08fa68a55cab610ff35a855cca13a19c3a77f3628c2ceb96da9"
+    },
+    "go": {
+      "kind": "host",
+      "source": "https://go.dev/dl/?mode=json"
+    },
+    "java": {
+      "kind": "host",
+      "source": "https://api.adoptium.net/v3/info/available_releases"
+    },
+    "node": {
+      "kind": "host",
+      "source": "https://nodejs.org/dist/index.json"
+    },
+    "npm": {
+      "kind": "host",
+      "source": "https://registry.npmjs.org/npm"
+    },
+    "make": {
+      "kind": "host",
+      "source": "https://ftp.gnu.org/gnu/make/"
+    },
+    "git": {
+      "kind": "host",
+      "source": "https://api.github.com/repos/git/git/tags"
+    },
+    "bd": {
+      "kind": "host",
+      "source": "https://api.github.com/repos/steveyegge/beads/releases"
+    },
+    "docker": {
+      "kind": "host",
+      "source": "https://api.github.com/repos/docker/cli/tags"
+    },
+    "dagger": {
+      "kind": "host",
+      "source": "https://api.github.com/repos/dagger/dagger/releases"
+    },
+    "chrome": {
+      "kind": "host",
+      "source": "https://versionhistory.googleapis.com/v1/chrome/platforms/{platform}/channels/stable/versions?pageSize=1"
+    }
+  }
+}

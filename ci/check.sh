@@ -13,8 +13,7 @@ clean
 make check
 (cd examples/crm && go vet ./...)
 export GOBIN="$PWD/.bin"
-go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
-go install github.com/zricethezav/gitleaks/v8@v8.30.1
+node ci/tools.cjs ci-install
 .bin/govulncheck -version
 .bin/govulncheck ./...
 (cd examples/crm && ../../.bin/govulncheck ./...)

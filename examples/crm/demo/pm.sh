@@ -10,9 +10,9 @@ set -eu
 crm=$(cd "$(dirname "$0")/.." && pwd)
 repo=$(cd "$crm/../.." && pwd)
 MACHINERY=${MACHINERY:-$repo/.bin/machinery}
-MACHINERY_TOOLS=${MACHINERY_TOOLS:-$repo/.bin}
+MACHINERY_TOOLS=${MACHINERY_TOOLS:-$(cd "$repo/.bin/current" && pwd -P)}
 export MACHINERY_TOOLS
-PATH=$(dirname "$MACHINERY"):$MACHINERY_TOOLS:$PATH
+PATH=$MACHINERY_TOOLS:$(dirname "$MACHINERY"):$PATH
 export PATH
 STACK="postgres 17 in docker, crm over http"
 

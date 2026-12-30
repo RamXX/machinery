@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/RamXX/machinery/v2/internal/version"
 	"github.com/RamXX/machinery/v2/pkg/receipt"
 	"github.com/rogpeppe/go-internal/testscript"
 )
@@ -74,6 +75,11 @@ func TestScripts(t *testing.T) {
 			// the binary with this toolchain and environment, so for its target
 			env.Setenv("HOSTPLATFORM", runtime.GOOS+"/"+runtime.GOARCH)
 			env.Setenv("MACHINERY_TOOLS", tools)
+			env.Setenv("LOCKED_TOOLS", tools)
+			env.Setenv("TLA_RELEASE", version.TLAVersion)
+			env.Setenv("ALLOY_RELEASE", version.AlloyVer)
+			env.Setenv("MODELITH_RELEASE", version.ModelithVer)
+			env.Setenv("XSTATE_RELEASE", version.XStateVer)
 			env.Setenv("GIT_CONFIG_GLOBAL", gitcfg)
 			env.Setenv("GIT_CONFIG_NOSYSTEM", "1")
 			env.Setenv("GIT_AUTHOR_NAME", "Test Author")

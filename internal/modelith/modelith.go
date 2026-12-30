@@ -15,11 +15,11 @@ import (
 )
 
 // InstallHint is printed when the tool is missing or too old.
-const InstallHint = "go install github.com/stacklok/modelith/cmd/modelith@v0.6.0"
+var InstallHint = "go install github.com/stacklok/modelith/cmd/modelith@v" + version.ModelithVer
 
 var versionRe = regexp.MustCompile(`modelith version v?([0-9]+)\.([0-9]+)\.([0-9]+)`)
 
-// Check runs "<modelith> --version" and requires 0.6.0 or newer. The returned
+// Check runs "<modelith> --version" against the supported minimum. The returned
 // reason is empty when the tool is usable.
 func Check(p *project.Project) (ver string, reason string) {
 	exe := p.Cfg.Tools.Modelith
@@ -37,14 +37,8 @@ func Check(p *project.Project) (ver string, reason string) {
 		got[i], _ = strconv.Atoi(m[i+1])
 	}
 	ver = fmt.Sprintf("%d.%d.%d", got[0], got[1], got[2])
-	want := [3]int{0, 6, 0}
-	for i := 0; i < 3; i++ {
-		if got[i] > want[i] {
-			return ver, ""
-		}
-		if got[i] < want[i] {
-			return ver, fmt.Sprintf("modelith %s is older than %s (%s)", ver, version.ModelithMin, InstallHint)
-		}
+	if !version.AtLeast(got, version.ModelithMin) {
+		return ver, fmt.Sprintf("modelith %s is older than %s (%s)", ver, version.ModelithMin, InstallHint)
 	}
 	return ver, ""
 }

@@ -27,8 +27,8 @@ type Tool struct {
 
 // The pinned tools.
 var (
-	TLATool   = Tool{"tla2tools", version.TLAVersion, "jars/tla2tools.jar", version.TLASHA256, "https://github.com/tlaplus/tlaplus/releases/download/" + version.TLAVersion + "/tla2tools.jar"}
-	AlloyTool = Tool{"alloy", version.AlloyVer, "jars/alloy.jar", version.AlloySHA256, "https://github.com/AlloyTools/org.alloytools.alloy/releases/download/" + version.AlloyVer + "/org.alloytools.alloy.dist.jar"}
+	TLATool   = Tool{"tla2tools", version.TLAVersion, "jars/tla2tools.jar", version.TLASHA256, version.TLAURL}
+	AlloyTool = Tool{"alloy", version.AlloyVer, "jars/alloy.jar", version.AlloySHA256, version.AlloyURL}
 	Tools     = []Tool{TLATool, AlloyTool}
 )
 

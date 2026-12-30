@@ -17,15 +17,16 @@ import (
 
 	"github.com/RamXX/machinery/v2/internal/machine"
 	"github.com/RamXX/machinery/v2/internal/project"
+	"github.com/RamXX/machinery/v2/internal/version"
 )
 
 //go:embed conformance.cjs
 var script []byte
 
 // Range is the supported version range, as printed in reasons.
-const Range = "5.33.4 or newer, below 6"
+var Range = version.XStateMin + " or newer, below " + strings.TrimSuffix(version.XStateBefore, ".0.0")
 
-const installHint = "npm install --save-exact xstate@5.33.4 in <tools dir>/xstate"
+var installHint = "npm install --save-exact xstate@" + version.XStateVer + " in <tools dir>/xstate"
 
 var semverRe = regexp.MustCompile(`^([0-9]+)\.([0-9]+)\.([0-9]+)`)
 
@@ -51,7 +52,7 @@ func Package(p *project.Project) (dir string, reason string) {
 	for i := range v {
 		v[i], _ = strconv.Atoi(m[i+1])
 	}
-	if v[0] != 5 || v[1] < 33 || (v[1] == 33 && v[2] < 4) {
+	if !version.AtLeast(v, version.XStateMin) || version.AtLeast(v, version.XStateBefore) {
 		return "", fmt.Sprintf("xstate %s is outside the range %s (%s)", doc.Version, Range, installHint)
 	}
 	return dir, ""

@@ -118,12 +118,13 @@ func tlcConfig(r *Run, invariants, properties []string) string {
 }
 
 var (
-	invViolRe  = regexp.MustCompile(`Error: Invariant (\S+) is violated`)
-	actViolRe  = regexp.MustCompile(`Error: Action property (\S+) is violated`)
-	stateHdrRe = regexp.MustCompile(`^State ([0-9]+): (.*)$`)
-	errCountRe = regexp.MustCompile(`^\*\*\* ?(Errors|Abort messages|Warnings): [0-9]+$`)
-	backRe     = regexp.MustCompile(`^Back to state ([0-9]+)`)
-	fieldRe    = regexp.MustCompile(`(\w+) \|-> "([^"]*)"`)
+	temporalViolRe = regexp.MustCompile(`(?m)^Error: Temporal property \S+ was violated\.[ \t]*\r?$`)
+	invViolRe      = regexp.MustCompile(`Error: Invariant (\S+) is violated`)
+	actViolRe      = regexp.MustCompile(`Error: Action property (\S+) is violated`)
+	stateHdrRe     = regexp.MustCompile(`^State ([0-9]+): (.*)$`)
+	errCountRe     = regexp.MustCompile(`^\*\*\* ?(Errors|Abort messages|Warnings): [0-9]+$`)
+	backRe         = regexp.MustCompile(`^Back to state ([0-9]+)`)
+	fieldRe        = regexp.MustCompile(`(\w+) \|-> "([^"]*)"`)
 )
 
 type tlcRunner struct {
@@ -232,7 +233,7 @@ func parseTLC(out string, runErr error) tlcOutcome {
 	case actViolRe.MatchString(out):
 		res.Outcome, res.Kind = "violated", "action"
 		res.Violated = strings.TrimSuffix(actViolRe.FindStringSubmatch(out)[1], ".")
-	case strings.Contains(out, "Error: Temporal properties were violated"):
+	case temporalViolRe.MatchString(out), strings.Contains(out, "Error: Temporal properties were violated"):
 		res.Outcome, res.Kind = "violated", "property"
 	case strings.Contains(out, "Error: Deadlock reached"):
 		res.Outcome, res.Kind, res.Violated = "violated", "deadlock", "Deadlock"
