@@ -12,12 +12,13 @@ import (
 
 // RunResult is the recorded outcome of one run (section 16.9).
 type RunResult struct {
-	Name     string          `json:"name"`
-	Outcome  string          `json:"outcome"` // passed | violated | incomplete
-	Violated string          `json:"violated"`
-	Reason   string          `json:"reason,omitempty"` // why the run did not complete
-	Reach    map[string]bool `json:"reach"`
-	Trace    string          `json:"trace,omitempty"`
+	Name        string          `json:"name"`
+	Outcome     string          `json:"outcome"` // passed | violated | incomplete
+	Violated    string          `json:"violated"`
+	Reason      string          `json:"reason,omitempty"` // why the run did not complete
+	Reach       map[string]bool `json:"reach"`
+	TraceSHA256 string          `json:"trace_sha256,omitempty"`
+	Trace       string          `json:"trace,omitempty"`
 }
 
 // MutationResult is the recorded outcome of one mutation.
@@ -77,17 +78,17 @@ type Step struct {
 
 // Trace is a counterexample trace file.
 type Trace struct {
-	Version  int                            `json:"version"`
-	ID       string                         `json:"id"`
-	Spec     string                         `json:"spec"`
-	Run      string                         `json:"run"`
-	Tool     string                         `json:"tool"`
-	Violates string                         `json:"violates"`
-	Expect   string                         `json:"expect"`
-	Machine  string                         `json:"machine"`
-	Steps    []Step                         `json:"steps"`
-	Loop     int                            `json:"loop"`
-	Instance map[string]map[string][]string `json:"instance"`
+	Version  int    `json:"version"`
+	ID       string `json:"id"`
+	Spec     string `json:"spec"`
+	Run      string `json:"run"`
+	Tool     string `json:"tool"`
+	Violates string `json:"violates"`
+	Expect   string `json:"expect"`
+	Machine  string `json:"machine"`
+	Steps    []Step `json:"steps"`
+	Loop     int    `json:"loop"`
+	Instance any    `json:"instance"`
 }
 
 // LoadResult reads a spec's result file; ok is false when it does not exist

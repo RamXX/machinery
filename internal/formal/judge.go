@@ -74,6 +74,11 @@ func Judge(d *design.Design) (*Judgement, error) {
 	add := func(sev report.Severity, spec, format string, a ...any) {
 		j.Findings = append(j.Findings, Finding{Sev: sev, Spec: spec, Msg: fmt.Sprintf(format, a...)})
 	}
+	for _, t := range d.Traces {
+		if t.Problem != "" {
+			add(report.Error, t.Spec, "%s", t.Problem)
+		}
+	}
 	notDemonstrated := map[string]string{} // spec -> why: no result, or a run that did not complete
 	live := map[string]bool{}
 	for _, s := range specs {
@@ -128,6 +133,27 @@ func Judge(d *design.Design) (*Judgement, error) {
 			j.Results[s.Spec] = res
 			if res.InputSHA256 != s.InputHash(skeleton, props) {
 				add(report.Drift, s.Spec, "%s: stale; run machinery formal check", s.ResultPath())
+			}
+			if s.Tool == "alloy" {
+				for _, run := range s.Runs {
+					rr := res.run(run.Name)
+					if rr == nil {
+						add(report.Error, s.Spec, "%s: missing result for run %s", s.ResultPath(), run.Name)
+						continue
+					}
+					if rr.Outcome != "violated" {
+						continue
+					}
+					found := false
+					for _, t := range d.Traces {
+						if t.Path == s.TracePath(run.Name) && t.Tool == "alloy" {
+							found = true
+						}
+					}
+					if !found {
+						add(report.Error, s.Spec, "%s: missing or unreadable Alloy trace; regenerate with machinery formal check and review", s.TracePath(run.Name))
+					}
+				}
 			}
 			judgeRuns(s, res, add)
 			judgeMutations(d, s, res, add)

@@ -276,7 +276,7 @@ func sanityModel(alloy *alloyRunner, dir string, m *design.Model) (ModelSanity, 
 	if err := os.WriteFile(filepath.Join(dir, "Sanity.als"), SanityAlloy(m), 0o644); err != nil {
 		return res, err
 	}
-	found, known, errLine := alloy.exec(dir, "Sanity.als", SanityTimeout)
+	found, known, errLine := alloy.exec(dir, "Sanity.als", AlloyModule(m.Path)+".als", []string{"run Inhabited for 4"}, SanityTimeout)
 	switch {
 	case errLine != "":
 		res.Incomplete = errLine

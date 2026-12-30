@@ -32,6 +32,9 @@ type Served struct {
 
 // TraceRef is what the inventory needs from a counterexample trace file.
 type TraceRef struct {
+	Version  int    `json:"version"`
+	Tool     string `json:"tool"`
+	Problem  string `json:"-"`
 	Path     string
 	ID       string `json:"id"`
 	Spec     string `json:"spec"`
@@ -116,6 +119,10 @@ func Load(p *project.Project) *Design {
 	return d
 }
 
+// ValidateAlloyTrace is supplied by the formal engine, which depends on design.
+// An unvalidated trace remains an obligation but cannot grant replay credit.
+var ValidateAlloyTrace func(*project.Project, TraceRef, []byte) error
+
 func loadTraces(p *project.Project) []TraceRef {
 	files, _ := p.Glob([]string{strings.TrimSuffix(p.Cfg.Design.Formal, "/") + "/traces/*.trace.json"})
 	var res []TraceRef
@@ -129,6 +136,16 @@ func loadTraces(p *project.Project) []TraceRef {
 			continue
 		}
 		t.Path = f
+		if t.Tool == "alloy" || t.Version == 2 {
+			err := fmt.Errorf("Alloy validation unavailable")
+			if ValidateAlloyTrace != nil {
+				err = ValidateAlloyTrace(p, t, data)
+			}
+			if err != nil {
+				t.Problem = fmt.Sprintf("%s: %v; regenerate with machinery formal check and review", f, err)
+				t.Expect = "undetermined"
+			}
+		}
 		res = append(res, t)
 	}
 	return res

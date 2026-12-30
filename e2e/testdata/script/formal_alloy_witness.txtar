@@ -1,0 +1,135 @@
+# Sparse scopes, generated state, inherited and empty relations, qualified
+# names, subsets, built-ins, an honest UNSAT check and two SAT commands.
+gitinit
+exec machinery formal gen
+exec mrun 1 formal check
+stdout 'finding: records run sparse: Empty violated'
+exec machinery formal baseline
+exec machinery check --stage formal
+exec machinery formal check --verify
+exec machinery gen --check
+exec node inspect.cjs
+gitcommit 'reviewed static example'
+exec machinery formal check
+exec git status --short
+! stdout .
+
+# Corrupt one fact in a real generated artifact at a time.
+exec node inspect.cjs missing
+exec mrun 1 check --stage formal
+stdout 'records.Record.state: expected one target'
+exec mrun 1 gen --check
+stdout 'expected one target'
+exec mrun 1 formal check --verify
+stdout 'does not reproduce'
+exec machinery affected --base HEAD
+stdout '^cx:records:sparse$'
+exec node inspect.cjs arity
+exec mrun 1 check --stage formal
+stdout 'tuple arity 1, expected 2'
+exec node inspect.cjs dangling
+exec mrun 1 check --stage formal
+stdout 'dangling atom "Lost'
+exec node inspect.cjs old
+exec mrun 1 check --stage formal
+stdout 'legacy or unknown Alloy trace version 1'
+exec git restore design/formal/traces/records.sparse.trace.json
+exec sed -i.bak 's/\[Empty\]/[Empty, Empty]/g' design/formal/records.spec.yaml
+exec mrun 1 formal check
+stdout 'invalid or repeated Alloy command'
+exec mrun 1 gen --check
+stdout 'missing or stale Alloy result|no matching current Alloy finding'
+grep '"outcome": "incomplete"' design/formal/records.result.json
+
+-- machinery.yaml --
+version: 2
+design:
+  models: [design/model/records.modelith.yaml]
+  risk: design/risk.yaml
+-- design/risk.yaml --
+version: 1
+areas:
+  - name: records
+    tier: critical
+    why: "Each reference needs a state."
+    questions: [structure]
+    ids: [inv:state]
+-- design/model/records.modelith.yaml --
+kind: DomainModel
+version: v1
+title: Records
+enums:
+  Item:
+    values:
+      - {name: Ready, definition: "Ready to read."}
+entities:
+  Record:
+    definition: "An entry."
+    attributes:
+      - {name: state, type: Item}
+    invariants:
+      - {id: state, statement: "Each record names its state."}
+-- design/formal/records.spec.yaml --
+version: 1
+spec: records
+tool: alloy
+areas: [records]
+questions: [structure]
+model: design/model/records.modelith.yaml
+properties: props
+sources:
+  read_at: HEAD
+  paths: [design/model/records.modelith.yaml]
+runs:
+  - {name: strict, constants: {scope: 4}, invariants: [Linked], reach: [Present], expect: pass}
+  - {name: tiny, constants: {scope: 1}, invariants: [Empty], expect: finding, story: example}
+  - {name: sparse, constants: {scope: 4}, invariants: [Empty], reach: [Present], expect: finding, story: example}
+mutations:
+  - {id: M1, file: props.als, bug: "A reference may be missing.", from: "ref: one Record", to: "ref: lone Record", detects: Linked, run: strict}
+-- design/formal/props.als --
+open records
+one sig Ready {}
+one sig Root { ref: one Record, extra: lone Record, pairs: Record -> Int }
+abstract sig Parent { ref: one Int }
+one sig Leaf extends Parent {}
+sig Chosen in Record {}
+fact { one Record and Chosen = Record and no extra and pairs = Root -> Record -> 1 }
+assert Linked { some Root.ref }
+assert Empty { no Root.ref }
+pred Present { some Chosen }
+-- inspect.cjs --
+const fs = require("node:fs")
+const assert = require("node:assert/strict")
+const path = "design/formal/traces/records.sparse.trace.json"
+const read = file => JSON.parse(fs.readFileSync(file))
+const trace = read(path)
+const w = trace.instance
+const sig = name => w.signatures.find(s => s.name === name)
+const field = (owner, name) => w.relations.find(f => f.owner === owner && f.name === name)
+if (!process.argv[2]) {
+  assert.equal(trace.version, 2)
+  assert.equal(w.command, "Check Empty for 4")
+  assert.equal(read(path.replace("sparse", "tiny")).instance.command, "Check Empty for 1")
+  assert.deepEqual(sig("this/Ready").atoms, ["Ready$0"])
+  const [record] = sig("records/Record").atoms
+  assert.deepEqual(field("this/Root", "ref").tuples, [["Root$0", record]])
+  assert.deepEqual(field("records/Record", "state").tuples, [[record, "records/Ready$0"]])
+  assert.deepEqual(field("this/Root", "extra").tuples, [])
+  assert.deepEqual(field("this/Root", "pairs").tuples, [["Root$0", record, "1"]])
+  assert.deepEqual(sig("this/Chosen").subset_of, ["records/Record"])
+  assert.deepEqual(sig("this/Chosen").atoms, [record])
+  assert.equal(sig("this/Leaf").extends, "this/Parent")
+  assert.equal(field("this/Parent", "ref").tuples[0][0], "Leaf$0")
+  fs.writeFileSync(".git/original.json", JSON.stringify(trace))
+} else {
+  const data = read(".git/original.json")
+  const state = data.instance.relations.find(r => r.name === "state")
+  switch (process.argv[2]) {
+    case "missing": state.tuples = []; break
+    case "arity": state.tuples[0].pop(); break
+    case "dangling": state.tuples[0][1] = "Lost$0"; break
+    case "old": data.version = 1; break
+    default: throw Error("unknown fixture")
+  }
+  fs.writeFileSync(path, JSON.stringify(data))
+}

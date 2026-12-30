@@ -102,6 +102,8 @@ func (c *Config) Protected(rel string) string {
 		return "a file under trace.tests"
 	case c.Trace != nil && Match(c.Trace.Code, rel):
 		return "a file under trace.code"
+	case strings.HasPrefix(rel, strings.TrimSuffix(c.Design.Formal, "/")+"/traces/"):
+		return "a formal trace"
 	case c.DesignSource(rel):
 		return "a design source"
 	case rel == ConfigName:

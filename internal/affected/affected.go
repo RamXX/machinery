@@ -82,6 +82,14 @@ func Compute(p *project.Project, d *design.Design, ref string) (Selection, error
 		}
 	}
 
+	// A regenerated witness can change without changing its obligation title.
+	for _, t := range d.Traces {
+		if changedSet[t.Path] {
+			add(t.ID)
+			mapped[t.Path] = true
+		}
+	}
+
 	// 2 and 3. tags in changed files
 	tg, err := tags.Scan(p, existing)
 	if err != nil {

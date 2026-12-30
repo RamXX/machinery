@@ -2,6 +2,7 @@ package formal
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -159,7 +160,14 @@ func run(p *project.Project, d *design.Design, s *Spec, workers int, write bool)
 				trace.Steps = []Step{}
 			}
 			if trace.Instance == nil {
-				trace.Instance = map[string]map[string][]string{}
+				trace.Instance = struct{}{}
+			} else {
+				trace.Version = 2
+				b, err := gen.JSON(trace)
+				if err != nil {
+					return nil, nil, err
+				}
+				rr.TraceSHA256 = fmt.Sprintf("%x", sha256.Sum256(b))
 			}
 			if err := put(tracePath, trace); err != nil {
 				return nil, nil, err
@@ -324,7 +332,7 @@ func (c *alloyChecker) run(dir string, r *Run) (RunResult, *Trace) {
 	if err := c.withCommands(dir, cmds); err != nil {
 		return incomplete(r, relativeTo(dir, err.Error()))
 	}
-	found, known, reason := c.r.exec(dir, c.s.Properties+".als", timeoutOf(r))
+	found, known, reason := c.r.exec(dir, c.s.Properties+".als", c.s.SkeletonName(), cmds, timeoutOf(r))
 	if reason != "" {
 		return incomplete(r, reason)
 	}
@@ -355,10 +363,11 @@ func (c *alloyChecker) run(dir string, r *Run) (RunResult, *Trace) {
 }
 
 func (c *alloyChecker) mutation(dir string, r *Run, detects string) (string, string) {
-	if err := c.withCommands(dir, []string{fmt.Sprintf("check %s for %d", detects, alloyScope(r))}); err != nil {
+	cmds := []string{fmt.Sprintf("check %s for %d", detects, alloyScope(r))}
+	if err := c.withCommands(dir, cmds); err != nil {
 		return "incomplete", relativeTo(dir, err.Error())
 	}
-	found, known, reason := c.r.exec(dir, c.s.Properties+".als", timeoutOf(r))
+	found, known, reason := c.r.exec(dir, c.s.Properties+".als", c.s.SkeletonName(), cmds, timeoutOf(r))
 	switch {
 	case reason != "":
 		return "incomplete", reason

@@ -15,8 +15,7 @@ stdout 'ERROR  order-ownership: EveryCustomerOrders has no mutation it must catc
 grep '"tool": "alloy"' design/formal/traces/order-ownership.strict.trace.json
 grep '"violates": "EveryCustomerOrders"' design/formal/traces/order-ownership.strict.trace.json
 grep '"expect": "undetermined"' design/formal/traces/order-ownership.strict.trace.json
-grep '"Customer[0-9]": {' design/formal/traces/order-ownership.strict.trace.json
-grep '"order": \[\]' design/formal/traces/order-ownership.strict.trace.json
+exec node inspect.cjs design/formal/traces/order-ownership.strict.trace.json
 grep '"id": "cx:order-ownership:strict"' design/gen/obligations.json
 
 # commands belong in the manifest, not in the property file
@@ -37,3 +36,11 @@ stdout '^  warn   order-ownership mutation M1 did not complete: '
 ! stdout 'the pass is vacuous|missed|does not apply'
 ! stdout '/private/|/var/|/tmp/|machinery-formal-'
 grep '"outcome": "incomplete"' design/formal/order-ownership.result.json
+
+-- inspect.cjs --
+const trace = JSON.parse(require("fs").readFileSync(process.argv[2]))
+const customer = trace.instance.signatures.find(s => s.name === "shop/Customer")
+const orders = trace.instance.relations.find(r => r.owner === customer.name && r.name === "order")
+if (!customer.atoms.some(a => !orders.tuples.some(([c]) => c === a))) {
+  throw Error("expected a customer with an empty order relation")
+}
